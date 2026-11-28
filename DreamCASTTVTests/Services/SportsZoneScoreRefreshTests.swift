@@ -29,6 +29,18 @@ struct SportsZoneScoreRefreshTests {
         ))
     }
 
+    @Test func reportedQuarterOverridesNotStartedButRespectsFinalAndPostponed() {
+        for period in ["Q1", "2Q", "Halftime", "In Progress"] {
+            let score = SportFrameScore(home: nil, away: nil, status: "NS", progress: period)
+            #expect(SportsZoneScoreRefreshPolicy.isInPlay(score.status))
+        }
+        for status in ["Final", "Postponed"] {
+            let score = SportFrameScore(home: nil, away: nil, status: status, progress: "Q1")
+            #expect(score.status == status)
+        }
+        #expect(!SportsZoneScoreRefreshPolicy.isInPlay("NS"))
+    }
+
     @Test func finalScoreChecksRequireAConfirmedFinalStatus() {
         for status in ["FT", "Final", "Match Finished", "AET", "PEN", "Final/OT"] {
             #expect(SportsZoneScoreRefreshPolicy.isFinal(status))
