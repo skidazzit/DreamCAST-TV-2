@@ -26,13 +26,12 @@ for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   mkdir -p "$APP/mipmap-$density"
   sips -s format png -z "$px" "$px" "$ICON" --out "$APP/mipmap-$density/ic_launcher.png" >/dev/null
 done
-python3 - "$ROOT/DreamCAST-AndroidTV/app/src/main/AndroidManifest.xml" <<'PY'
+python3 - "$APP/mipmap-anydpi-v26/ic_launcher.xml" <<'PY'
 from pathlib import Path
 import sys
-f=Path(sys.argv[1])
-s=f.read_text()
-s=s.replace('@drawable/tv_banner', '@drawable/tv_banner')
-f.write_text(s)
+file=Path(sys.argv[1])
+data=file.read_text()
+file.write_text(data.replace('@drawable/dreamcast_symbol', '@drawable/dreamcast_logo'))
 PY
 echo "Installed exact DreamCAST TV icon and banner in Android app resources."
 echo "Open DreamCAST-AndroidTV in Android Studio and assembleDebug."
