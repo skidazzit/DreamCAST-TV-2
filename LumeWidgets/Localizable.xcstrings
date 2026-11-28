@@ -55,7 +55,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 个下载已完成"
+            "value" : "%lld Downloads Complete"
           }
         }
       }
@@ -114,7 +114,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 个下载失败"
+            "value" : "%lld Downloads Failed"
           }
         }
       }
@@ -173,7 +173,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 个失败"
+            "value" : "%lld failed"
           }
         }
       }
@@ -232,7 +232,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另外 %lld 个"
+            "value" : "+%lld more"
           }
         }
       }
@@ -292,7 +292,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "继续观看"
+            "value" : "Continue Watching"
           }
         }
       }
@@ -351,7 +351,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下载完成"
+            "value" : "Download Complete"
           }
         }
       }
@@ -410,7 +410,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下载失败"
+            "value" : "Download Failed"
           }
         }
       }
@@ -470,7 +470,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "收藏"
+            "value" : "Favorites"
           }
         }
       }
@@ -530,7 +530,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "快速打开您收藏的内容和频道。"
+            "value" : "Jump straight into your favorite titles and channels."
           }
         }
       }
@@ -590,7 +590,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "接下来：%@"
+            "value" : "Next: %@"
           }
         }
       }
@@ -656,7 +656,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有收藏的频道。在 DreamCAST TV 中收藏频道即可在此查看节目单。"
+            "value" : "No favorite channels. Favorite channels in DreamCAST TV to see their guide here."
           }
         }
       }
@@ -722,7 +722,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有收藏。在 DreamCAST TV 中将内容和频道加入收藏。"
+            "value" : "No favorites yet. Mark titles and channels as favorites in DreamCAST TV."
           }
         }
       }
@@ -782,7 +782,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无节目信息"
+            "value" : "No guide data"
           }
         }
       }
@@ -848,7 +848,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有观看中的内容。打开 DreamCAST TV 开始观看。"
+            "value" : "Nothing in progress. Open DreamCAST TV and start watching."
           }
         }
       }
@@ -908,7 +908,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在播放"
+            "value" : "On Now"
           }
         }
       }
@@ -968,7 +968,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从上次中断的地方继续观看。"
+            "value" : "Pick up where you left off."
           }
         }
       }
@@ -1028,7 +1028,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您收藏的频道正在播放的节目。"
+            "value" : "What's playing on your favorite channels."
           }
         }
       }
