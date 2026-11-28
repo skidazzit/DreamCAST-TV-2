@@ -244,6 +244,22 @@ struct EPGSourceReconcilerTests {
         #expect(sources.isEmpty)
     }
 
+    @Test func `restored playlists gain their missing feeds only once`() throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        let xtream = Playlist(name: "Provider", serverURL: "http://example.com", username: "u", password: "p")
+        let m3u = Playlist(name: "List", m3uURL: "http://example.com/list.m3u", epgURL: "http://example.com/guide.xml")
+        context.insert(xtream)
+        context.insert(m3u)
+        #expect(try EPGSourceReconciler.addMissingSources(in: context))
+        try context.save()
+        let stored = ModelContext(container)
+        let feeds = EPGSourceReconciler.linkedSourcesByPlaylist(in: stored)
+        #expect(feeds[xtream.id]?.url == EPGSourceReconciler.guideURL(for: xtream))
+        #expect(feeds[m3u.id]?.url == m3u.epgURL)
+        #expect(try !EPGSourceReconciler.addMissingSources(in: stored))
+    }
+
     // MARK: - linkedSourcesByPlaylist
 
     @Test func `linkedSourcesByPlaylist returns mapping`() throws {

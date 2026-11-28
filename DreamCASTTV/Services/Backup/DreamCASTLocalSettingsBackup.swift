@@ -407,6 +407,7 @@ enum DreamCASTLocalSettingsBackup {
             }
             staged[name] = value
         }
+        var addedGuideSources = false
         if archive.formatVersion == 2 {
             guard let context else { throw BackupError.invalidPlaylist }
             let existing = try context.fetch(FetchDescriptor<Playlist>())
@@ -419,6 +420,7 @@ enum DreamCASTLocalSettingsBackup {
                 guard seen.insert(identifier).inserted else { continue }
                 context.insert(playlist)
             }
+            addedGuideSources = try EPGSourceReconciler.addMissingSources(in: context)
             try context.save()
         }
         for (name, value) in staged { UserDefaults.standard.set(value, forKey: name) }
@@ -427,6 +429,7 @@ enum DreamCASTLocalSettingsBackup {
             try mergePending(restoredViewingState)
             if let context { _ = try applyPendingViewingState(in: context) }
         }
+        if addedGuideSources { EPGSyncService.shared.playlistGuideSourcesAdded() }
         return staged.count
     }
 }
