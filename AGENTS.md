@@ -8,11 +8,11 @@ Lume is a native, multi-platform IPTV player (iOS 18+, macOS 15+, tvOS 18+, visi
 
 ```bash
 # Open in Xcode
-open Lume.xcodeproj   # pick scheme "Lume", any destination
+open DreamCASTTV.xcodeproj   # pick scheme "Lume", any destination
 
 # CLI build (iOS Simulator)
 xcodebuild build \
-  -project Lume.xcodeproj -scheme Lume \
+  -project DreamCASTTV.xcodeproj -scheme Lume \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -clonedSourcePackagesDirPath ~/Library/Developer/Lume-SharedSPM
 ```
@@ -50,16 +50,16 @@ Tests deploy to **iOS 26.4+ Simulator only** — never tvOS. Use an iPhone 17 Pr
 SPM=(-clonedSourcePackagesDirPath ~/Library/Developer/Lume-SharedSPM)
 
 # Full suite
-xcodebuild test -project Lume.xcodeproj -scheme Lume "${SPM[@]}" \
+xcodebuild test -project DreamCASTTV.xcodeproj -scheme Lume "${SPM[@]}" \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 
 # Unit tests only
-xcodebuild test -project Lume.xcodeproj -scheme Lume "${SPM[@]}" \
+xcodebuild test -project DreamCASTTV.xcodeproj -scheme Lume "${SPM[@]}" \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -only-testing:LumeTests
 
 # UI tests only
-xcodebuild test -project Lume.xcodeproj -scheme Lume "${SPM[@]}" \
+xcodebuild test -project DreamCASTTV.xcodeproj -scheme Lume "${SPM[@]}" \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -only-testing:LumeUITests
 ```
@@ -93,7 +93,7 @@ Scripts/run-performance-tests.sh ParsingBenchmarks  # one suite
   within noise), the 11 `#Index` groups on `Movie`, `@Attribute(.unique)`, and
   the per-batch existing-row lookup. On a 178k-row harness that no longer
   exists; only the existing-row lookup has been re-verified at 1.5M rows. Don't
-  re-derive them; `LumePerformanceTests/README.md` carries the numbers.
+  re-derive them; `DreamCASTTVPerformanceTests/README.md` carries the numbers.
 - **`M3UColdImportBenchmarks` is the end-to-end one** — it drives the real
   `ContentSyncManager.syncPlaylist` over a provider-shaped `file://` playlist,
   with clock, peak RSS and every m3u signpost in one pass.
@@ -108,14 +108,14 @@ Scripts/run-performance-tests.sh ParsingBenchmarks  # one suite
 - `PlaybackQoE` flushes to `UserDefaults` at session boundaries only — never
   periodically, which is what used to hitch KSPlayer.
 
-See `LumePerformanceTests/README.md` for baselines and why there is no CI gate.
+See `DreamCASTTVPerformanceTests/README.md` for baselines and why there is no CI gate.
 
 ---
 
 ## Architecture
 
 ```
-Lume/
+DreamCASTTV/
 ├── LumeApp.swift            App entry + SwiftData containers
 ├── Models/                  SwiftData @Model types (Playlist, LiveStream, Movie, Series, …)
 ├── Services/
@@ -141,7 +141,7 @@ Lume/
   not a use.
 - A shared component gets its own file, not a slot in a feature's grab-bag file.
 - The app is one module, so nothing flags a cross-feature reference. Placement
-  is a review concern. Moves are free: no imports to fix, and `Lume/` is a
+  is a review concern. Moves are free: no imports to fix, and `DreamCASTTV/` is a
   synchronized folder, so the pbxproj doesn't change.
 
 Three separate `ModelContainer`s:
@@ -179,12 +179,12 @@ Three separate `ModelContainer`s:
 
 ### LumeEngine (4th engine)
 - Our own FFmpeg 9 engine, developed in the sibling repo [`bilipp/LumeEngine`](https://github.com/bilipp/LumeEngine) and referenced as a **local** SPM package at `../LumeEngine` — a clone without that sibling (and its FFmpeg xcframework built once) will not resolve. It has its own `AGENTS.md` and a `PLAN.md` that is authoritative for engine design.
-- App-side wiring only lives here (`Lume/Views/Player/LumeEngine*.swift`); demux/decode/render/sync bugs are engine-side. Decide which side a bug belongs to *before* editing.
+- App-side wiring only lives here (`DreamCASTTV/Views/Player/LumeEngine*.swift`); demux/decode/render/sync bugs are engine-side. Decide which side a bug belongs to *before* editing.
 - Second in `PlayerEnginePriority.defaultOrder` (first on visionOS). Declared after the original three in `PlayerEngineKind`, so a stored priority list that predates it gets it appended at the end — a list the user saved is never reordered.
 - The engine never retries on its own schedule: reconnect/backoff, engine fallback, and overlays stay Lume's job. If a fix would add retry policy to the engine, it belongs here instead.
 
 ### AetherEngine (5th engine)
-- Third-party FFmpeg engine ([superuser404notfound/AetherEngine](https://github.com/superuser404notfound/AetherEngine)), remote SPM pinned **exactly 7.59.0**. Lume never imports it directly: the in-repo local package `LumeAetherBridge/` (dynamic library, library evolution) is the only importer (`internal import AetherEngine`) and exposes a small Lume-facing API (`LumeAetherLoadRequest`, `LumeAetherSession`). That keeps Aether's FFmpeg modules and symbols out of Lume's image, apart from KSPlayer's FFmpegKit `Libav*`. Bump the pin in `LumeAetherBridge/Package.swift` and the tag URLs in `CreditsInfo.swift` together.
+- Third-party FFmpeg engine ([superuser404notfound/AetherEngine](https://github.com/superuser404notfound/AetherEngine)), remote SPM pinned **exactly 7.59.0**. Lume never imports it directly: the in-repo local package `DreamCASTTVAetherBridge/` (dynamic library, library evolution) is the only importer (`internal import AetherEngine`) and exposes a small Lume-facing API (`LumeAetherLoadRequest`, `LumeAetherSession`). That keeps Aether's FFmpeg modules and symbols out of Lume's image, apart from KSPlayer's FFmpegKit `Libav*`. Bump the pin in `DreamCASTTVAetherBridge/Package.swift` and the tag URLs in `CreditsInfo.swift` together.
 - Linked to the **Lume app target only**, `platformFilters = (ios, macos, tvos)` — never LumeTopShelf/LumeWidgets, never `AetherEngineSMB`. **visionOS is excluded**: every Aether file is `#if !os(visionOS)`, and `PlayerEngineKind.isAvailable` / `.available` is the one helper both the priority UI and the fallback chain use to drop `.aetherEngine` there.
 - First in `PlayerEnginePriority.defaultOrder`, so `PlayerEngineKind.defaultValue` is Aether everywhere but visionOS. Declared after `lumeEngine` in `PlayerEngineKind`, so `normalized` appends it last to a stored list that predates it.
 - **Package traits stay off** (`TrueHDObjectAudio`, `DTSXObjectAudio`, `DualLayerDolbyVision`, `DolbyVisionStillReshaping`) — the licence/App Store review covered the default build only. The options they gate (object audio rendering, dual-layer DV) are never set or shown, nor are the diagnostic flags (DV on non-DV displays, panel HDR assertions, held source connection). The one exception is `maxConcurrentSourceRequests = 1` for **live HLS** (`AetherLoadPlan`): the ingest otherwise fetches four whole segments in parallel before the demuxer sees a byte, which cost ~0.5 s per zap on Apple TV. The engine keeps that ceiling per origin for the rest of the process, so VOD from the same provider also runs on one request (measured: no slower).
@@ -201,14 +201,14 @@ Three separate `ModelContainer`s:
 ### Recording servers (DVR): LumeRecorder + Dispatcharr
 - Recording-server support talks to our own self-hosted server, developed in the sibling repo [`bilipp/LumeRecorder`](https://github.com/bilipp/LumeRecorder). Its zero-dependency client is referenced as a **local** SPM package at `../LumeRecorder/Kit` (product `LumeRecorderKit`, static, link-only) — a clone without that sibling will not resolve.
 - Never edit the Kit from this repo. If its API is insufficient, change it in LumeRecorder and pair the commits.
-- App code talks to the `RecordingServerBackend` protocol (`Lume/Services/Recording/`) in app-side types (`ServerRecording`, `RecordingID`, `RecordingPlayback`, `RecordingServerCapabilities`); Kit DTOs stop at `LumeRecorderBackend` (mappers in `RecordingServerTypes+LumeRecorder.swift`). Two implementations, `LumeRecorderBackend` and `DispatcharrBackend`, picked by `RecordingServerKind` in `RecordingServerEndpoint.makeBackend()`; each owns its own `URLSession`. Clients never retry — don't wrap POST/DELETE in retry helpers. UI hides rows per `capabilities` (disk status, active limit, code pairing, device revoke, read-only), never per kind.
+- App code talks to the `RecordingServerBackend` protocol (`DreamCASTTV/Services/Recording/`) in app-side types (`ServerRecording`, `RecordingID`, `RecordingPlayback`, `RecordingServerCapabilities`); Kit DTOs stop at `LumeRecorderBackend` (mappers in `RecordingServerTypes+LumeRecorder.swift`). Two implementations, `LumeRecorderBackend` and `DispatcharrBackend`, picked by `RecordingServerKind` in `RecordingServerEndpoint.makeBackend()`; each owns its own `URLSession`. Clients never retry — don't wrap POST/DELETE in retry helpers. UI hides rows per `capabilities` (disk status, active limit, code pairing, device revoke, read-only), never per kind.
 - **One server at a time**: `RecordingServerConfigService.savePairing` forgets every other server, whatever its kind. LumeRecorder unpair still revokes; removing Dispatcharr only forgets the config.
 - `RecordingID` for LumeRecorder is `uuid.uuidString`, so `recordingProgress.<uuid>` keys stay byte-identical — never change that mapping.
 - The paired server is `SyncedRecordingServer` in the **CloudKit** schema (token is `.allowsCloudEncryption`); recordings themselves are never stored in SwiftData. `CD_SyncedRecordingServer` must be deployed to CloudKit **Production** before release.
 - Stream URLs, playback grant URLs and tokens never go into logs or diagnostic exports.
 
 #### Dispatcharr
-- Second backend: `DispatcharrBackend` over `Lume/Services/Network/DispatcharrClient.swift` (own ephemeral session, 15 s/30 s). `LumeTests/Fixtures/Dispatcharr/README.md` records the verified API behaviour (padding, statuses, playback auth) — read it before touching either.
+- Second backend: `DispatcharrBackend` over `DreamCASTTV/Services/Network/DispatcharrClient.swift` (own ephemeral session, 15 s/30 s). `DreamCASTTVTests/Fixtures/Dispatcharr/README.md` records the verified API behaviour (padding, statuses, playback auth) — read it before touching either.
 - **No schema change**: a Dispatcharr row reuses `SyncedRecordingServer.token` for a JSON-encoded `DispatcharrCredential` (`apiKey` or `login(username:password:)`). LumeRecorder rows keep `token` byte-identical; `kindRaw`/`token`/`serverID`/`deviceID` are never renamed.
 - Auth is `X-API-Key`, or a Bearer JWT minted from the stored login and cached **in memory only** (`DispatcharrTokenCache` actor, refresh before re-login; the login endpoint is throttled to 3/min — never log in per request). A 401 may refresh the token but never replays a POST/DELETE. Lume never generates or revokes API keys.
 - `serverID` is derived (`RecordingServerIdentity.uuid(kind:host:port:user:)`, SHA-256 of kind + host:port + user or key hash) so CloudKit dedupe converges across devices; `deviceID` is nil. Default port 9191.
@@ -236,7 +236,7 @@ Three separate `ModelContainer`s:
 ### LumeCloud (sync backend)
 - Lume Cloud is the optional, end-to-end encrypted alternative to iCloud, developed in the sibling repo [`bilipp/LumeCloud`](https://github.com/bilipp/LumeCloud). Its client is referenced as a **local** SPM package at `../LumeCloud/LumeCloudKit` (product `LumeCloudKit`) — a clone without that sibling will not resolve. `../LumeCloud/spec/PROTOCOL.md` is normative for the wire format, logical keys and payload fields.
 - Never edit the Kit from this repo. If its API is insufficient, change it in LumeCloud and pair the app↔Kit commits. The only files written there from here are the generated `spec/vectors/` (`LumeCloudVectorExportTests`, `LUME_EXPORT_VECTORS=1`).
-- The client never retries — backoff (429 `retryAfter`), reconnect and resync stay in `LumeCloudTransport`/`LumeCloudBackend` (`Lume/Services/Sync/LumeCloud/`). Don't wrap Kit calls in retry helpers.
+- The client never retries — backoff (429 `retryAfter`), reconnect and resync stay in `LumeCloudTransport`/`LumeCloudBackend` (`DreamCASTTV/Services/Sync/DreamCASTTVCloud/`). Don't wrap Kit calls in retry helpers.
 - The server URL comes only from build config: `LUME_CLOUD_URL` in `.env` → `LumeCloudServerURL` in Info.plist (`Scripts/inject-env.sh`), read by `LumeCloudConfig`. Unset, every configuration (Debug included) talks to production (`cloud.getlume.org`). There is no UI for it.
 - The `accountId` is **derived from the root key** (`LumeCloudKeys.accountId`): create with `createAccount(keys:)` (409 → `.accountExists`) and authenticate with `Credentials(keys:deviceID:)`. A recovery-key restore derives it, registers a **fresh** device UUID and wipes the Lume Cloud mirror + bookkeeping so the next pull runs from `since=0`.
 - iCloud stays the default; switching (iCloud / Lume Cloud / Off) only goes through `CloudSyncCoordinator.switchBackend`, which also covers auto-join, Leave, Delete and revoke. Its mirror is the `LumeCloudUserData` container above.

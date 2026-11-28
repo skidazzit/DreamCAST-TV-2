@@ -94,7 +94,7 @@ build/scripts/make-xcframework.sh
 That build takes 10–20 minutes per platform slice and only has to be redone when
 `build/versions.json` changes. Engine-side playback bugs belong in the
 [LumeEngine tracker](https://github.com/bilipp/LumeEngine/issues); the app-side wiring
-(`Lume/Views/Player/LumeEngine*.swift`) belongs here.
+(`DreamCASTTV/Views/Player/LumeEngine*.swift`) belongs here.
 
 ---
 
@@ -103,13 +103,13 @@ That build takes 10–20 minutes per platform slice and only has to be redone wh
 A quick map (full version in the [README](README.md#project-structure)):
 
 ```
-Lume/
+DreamCASTTV/
 ├── Models/        SwiftData models & sort options
 ├── Services/      Network clients, sync, playback, image pipeline
 ├── Views/         Platform-adaptive SwiftUI screens & players
 └── ...
-LumeTests/         Unit & integration tests (Swift Testing)
-LumeUITests/       UI automation tests (XCTest)
+DreamCASTTVTests/         Unit & integration tests (Swift Testing)
+DreamCASTTVUITests/       UI automation tests (XCTest)
 Scripts/           Build & dev-tooling helpers
 ```
 
@@ -173,7 +173,7 @@ xcodebuild test -project DreamCAST-iOS.xcodeproj -scheme DreamCAST-iOS \
 ```
 
 Decoding tests run against anonymized API payloads in `ExampleData/`. Shared helpers in
-`LumeTests/Helpers/TestHelpers.swift` provide an in-memory `ModelContainer` and JSON
+`DreamCASTTVTests/Helpers/TestHelpers.swift` provide an in-memory `ModelContainer` and JSON
 loaders — reuse them rather than rolling your own setup. See
 [Testing](README.md#testing) for full coverage details.
 

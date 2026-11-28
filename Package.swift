@@ -2,7 +2,7 @@
 import PackageDescription
 
 /// This manifest exists only to vendor developer tooling — it does NOT build the
-/// Lume app (that's Lume.xcodeproj). It pins the git-hook + lint/format tools as
+/// Lume app (that's DreamCASTTV.xcodeproj). It pins the git-hook + lint/format tools as
 /// SPM plugins so contributors don't need separate Homebrew/Mint installs.
 /// Hook definitions live in lefthook.yml; set up via Scripts/setup.sh.
 let package = Package(
