@@ -1,10 +1,10 @@
-# Contributing to Lume
+# Contributing to DreamCAST TV
 
-Thanks for your interest in improving Lume! This guide covers everything you need to
+Thanks for your interest in improving DreamCAST TV! This guide covers everything you need to
 go from a fresh clone to an open pull request. For an overview of the project,
 architecture, and tech stack, see the [README](README.md).
 
-> **A note on content** — Lume is a *player only*. It ships with no channels, streams,
+> **A note on content** — DreamCAST TV is a *player only*. It ships with no channels, streams,
 > or content of its own, and contributions must not add any. Bug reports and feature
 > requests should never include real provider credentials, playlist URLs, or stream
 > links.
@@ -29,7 +29,7 @@ architecture, and tech stack, see the [README](README.md).
 
 ## Code of conduct
 
-Be respectful, constructive, and welcoming. We want Lume to be a friendly place for
+Be respectful, constructive, and welcoming. We want DreamCAST TV to be a friendly place for
 contributors of every experience level. Harassment or hostile behavior of any kind is
 not tolerated.
 
@@ -37,7 +37,7 @@ not tolerated.
 
 ## Ways to contribute
 
-- **Report a bug** — open a [GitHub issue](https://github.com/bilipp/Lume/issues) with
+- **Report a bug** — open a [GitHub issue](https://github.com/skidazzit/DreamCAST-TV-2/issues) with
   clear reproduction steps (see [Reporting bugs](#reporting-bugs)).
 - **Propose a feature** — open an issue to discuss it *before* you start coding. This
   avoids duplicated effort and gives the idea a chance to be shaped early.
@@ -46,7 +46,7 @@ not tolerated.
 - **Improve docs** — corrections and clarifications to the README or this guide are
   always appreciated.
 
-Planned work is tracked in [GitHub Issues](https://github.com/bilipp/Lume/issues).
+Planned work is tracked in [GitHub Issues](https://github.com/skidazzit/DreamCAST-TV-2/issues).
 
 ---
 
@@ -63,11 +63,11 @@ Planned work is tracked in [GitHub Issues](https://github.com/bilipp/Lume/issues
 ### First-time setup
 
 ```bash
-git clone https://github.com/bilipp/Lume.git
+git clone --branch feature/dreamcast-ios https://github.com/skidazzit/DreamCAST-TV-2.git
 git clone https://github.com/bilipp/LumeEngine.git   # sibling directory — required
-cd Lume
+cd DreamCAST-TV-2
 ./Scripts/setup.sh        # installs git hooks + lint/format tooling
-open Lume.xcodeproj
+open DreamCAST-iOS.xcodeproj
 ```
 
 `./Scripts/setup.sh` is the one command you must run after cloning. It installs the
@@ -79,10 +79,10 @@ Mint). The first run builds SwiftFormat from source once (~10 s) and caches it.
 Remote dependencies (KSPlayer, FFmpegKit, VLCKit) are resolved automatically by SPM on
 first build.
 
-**[LumeEngine](https://github.com/bilipp/LumeEngine) is the exception.** Lume's own
+**[LumeEngine](https://github.com/bilipp/LumeEngine) is the exception.** The
 FFmpeg 9 engine (shipping as an opt-in beta engine) is referenced as a **local** Swift
 package at `../LumeEngine`, so the project will not resolve until you have cloned it as a
-sibling of `Lume/` **and** built its FFmpeg xcframework once:
+sibling of `DreamCAST-TV-2/` **and** built its FFmpeg xcframework once:
 
 ```bash
 cd ../LumeEngine
@@ -113,7 +113,7 @@ LumeUITests/       UI automation tests (XCTest)
 Scripts/           Build & dev-tooling helpers
 ```
 
-Lume is a **single, platform-adaptive SwiftUI codebase** targeting iOS, iPadOS, macOS,
+DreamCAST TV is a **single, platform-adaptive SwiftUI codebase** targeting iOS, iPadOS, macOS,
 tvOS, and visionOS. When you touch shared code, keep all five platforms in mind — and
 prefer platform-conditional code (`#if os(tvOS)`) over forking views where practical.
 
@@ -142,7 +142,7 @@ push.
 
 ## Localization
 
-Lume ships in **English and German** via String Catalogs (`.xcstrings`). If your change
+DreamCAST TV ships in **English and German** via String Catalogs (`.xcstrings`). If your change
 adds or alters user-facing text:
 
 1. Add the string through the String Catalog (or via `xcstringstool sync`) — never
@@ -155,19 +155,19 @@ adds or alters user-facing text:
 
 ## Testing
 
-Lume has an extensive suite split across **Swift Testing** (`LumeTests`) and **XCTest**
+DreamCAST TV has an extensive suite split across **Swift Testing** (`LumeTests`) and **XCTest**
 UI automation (`LumeUITests`). **Run the suite before opening a PR**, and add or update
 tests for the behavior you change.
 
 ```bash
 # Full suite
 xcodebuild test \
-  -project Lume.xcodeproj \
-  -scheme Lume \
+  -project DreamCAST-iOS.xcodeproj \
+  -scheme DreamCAST-iOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 
 # Unit / integration only
-xcodebuild test -project Lume.xcodeproj -scheme Lume \
+xcodebuild test -project DreamCAST-iOS.xcodeproj -scheme DreamCAST-iOS \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -only-testing:LumeTests
 ```
@@ -181,7 +181,7 @@ loaders — reuse them rather than rolling your own setup. See
 
 ## Commit messages
 
-Lume follows the [Conventional Commits](https://www.conventionalcommits.org/) format:
+DreamCAST TV follows the [Conventional Commits](https://www.conventionalcommits.org/) format:
 
 ```
 <type>(<optional scope>): <short, imperative summary>
@@ -223,6 +223,6 @@ A maintainer will review your PR and may request changes. Once approved, it'll b
 
 ## License
 
-By contributing to Lume, you agree that your contributions will be licensed under the
+By contributing to DreamCAST TV, you agree that your contributions will be licensed under the
 **GNU Affero General Public License v3.0 (AGPL-3.0)**, the same license that covers the
 project. See [`LICENSE`](LICENSE) for the full text.
