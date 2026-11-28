@@ -8,6 +8,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,12 +141,12 @@ private fun DreamcastApp() {
             } else {
                 Column(Modifier.fillMaxSize().padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("◖ ▶", color = Cyan, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(12.dp))
-                        Column {
-                            Text("DreamCAST", color = White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                            Text("TV", color = Rose, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        }
+                        Image(
+                            painter = painterResource(id = R.drawable.dreamcast_header_logo),
+                            contentDescription = "DreamCAST TV",
+                            modifier = Modifier.width(240.dp).height(76.dp),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
                         Spacer(Modifier.weight(1f))
                         Text("ANDROID TV · DEVELOPMENT BUILD", color = Muted, fontSize = 12.sp)
                     }
