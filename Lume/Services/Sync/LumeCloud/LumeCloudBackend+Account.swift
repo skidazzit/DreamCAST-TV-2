@@ -112,7 +112,7 @@ extension LumeCloudBackend {
             do {
                 try await client.revokeDevice(id: settings.deviceID)
             } catch {
-                Logger.sync.notice("Lume Cloud leave: this device couldn't be removed from the device list")
+                Logger.sync.notice("DreamCAST TV Cloud leave: this device couldn't be removed from the device list")
             }
         }
         settings.rotateDeviceID()

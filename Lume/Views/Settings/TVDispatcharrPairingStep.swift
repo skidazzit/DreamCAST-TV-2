@@ -88,7 +88,7 @@
                     .onSubmit { handOff(to: firstCredentialField) }
                     .onChange(of: model.address) { model.inputDidChange() }
 
-                Text("The address of your Dispatcharr server. Without a port, Lume uses \(String(DispatcharrClient.defaultPort)).")
+                Text("The address of your Dispatcharr server. Without a port, DreamCAST TV uses \(String(DispatcharrClient.defaultPort)).")
                     .font(.system(size: 22))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, TVSettingsMetrics.rowHPadding)
@@ -128,7 +128,7 @@
                     .onSubmit { submitLastField() }
                     .onChange(of: model.apiKey) { model.inputDidChange() }
 
-                    Text("Enter an API key you generated in Dispatcharr. You can type it with your iPhone's keyboard. Lume never creates or replaces keys.")
+                    Text("Enter an API key you generated in Dispatcharr. You can type it with your iPhone's keyboard. DreamCAST TV never creates or replaces keys.")
                         .font(.system(size: 22))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, TVSettingsMetrics.rowHPadding)
@@ -149,7 +149,7 @@
                     .onSubmit { submitLastField() }
                     .onChange(of: model.password) { model.inputDidChange() }
 
-                    Text("Lume keeps your sign-in details encrypted in iCloud so your other devices can use this server too.")
+                    Text("DreamCAST TV keeps your sign-in details encrypted in iCloud so your other devices can use this server too.")
                         .font(.system(size: 22))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, TVSettingsMetrics.rowHPadding)

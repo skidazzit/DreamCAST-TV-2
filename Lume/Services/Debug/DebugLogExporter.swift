@@ -124,7 +124,7 @@ nonisolated struct DebugLogExporter {
     func compactSummary(now: Date = Date(), maxLength: Int = 900) -> String {
         let journalText = journal.contents()
         var lines = [
-            "Lume \(metadata.appVersion) (\(metadata.buildNumber)) \(metadata.installSource)",
+            "DreamCAST TV \(metadata.appVersion) (\(metadata.buildNumber)) \(metadata.installSource)",
             "\(metadata.platform) \(metadata.osVersion) · \(metadata.deviceModel)"
         ]
         if let origin = metadata.origin { lines.append("From: \(origin)") }
@@ -149,7 +149,7 @@ nonisolated struct DebugLogExporter {
 
     func header(now: Date) -> [String] {
         var lines = [
-            "Lume Diagnostic Report",
+            "DreamCAST TV Diagnostic Report",
             "======================"
         ]
         if let origin = metadata.origin {
@@ -162,13 +162,13 @@ nonisolated struct DebugLogExporter {
             lines.append("User's description: \(LogRedaction.scrubURLs(in: note))")
         }
         lines += [
-            "App: Lume \(metadata.appVersion) (build \(metadata.buildNumber))\(metadata.installSource.isEmpty ? "" : " · \(metadata.installSource)")",
+            "App: DreamCAST TV \(metadata.appVersion) (build \(metadata.buildNumber))\(metadata.installSource.isEmpty ? "" : " · \(metadata.installSource)")",
             "Platform: \(metadata.platform) \(metadata.osVersion)",
             "Device: \(metadata.deviceModel)",
             "Player engines: \(metadata.engineSummary)"
         ]
         if let isPremium = metadata.isPremium {
-            lines.append("Lume Pro: \(isPremium ? "yes" : "no")")
+            lines.append("DreamCAST TV Pro: \(isPremium ? "yes" : "no")")
         }
         if let hue = metadata.hue {
             lines.append(hue)
@@ -397,7 +397,7 @@ nonisolated struct DebugLogExporter {
             lines.append("Backend: iCloud")
             lines.append("Account: \(status.account) · syncing: \(status.isSyncing ? "yes" : "no")")
         case .lumecloud:
-            lines.append("Backend: Lume Cloud · server: \(lumeCloudServer.rawValue)")
+            lines.append("Backend: DreamCAST TV Cloud · server: \(lumeCloudServer.rawValue)")
             lines.append("State: \(lumeCloudStateLabel(status.lumeCloud))")
         case .off:
             lines.append("Backend: off")

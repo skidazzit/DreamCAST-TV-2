@@ -194,7 +194,7 @@
             LocalizedStringResource(
                 "player.cast.sheet.connecting",
                 defaultValue: "Connecting to \(name)…",
-                comment: "Player › Cast sheet: row shown while Lume connects to a Chromecast. The argument is the Chromecast's name."
+                comment: "Player › Cast sheet: row shown while DreamCAST TV connects to a Chromecast. The argument is the Chromecast's name."
             )
         }
 
@@ -252,7 +252,7 @@
         static let searching = LocalizedStringResource(
             "player.cast.sheet.searching",
             defaultValue: "Searching for devices…",
-            comment: "Player › Cast sheet: shown while Lume looks for Chromecast devices on the network."
+            comment: "Player › Cast sheet: shown while DreamCAST TV looks for Chromecast devices on the network."
         )
         static let noDevices = LocalizedStringResource(
             "player.cast.sheet.no-devices",

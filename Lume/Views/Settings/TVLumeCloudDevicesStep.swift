@@ -69,7 +69,7 @@
                     }
                 }
 
-                Text("To remove this device, leave Lume Cloud instead.")
+                Text("To remove this device, leave DreamCAST TV Cloud instead.")
                     .tvLumeCloudFootnote()
                     .padding(.top, 8)
             }
@@ -85,7 +85,7 @@
                 Button("Remove", role: .destructive) { remove(device) }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("It stops syncing with Lume Cloud. Anything already on it stays there.")
+                Text("It stops syncing with DreamCAST TV Cloud. Anything already on it stays there.")
             }
         }
 
@@ -106,7 +106,7 @@
             .alert("This Device", isPresented: $showsCurrentDeviceNote) {
                 Button("OK") {}
             } message: {
-                Text("To remove this device, leave Lume Cloud instead.")
+                Text("To remove this device, leave DreamCAST TV Cloud instead.")
             }
         }
 

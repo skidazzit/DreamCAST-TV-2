@@ -90,7 +90,7 @@ import SwiftUI
                 }
             }
             .confirmationDialog(
-                "Restore the default Lume Engine options?",
+                "Restore the default DreamCAST TV Engine options?",
                 isPresented: $showResetConfirmation,
                 titleVisibility: .visible
             ) {
@@ -110,7 +110,7 @@ import SwiftUI
             Form {
                 LumeEngineSettingsForm()
             }
-            .platformNavigationTitle("Lume Engine Options")
+            .platformNavigationTitle("DreamCAST TV Engine Options")
         }
     }
 
@@ -140,7 +140,7 @@ import SwiftUI
         var body: some View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 8) {
-                    TVSettingsSectionLabel("Lume Engine — Decoding")
+                    TVSettingsSectionLabel("DreamCAST TV Engine — Decoding")
                     TVOptionToggleRow(title: "Hardware Decoding", isOn: $hardwareDecode)
                     TVOptionCycleRow(
                         title: "Deinterlace",
@@ -161,7 +161,7 @@ import SwiftUI
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    TVSettingsSectionLabel("Lume Engine — Network & Buffering")
+                    TVSettingsSectionLabel("DreamCAST TV Engine — Network & Buffering")
                     TVOptionToggleRow(title: "HTTP Reconnect", isOn: $httpReconnect)
                     TVOptionCycleRow(title: "Live Buffer", valueLabel: LumeBufferPreset.label(liveBuffer)) {
                         liveBuffer = PlayerOptionCycle.next(liveBuffer, in: LumeBufferPreset.values)
@@ -179,7 +179,7 @@ import SwiftUI
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    TVSettingsSectionLabel("Lume Engine — Stream Analysis")
+                    TVSettingsSectionLabel("DreamCAST TV Engine — Stream Analysis")
                     TVOptionCycleRow(
                         title: "Probe Size",
                         valueLabel: (LumeProbeSize(rawValue: probeSize) ?? .auto).label
@@ -193,7 +193,7 @@ import SwiftUI
                 TVOptionResetRow(title: "Restore Defaults") { showResetConfirmation = true }
             }
             .confirmationDialog(
-                "Restore the default Lume Engine options?",
+                "Restore the default DreamCAST TV Engine options?",
                 isPresented: $showResetConfirmation,
                 titleVisibility: .visible
             ) {

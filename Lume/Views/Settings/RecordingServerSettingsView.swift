@@ -226,7 +226,7 @@
                         VStack(alignment: .leading, spacing: 2) {
                             Text(server.name.isEmpty ? String(localized: "Recording Server") : server.name)
                             Text(server.kind == nil
-                                ? String(localized: "Not supported by this version of Lume")
+                                ? String(localized: "Not supported by this version of DreamCAST TV")
                                 : String(localized: "Not paired"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

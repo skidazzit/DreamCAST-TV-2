@@ -26,11 +26,11 @@ enum RecordingServerSetup {
     }
 
     static var disclosure: String {
-        String(localized: "To record, Lume sends the recording server the stream address the player uses. For Xtream playlists it includes your provider username and password.")
+        String(localized: "To record, DreamCAST TV sends the recording server the stream address the player uses. For Xtream playlists it includes your provider username and password.")
     }
 
     static var dispatcharrDisclosure: String {
-        String(localized: "To record from a Dispatcharr server, Lume sends it only the channel's Dispatcharr ID and the programme's details.")
+        String(localized: "To record from a Dispatcharr server, DreamCAST TV sends it only the channel's Dispatcharr ID and the programme's details.")
     }
 
     static var connectionNote: String {
@@ -58,16 +58,16 @@ enum RecordingServerSetup {
     }
 
     static var removeConfirmationMessage: String {
-        String(localized: "Lume forgets this server on all your devices. Recordings and schedules stay on the server.")
+        String(localized: "DreamCAST TV forgets this server on all your devices. Recordings and schedules stay on the server.")
     }
 
     /// Shown after a removal whose revoke didn't reach the server.
     static var revokeFailedNote: String {
-        String(localized: "Lume couldn't reach the server, so it may still list this device. Pair again or remove it there.")
+        String(localized: "DreamCAST TV couldn't reach the server, so it may still list this device. Pair again or remove it there.")
     }
 
     static var localNetworkUnavailable: String {
-        String(localized: "Lume can't search the local network. Allow Local Network access for Lume in the system settings, or enter the server's address manually.")
+        String(localized: "DreamCAST TV can't search the local network. Allow Local Network access for DreamCAST TV in the system settings, or enter the server's address manually.")
     }
 
     static func diskSummary(_ status: RecordingServerStatus?) -> String {

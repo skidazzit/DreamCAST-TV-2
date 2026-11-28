@@ -444,7 +444,7 @@ final class RecordingServerStore {
         #else
             let name = UIDevice.current.name
         #endif
-        return "Lume – \(name)"
+        return "DreamCAST TV – \(name)"
     }
 }
 

@@ -62,7 +62,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement at
-**p.bischoff@innoloft.com**.
+the [DreamCAST TV maintainer](https://github.com/skidazzit).
 
 All complaints will be reviewed and investigated promptly and fairly.
 

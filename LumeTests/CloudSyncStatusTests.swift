@@ -117,14 +117,14 @@ struct CloudSyncStatusTests {
         // Error-backed states show LumeCloudErrorDescription's already localized
         // sentence verbatim, so they compare against the localized string.
         let expected: [(LumeCloudSyncState, Text)] = [
-            (.notJoined, Text(verbatim: String(localized: "Lume Cloud isn’t set up on this device."))),
+            (.notJoined, Text(verbatim: String(localized: "DreamCAST TV Cloud isn’t set up on this device."))),
             (.joined, Text("Waiting for first sync…")),
             (.syncing, Text("Syncing…")),
-            (.revoked, Text(verbatim: String(localized: "This device was removed from Lume Cloud. Your data stays on this device."))),
-            (.accountDeleted, Text(verbatim: String(localized: "Your Lume Cloud account was deleted. Your data stays on this device."))),
-            (.rateLimited, Text(verbatim: String(localized: "Lume Cloud is busy. Sync will retry automatically."))),
-            (.quotaExceeded, Text(verbatim: String(localized: "Lume Cloud storage is full. New changes stay on this device."))),
-            (.offline, Text(verbatim: String(localized: "Lume Cloud can’t be reached. Sync resumes automatically.")))
+            (.revoked, Text(verbatim: String(localized: "This device was removed from DreamCAST TV Cloud. Your data stays on this device."))),
+            (.accountDeleted, Text(verbatim: String(localized: "Your DreamCAST TV Cloud account was deleted. Your data stays on this device."))),
+            (.rateLimited, Text(verbatim: String(localized: "DreamCAST TV Cloud is busy. Sync will retry automatically."))),
+            (.quotaExceeded, Text(verbatim: String(localized: "DreamCAST TV Cloud storage is full. New changes stay on this device."))),
+            (.offline, Text(verbatim: String(localized: "DreamCAST TV Cloud can’t be reached. Sync resumes automatically.")))
         ]
         for (state, detail) in expected {
             status.lumeCloud = state
@@ -139,7 +139,7 @@ struct CloudSyncStatusTests {
         status.backend = .lumecloud
         status.lumeCloud = .quotaExceeded
         let lines = DebugLogExporter.cloudSyncLines(status, lumeCloudServer: .official)
-        #expect(lines.first == "Backend: Lume Cloud · server: official")
+        #expect(lines.first == "Backend: DreamCAST TV Cloud · server: official")
         #expect(lines.contains("State: quota exceeded"))
     }
 }

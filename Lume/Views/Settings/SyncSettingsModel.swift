@@ -95,7 +95,7 @@ final class SyncSettingsModel {
     }
 
     func leave(using coordinator: CloudSyncCoordinator) {
-        run(failureTitle: "Couldn’t Leave Lume Cloud") {
+        run(failureTitle: "Couldn’t Leave DreamCAST TV Cloud") {
             try await coordinator.leaveLumeCloud()
         }
     }

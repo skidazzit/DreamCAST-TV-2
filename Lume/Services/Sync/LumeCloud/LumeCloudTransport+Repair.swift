@@ -26,7 +26,7 @@ extension LumeCloudTransport {
             restored += try restoreRows(of: modelType, playlistIDs: &playlistIDs, in: context)
         }
         if restored > 0 {
-            Logger.sync.notice("Lume Cloud restored \(restored) mirror rows removed without a deletion")
+            Logger.sync.notice("DreamCAST TV Cloud restored \(restored) mirror rows removed without a deletion")
         }
         return restored
     }
@@ -58,7 +58,7 @@ extension LumeCloudTransport {
                 try context.insert(LumeCloudPayloadCodec.makeModel(from: LumeCloudPayload.decode(bytes), as: Model.self))
                 restored += 1
             } catch {
-                Logger.sync.error("Lume Cloud couldn't restore a \(type, privacy: .public) row")
+                Logger.sync.error("DreamCAST TV Cloud couldn't restore a \(type, privacy: .public) row")
             }
         }
         return restored

@@ -27,7 +27,7 @@ struct ContinueWatchingView: View {
 
     var body: some View {
         if entry.items.isEmpty {
-            WidgetEmptyView(symbol: "play.circle", message: "Nothing in progress. Open Lume and start watching.")
+            WidgetEmptyView(symbol: "play.circle", message: "Nothing in progress. Open DreamCAST TV and start watching.")
         } else {
             switch family {
             case .systemSmall:

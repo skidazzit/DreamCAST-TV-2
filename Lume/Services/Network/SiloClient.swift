@@ -34,18 +34,18 @@ nonisolated enum SiloError: LocalizedError {
         case .unauthorized:
             String(localized: "The server rejected this username and password.")
         case .notASiloServer:
-            String(localized: "Lume couldn't recognize a media server at that address. Enter your Jellyfin, Emby, Plex or Silo server's base address, or the full path of a WebDAV folder.")
+            String(localized: "DreamCAST TV couldn't recognize a media server at that address. Enter your Jellyfin, Emby, Plex or Silo server's base address, or the full path of a WebDAV folder.")
         case .compatDisabled:
-            String(localized: "Jellyfin compatibility is turned off on this Silo server. Lume connects to Silo through it — ask the server's admin to turn it on in Silo's settings.")
+            String(localized: "Jellyfin compatibility is turned off on this Silo server. DreamCAST TV connects to Silo through it — ask the server's admin to turn it on in Silo's settings.")
         case .compatPendingRestart:
             String(localized: "Silo's Jellyfin compatibility is waiting for a server restart. Restart Silo and try again.")
         case .compatUnreachable:
             // swiftlint:disable:next line_length
-            String(localized: "Lume signed in to Silo but couldn't reach its Jellyfin compatibility service. Make sure the public URL in Silo's Jellyfin compatibility settings is an address this device can reach.")
+            String(localized: "DreamCAST TV signed in to Silo but couldn't reach its Jellyfin compatibility service. Make sure the public URL in Silo's Jellyfin compatibility settings is an address this device can reach.")
         case let .serverError(code):
             String(localized: "Server error (HTTP \(code)).")
         case .invalidResponse:
-            String(localized: "The server returned a response Lume could not read.")
+            String(localized: "The server returned a response DreamCAST TV could not read.")
         }
     }
 

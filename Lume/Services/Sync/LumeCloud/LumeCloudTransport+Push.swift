@@ -97,7 +97,7 @@ extension LumeCloudTransport {
             mirrorLost = try mirrorWasLost(in: context)
         } catch {
             // Mid-detach or corrupt: the mirror can't stand for this device's data.
-            Logger.sync.error("Lume Cloud push skipped: the mirror store is unreadable")
+            Logger.sync.error("DreamCAST TV Cloud push skipped: the mirror store is unreadable")
             return LumeCloudPushResult()
         }
         let meta = try preparedSyncMeta(in: context, mirrorLost: mirrorLost)
@@ -105,7 +105,7 @@ extension LumeCloudTransport {
         // makes the next pull start over from 0 and refill it.
         guard !mirrorLost else {
             try context.save()
-            Logger.sync.notice("Lume Cloud push skipped: the mirror came up empty, pulling everything again")
+            Logger.sync.notice("DreamCAST TV Cloud push skipped: the mirror came up empty, pulling everything again")
             return LumeCloudPushResult()
         }
         // Taken before diffing: a write landing mid-pass is after the token.
@@ -134,7 +134,7 @@ extension LumeCloudTransport {
         let pushed = result.pushedRecords
         let conflicts = result.conflicts
         let skipped = result.skippedRecords
-        Logger.sync.info("Lume Cloud push: \(pushed) records, \(conflicts) conflicts, \(skipped) skipped")
+        Logger.sync.info("DreamCAST TV Cloud push: \(pushed) records, \(conflicts) conflicts, \(skipped) skipped")
         if result.mirrorChanged {
             await postMirrorDidChange()
         }
@@ -311,7 +311,7 @@ extension LumeCloudTransport {
             }
             guard bytes.count + Self.envelopeOverhead <= LumeCloudAPI.maxRecordBytes else {
                 pass.skip(rid)
-                Logger.sync.error("Lume Cloud push skipped a \(type) record over the size limit")
+                Logger.sync.error("DreamCAST TV Cloud push skipped a \(type) record over the size limit")
                 continue
             }
             let outgoingState = state ?? recordState(rid: rid, key: key, type: type, states: &pass.states, in: context)
@@ -436,7 +436,7 @@ extension LumeCloudTransport {
             return .split
         } catch LumeCloudError.quotaExceeded {
             noteQuotaExceeded()
-            Logger.sync.error("Lume Cloud push stopped: the account is over its quota")
+            Logger.sync.error("DreamCAST TV Cloud push stopped: the account is over its quota")
             throw LumeCloudError.quotaExceeded
         }
     }
@@ -484,7 +484,7 @@ extension LumeCloudTransport {
         }
         try storeHistoryToken(historyToken, meta: meta, in: context)
         guard pass.cursorAheadOfFeed else { return }
-        Logger.sync.notice("Lume Cloud cursor is ahead of the server's feed: pulling everything again")
+        Logger.sync.notice("DreamCAST TV Cloud cursor is ahead of the server's feed: pulling everything again")
         try resetBookkeeping(meta, keepingHeldRecords: true, in: context)
         try context.save()
         pass.result.feedRewound = true
@@ -518,7 +518,7 @@ extension LumeCloudTransport {
                 oversizedRecords[rid] = bytes
             }
             let type = pass.states[rid]?.type ?? "unknown"
-            Logger.sync.error("Lume Cloud push skipped a \(type) record the server rejected as too large")
+            Logger.sync.error("DreamCAST TV Cloud push skipped a \(type) record the server rejected as too large")
         }
     }
 

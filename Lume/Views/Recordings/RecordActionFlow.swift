@@ -130,7 +130,7 @@ extension RecordChannelAction {
     /// The locked state's text cue for a confirmation dialog, which drops the
     /// record item's crown glyph; `nil` in every other state.
     func lockedDialogMessage(for stream: LiveStream) -> Text? {
-        channelState(for: stream) == .locked ? Text("Recording requires Lume Pro.") : nil
+        channelState(for: stream) == .locked ? Text("Recording requires DreamCAST TV Pro.") : nil
     }
 
     #if os(tvOS)

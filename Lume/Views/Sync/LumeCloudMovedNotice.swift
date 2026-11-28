@@ -29,10 +29,10 @@ private struct LumeCloudMovedNoticeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Sync moved to Lume Cloud", isPresented: $isPresented) {
+            .alert("Sync moved to DreamCAST TV Cloud", isPresented: $isPresented) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Update Lume on your other devices so they keep syncing.")
+                Text("Update DreamCAST TV on your other devices so they keep syncing.")
             }
             .rootNoticeGate(canShow: isEnabled && isPending && !wasShown, isPresented: $isPresented) {
                 wasShown = true

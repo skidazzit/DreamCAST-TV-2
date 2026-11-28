@@ -9,13 +9,13 @@ body:
         Thanks for taking the time to file a bug! Please fill out the sections below.
 
         ⚠️ **Do not include real provider credentials, playlist URLs, or stream links.**
-        Lume is a player only — never paste content you are not entitled to share.
+        DreamCAST TV is a player only — never paste content you are not entitled to share.
   - type: checkboxes
     id: preflight
     attributes:
       label: Preflight
       options:
-        - label: I searched [existing issues](https://github.com/bilipp/Lume/issues) and didn't find a duplicate.
+        - label: I searched [existing issues](https://github.com/skidazzit/DreamCAST-TV-2/issues) and didn't find a duplicate.
           required: true
         - label: I'm running the latest version from `main`.
           required: false

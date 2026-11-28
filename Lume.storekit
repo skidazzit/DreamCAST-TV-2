@@ -20,8 +20,8 @@
       "internalID" : "5001",
       "localizations" : [
         {
-          "description" : "Unlock every Lume Pro feature forever with a single payment.",
-          "displayName" : "Lume Pro (Lifetime)",
+          "description" : "Unlock every DreamCAST TV Pro feature forever with a single payment.",
+          "displayName" : "DreamCAST TV Pro (Lifetime)",
           "locale" : "en_US"
         }
       ],
@@ -36,7 +36,7 @@
       "localizations" : [
         {
           "description" : "Retired. Kept here only so the grandfathered entitlement path stays testable.",
-          "displayName" : "Lume Pro (Retired Monthly)",
+          "displayName" : "DreamCAST TV Pro (Retired Monthly)",
           "locale" : "en_US"
         }
       ],
@@ -130,8 +130,8 @@
           ],
           "localizations" : [
             {
-              "description" : "Unlock every Lume Pro feature, billed monthly.",
-              "displayName" : "Lume Pro (Monthly)",
+              "description" : "Unlock every DreamCAST TV Pro feature, billed monthly.",
+              "displayName" : "DreamCAST TV Pro (Monthly)",
               "locale" : "en_US"
             }
           ],

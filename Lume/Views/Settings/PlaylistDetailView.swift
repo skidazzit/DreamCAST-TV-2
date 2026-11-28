@@ -70,7 +70,7 @@ struct PlaylistDetailView: View {
         isLocked
             ? LocalizedStringResource(
                 "playlist.status.locked",
-                defaultValue: "Requires Lume Pro",
+                defaultValue: "Requires DreamCAST TV Pro",
                 comment: "Status of a playlist the free plan can't use: it includes only the first playlist added."
             )
             : syncState.statusLabel

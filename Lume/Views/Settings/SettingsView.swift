@@ -644,7 +644,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 22) {
                 Text("Settings")
                     .font(.system(size: 45, weight: .bold, design: .rounded))
-                Text("Customize your DreamCAST TV 2 experience")
+                Text("Customize your DreamCAST TV experience")
                     .font(.system(size: 21))
                     .foregroundStyle(.white.opacity(0.75))
 

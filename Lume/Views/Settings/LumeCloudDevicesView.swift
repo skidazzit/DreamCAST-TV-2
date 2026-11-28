@@ -23,7 +23,7 @@ import SwiftUI
                             row(for: device)
                         }
                     } footer: {
-                        Text("To remove this device, leave Lume Cloud instead.")
+                        Text("To remove this device, leave DreamCAST TV Cloud instead.")
                     }
                 } else if model.errorMessage == nil {
                     Section {
@@ -64,7 +64,7 @@ import SwiftUI
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("It stops syncing with Lume Cloud. Anything already on it stays there.")
+                Text("It stops syncing with DreamCAST TV Cloud. Anything already on it stays there.")
             }
         }
 

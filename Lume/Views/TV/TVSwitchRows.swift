@@ -91,7 +91,7 @@
                     }
                     Spacer(minLength: 0)
                     if isLocked {
-                        TVSwitchRowGlyph(systemName: "crown", label: Text("Lume Pro"))
+                        TVSwitchRowGlyph(systemName: "crown", label: Text("DreamCAST TV Pro"))
                     }
                     if isActive {
                         TVSwitchRowCheckmark()

@@ -47,7 +47,7 @@ enum LumeCloudPairingRole: Equatable {
                     }
                 }
                 .formStyle(.grouped)
-                .platformNavigationTitle(isAddingDevice ? "Add a Device" : "Join Lume Cloud")
+                .platformNavigationTitle(isAddingDevice ? "Add a Device" : "Join DreamCAST TV Cloud")
                 .toolbar { toolbarContent }
                 .task(id: model.joinAttempt) {
                     guard !isAddingDevice else { return }
@@ -121,7 +121,7 @@ enum LumeCloudPairingRole: Equatable {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("On a device that already uses Lume Cloud, open Settings ▸ Sync ▸ Add a Device and enter this code, or scan the QR code with that device’s camera.")
+                    Text("On a device that already uses DreamCAST TV Cloud, open Settings ▸ Sync ▸ Add a Device and enter this code, or scan the QR code with that device’s camera.")
                     Text(SyncSettingsPromptText.privacyNote)
                 }
             }
@@ -138,7 +138,7 @@ enum LumeCloudPairingRole: Equatable {
                 } header: {
                     Text("New Device")
                 } footer: {
-                    Text("Only add devices you own. The new device can read everything you sync with Lume Cloud.")
+                    Text("Only add devices you own. The new device can read everything you sync with DreamCAST TV Cloud.")
                 }
             } else {
                 Section {

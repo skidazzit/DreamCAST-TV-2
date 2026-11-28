@@ -432,7 +432,7 @@ struct RecordingsLibraryEmptyState: View {
             ContentUnavailableView(
                 "Recordings",
                 systemImage: "crown",
-                description: Text("Recording requires Lume Pro.")
+                description: Text("Recording requires DreamCAST TV Pro.")
             )
         } else if case let .unreachable(error) = store.reachability {
             ContentUnavailableView {

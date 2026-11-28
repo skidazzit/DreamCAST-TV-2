@@ -123,11 +123,11 @@ nonisolated enum RecordingServerError: LocalizedError, Equatable {
         case let .server(status, _):
             String(localized: "The recording server reported an error (HTTP \(status)).")
         case .invalidResponse:
-            String(localized: "The recording server sent a response Lume couldn't read.")
+            String(localized: "The recording server sent a response DreamCAST TV couldn't read.")
         case .unsupportedAPIVersion:
-            String(localized: "This recording server uses a different API version. Update Lume and the server to their latest versions.")
+            String(localized: "This recording server uses a different API version. Update DreamCAST TV and the server to their latest versions.")
         case .unsupportedBackend:
-            String(localized: "This version of Lume doesn't support this type of recording server.")
+            String(localized: "This version of DreamCAST TV doesn't support this type of recording server.")
         case let .invalidAddress(kind):
             String(localized: "Enter a valid server address, such as 192.168.1.20:\(String(kind.defaultPort)).")
         case .cancelled:

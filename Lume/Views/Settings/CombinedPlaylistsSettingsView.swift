@@ -64,7 +64,7 @@ import SwiftUI
                         Text("Combined View merges the content types you choose from each playlist into one library, grouped by playlist. Include at least two playlists, then choose Combined in the playlist switcher.")
                         Text("Combined View is in beta and may still change.")
                         if !premium.isPremium {
-                            Text("Combined View is part of Lume Pro. Your choices here are kept.")
+                            Text("Combined View is part of DreamCAST TV Pro. Your choices here are kept.")
                         }
                     }
                 }

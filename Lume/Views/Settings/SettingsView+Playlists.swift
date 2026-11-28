@@ -24,8 +24,8 @@ private extension [Playlist] {
     /// news is that they're locked, not that no more can be added.
     var freePlanFooter: Text {
         count > 1
-            ? Text("Free includes one playlist, the first one added. Upgrade to Lume Pro to use the others.")
-            : Text("Free includes one playlist. Upgrade to Lume Pro to add more.")
+            ? Text("Free includes one playlist, the first one added. Upgrade to DreamCAST TV Pro to use the others.")
+            : Text("Free includes one playlist. Upgrade to DreamCAST TV Pro to add more.")
     }
 }
 

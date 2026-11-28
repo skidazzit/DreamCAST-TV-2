@@ -160,7 +160,7 @@ actor LumeCloudTransport {
         } catch LumeCloudError.resyncRequired {
             // PROTOCOL.md §6.3: the snapshot drops every synced record it no
             // longer lists, unless it changed here since it last synced.
-            Logger.sync.notice("Lume Cloud cursor is past the tombstone horizon: full resync")
+            Logger.sync.notice("DreamCAST TV Cloud cursor is past the tombstone horizon: full resync")
             page = try await request { try await client.allChanges(since: 0, limit: LumeCloudAPI.maxChangesLimit) }
             isSnapshot = true
             update(meta, \.historyToken, to: nil)
@@ -171,7 +171,7 @@ actor LumeCloudTransport {
         }
         let records = page.records.count
         let skipped = result.skippedRecords
-        Logger.sync.info("Lume Cloud pull: \(records) records, \(skipped) skipped")
+        Logger.sync.info("DreamCAST TV Cloud pull: \(records) records, \(skipped) skipped")
         if result.mirrorChanged {
             await postMirrorDidChange()
         }
@@ -190,7 +190,7 @@ actor LumeCloudTransport {
         let nextSeq = try await request { try await client.account() }.nextSeq
         checkedCursorAgainstFeed = true
         guard meta.nextSeq >= nextSeq else { return }
-        Logger.sync.notice("Lume Cloud cursor is ahead of the server's feed: pulling everything again")
+        Logger.sync.notice("DreamCAST TV Cloud cursor is ahead of the server's feed: pulling everything again")
         try resetBookkeeping(meta, keepingHeldRecords: true, in: context)
         try context.save()
     }
@@ -221,7 +221,7 @@ actor LumeCloudTransport {
             // The same account on another server: its seqs and versions are
             // another feed's, and a cursor ahead of this feed's head would skip
             // every record up to it. The mirror is still this account's data.
-            Logger.sync.notice("Lume Cloud server changed: pulling everything again")
+            Logger.sync.notice("DreamCAST TV Cloud server changed: pulling everything again")
             try resetBookkeeping(meta, keepingHeldRecords: true, in: context)
         } else if try mirrorLost ?? mirrorWasLost(in: context) {
             try resetBookkeeping(meta, keepingHeldRecords: true, in: context)
@@ -242,11 +242,11 @@ actor LumeCloudTransport {
                 guard try transport.mirrorWasLost(in: context) else { return false }
                 _ = try transport.preparedSyncMeta(in: context, mirrorLost: true)
                 try context.save()
-                Logger.sync.notice("Lume Cloud mirror came up empty after syncing: pulling everything again")
+                Logger.sync.notice("DreamCAST TV Cloud mirror came up empty after syncing: pulling everything again")
                 return true
             }
         } catch {
-            Logger.sync.error("Lume Cloud mirror check failed: \(error)")
+            Logger.sync.error("DreamCAST TV Cloud mirror check failed: \(error)")
             return false
         }
     }
