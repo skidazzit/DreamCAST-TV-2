@@ -271,7 +271,7 @@ struct SportsZoneMiniPlayer: View {
                 .frame(height: compact ? 104
                        : (embeddedMode == .large ? 210 : 170))
                 .overlay {
-                    RoundedRectangle(cornerRadius: 22)
+                    Rectangle()
                         .strokeBorder(DreamCASTMobileTheme.iceBlue.opacity(0.94), lineWidth: 1.6)
                 }
                 .shadow(color: DreamCASTMobileTheme.electricBlue.opacity(0.32), radius: 12)
@@ -339,7 +339,11 @@ struct SportsZoneMiniPlayer: View {
             }
         }
         .frame(maxWidth: .infinity)
+        #if os(iOS)
+        .clipped()
+        #else
         .clipShape(RoundedRectangle(cornerRadius: 22))
+        #endif
         .accessibilityLabel("Now playing: \(media.title)")
     }
 }
