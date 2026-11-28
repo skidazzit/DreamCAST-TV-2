@@ -86,7 +86,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DreamCAST TV 需要访问您的本地网络，以查找电视、Cast 设备和 Philips Hue Bridge，并连接其中运行的媒体服务器、WebDAV 共享和录制服务器。"
+            "value" : "DreamCAST TV needs access to your local network to find TVs, Cast devices and Philips Hue Bridges, and to reach media servers, WebDAV shares and recording servers running on it."
           }
         }
       }
