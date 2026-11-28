@@ -63,7 +63,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         #if os(iOS)
         // DreamCAST iOS includes all Pro features and uses on-device data.
         // SportsZone manages its own followed sports and leagues.
-        if self == .premium || self == .sports || self == .iCloud { return false }
+        if self == .home || self == .premium || self == .sports || self == .iCloud { return false }
         #endif
         return switch self {
         case .help, .about:

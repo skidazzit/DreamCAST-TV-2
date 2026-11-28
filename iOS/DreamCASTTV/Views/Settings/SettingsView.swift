@@ -214,7 +214,7 @@ struct SettingsView: View {
                         ScrollView(.horizontal) {
                             HStack(spacing: 10) {
                                 ForEach(
-                                    [SettingsCategory.home, .player, .liveTV, .epg,
+                                    [SettingsCategory.player, .liveTV, .epg,
                                      .library, .appearance, .storage, .playlists],
                                     id: \.self
                                 ) { category in
