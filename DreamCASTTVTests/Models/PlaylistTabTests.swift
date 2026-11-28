@@ -129,9 +129,13 @@ struct SettingsCategoryTests {
         #expect(!visible.contains(.about))
     }
 
-    @Test func `live TV sits in the experience group between home and sports`() {
+    @Test func `experience and playback show the platform categories in order`() {
         let experience = SettingsCategory.grouped(hasConnectedServices: false).first { $0.group == .experience }
+        #if os(iOS)
+        #expect(experience?.categories == [.liveTV, .appearance])
+        #else
         #expect(experience?.categories == [.home, .liveTV, .sports, .appearance])
+        #endif
         let playback = SettingsCategory.grouped(hasConnectedServices: false).first { $0.group == .playback }
         #expect(playback?.categories == [.player, .downloads])
     }
