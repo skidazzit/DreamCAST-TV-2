@@ -512,6 +512,7 @@ struct MainTabView: View {
                         }
                         tvTabButton("Search", .search, symbol: "magnifyingglass", selection: selection)
                         tvTabButton("Settings", .settings, symbol: "gearshape", selection: selection)
+                        TVMenuClock()
                     }
                     .padding(6)
                     .background {

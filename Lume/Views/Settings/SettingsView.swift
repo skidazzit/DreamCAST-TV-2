@@ -93,6 +93,12 @@ struct SettingsView: View {
         @State private var dashboardStatus: String?
         @State private var showingStartupChoices = false
         @State private var showingEPGRefreshChoices = false
+        @AppStorage(TVMenuClock.visibleKey) private var showMenuClock = true
+        @AppStorage(TVMenuClock.formatKey) private var clockFormat = TVClockFormat.device
+        @AppStorage(TVMenuClock.zoneKey) private var clockZone = ""
+        @AppStorage(TVMenuClock.secondsKey) private var showClockSeconds = false
+        @State private var choosingClockFormat = false
+        @State private var choosingClockZone = false
         @AppStorage("dreamcast.tv.startupTab") private var startupTabRaw = "liveTV"
         @AppStorage("dreamcast.tv.autoResumeLastChannel") private var autoResumeLastChannel = true
         @AppStorage("dreamcast.tv.confirmExit") private var confirmExit = true
@@ -308,7 +314,7 @@ struct SettingsView: View {
     /// Display groups from the approved Settings dashboard mockup.
     /// They route into the existing Settings panes, preserving their tools.
     private enum TVDashboardSection: String, CaseIterable {
-        case general, playback, liveGuide, sports, backup, appearance, dataSources, about
+        case general, playback, liveGuide, sports, backup, appearance, clock, dataSources, about
         case advanced // Opens existing account options without adding a rail row.
 
         // SportsZone owns its own settings page within SportsZone.
@@ -316,11 +322,12 @@ struct SettingsView: View {
         // duplicate entry from the main tvOS Settings sidebar.
         static let sidebar: [Self] = [
             .general, .playback, .liveGuide,
-            .backup, .appearance, .dataSources, .about
+            .backup, .appearance, .clock, .dataSources, .about
         ]
 
         var title: String {
             switch self {
+            case .clock: "Clock"
             case .general: "General"
             case .playback: "Playback"
             case .liveGuide: "Live TV & Guide"
@@ -335,6 +342,7 @@ struct SettingsView: View {
 
         var icon: String {
             switch self {
+            case .clock: "clock"
             case .general: "gearshape"
             case .playback: "play.rectangle"
             case .liveGuide: "list.bullet.rectangle"
@@ -349,7 +357,7 @@ struct SettingsView: View {
 
         var legacyCategory: SettingsCategory? {
             switch self {
-            case .general: nil
+            case .general, .clock: nil
             // Appearance owns the former Library controls and Content Management editor.
             case .appearance: .library
             case .playback: .player
@@ -455,6 +463,8 @@ struct SettingsView: View {
                 }
                 .scrollIndicators(.visible)
                 .focusSection()
+            } else if dashboardSection == .clock {
+                tvDashboardClock
             } else if dashboardSection == .appearance {
                 if showingContentManagement {
                     // Keep the existing PIN gate and editor. The editor must
@@ -594,6 +604,40 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(TVDashboardCardStyle())
+        }
+
+        private var tvDashboardClock: some View {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Clock")
+                        .font(.system(size: 43, weight: .bold, design: .rounded))
+                    dashboardGeneralToggle("Show Menu Clock", icon: "clock", isOn: $showMenuClock)
+                    Button {
+                        choosingClockFormat = true
+                    } label: {
+                        dashboardGeneralRow(title: "Time Format", icon: "number",
+                                            value: clockFormat.title, showsArrow: true)
+                    }
+                    .buttonStyle(TVDashboardCardStyle())
+                    .confirmationDialog("Time Format", isPresented: $choosingClockFormat) {
+                        ForEach(TVClockFormat.allCases, id: \.self) { format in
+                            Button(format.title) { clockFormat = format }
+                        }
+                    }
+                    Button {
+                        choosingClockZone = true
+                    } label: {
+                        dashboardGeneralRow(title: "Time Zone", icon: "globe",
+                                            value: TVMenuClock.zoneTitle(clockZone), showsArrow: true)
+                    }
+                    .buttonStyle(TVDashboardCardStyle())
+                    .sheet(isPresented: $choosingClockZone) {
+                        TVClockZonePicker(selection: $clockZone)
+                    }
+                    dashboardGeneralToggle("Show Seconds", icon: "timer", isOn: $showClockSeconds)
+                }
+            }
+            .focusSection()
         }
 
         private var tvDashboardGeneral: some View {
