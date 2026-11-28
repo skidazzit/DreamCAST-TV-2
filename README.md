@@ -10,12 +10,18 @@ DreamCAST TV is an open-source IPTV player for iPhone, iPad, and Apple TV. Conne
 
 ## Apple apps
 
-| Platform | Source branch | Xcode project |
-| --- | --- | --- |
-| iPhone and iPad | [iOS](https://github.com/skidazzit/DreamCAST-TV-2/tree/feature/dreamcast-ios) | `DreamCAST-iOS.xcodeproj` |
-| Apple TV | [tvOS](https://github.com/skidazzit/DreamCAST-TV-2/tree/feature/dreamcast-tvOS) | `DreamCAST-tvOS.xcodeproj` |
+| Platform | Xcode project on main |
+| --- | --- |
+| iPhone and iPad | [iOS/DreamCAST-iOS.xcodeproj](iOS/DreamCAST-iOS.xcodeproj) |
+| Apple TV | [tvOS/DreamCAST-tvOS.xcodeproj](tvOS/DreamCAST-tvOS.xcodeproj) |
 
-Choose the branch for your device before opening its Xcode project. Report app issues on the [DreamCAST TV issue tracker](https://github.com/skidazzit/DreamCAST-TV-2/issues).
+Both projects use the same three local Swift packages. From the repository root, run:
+
+```bash
+bash iOS/Scripts/prepare-ios-local-packages.sh
+```
+
+Open the project for your device in Xcode. Each app reads its own local configuration from its platform folder.
 
 ## License and credits
 

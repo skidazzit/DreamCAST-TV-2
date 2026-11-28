@@ -28,3 +28,8 @@ lefthook-local.yml
 
 # Local planning notes, never committed
 /docs/
+
+# Local Swift packages used by the iOS and tvOS subprojects
+/LumeEngine/
+/LumeRecorder/
+/LumeCloud/

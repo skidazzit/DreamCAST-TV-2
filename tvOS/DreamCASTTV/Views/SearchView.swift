@@ -1,0 +1,887 @@
+//
+//  SearchView.swift
+//  Lume
+//
+//  Global search across all content
+//
+
+import SwiftData
+import SwiftUI
+
+struct SearchView: View {
+    @Namespace private var animationNamespace
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.contentRestriction) private var restriction
+    /// The playlists searched: one playlist, or the Combined members, which
+    /// replace "Search All Playlists" while Combined is selected.
+    @Environment(\.catalogScope) private var catalogScope
+    #if os(macOS)
+        @Environment(\.openWindow) private var openWindow
+    #endif
+    @Query private var allPlaylists: [Playlist]
+
+    /// The playlists search may reach. Without Pro that is the free one only,
+    /// so "Search All Playlists" never surfaces a locked playlist's catalog.
+    private var playlists: [Playlist] {
+        allPlaylists.unlocked()
+    }
+
+    @AppStorage(SearchSettings.searchAllPlaylistsKey)
+    private var searchAllPlaylists = SearchSettings.searchAllPlaylistsDefault
+    @State private var searchText = ""
+    @State private var debouncedSearchText = ""
+    @State private var selectedFilter: ContentFilter = .all
+    @State private var results: [SearchResult] = []
+    @State private var playingMedia: PlayableMedia?
+    #if os(tvOS)
+    @Environment(SportsZonePlaybackSession.self) private var sharedPlayback: SportsZonePlaybackSession?
+    @FocusState private var searchTextFocused: Bool
+    @Environment(ProfileManager.self) private var profileManager: ProfileManager?
+    @State private var completedSearch = ""
+    @State private var tvScope = "All"
+    @State private var recentTerms: [String] = []
+    @StateObject private var fixtures = FixtureStore()
+    @AppStorage("sportFrameFollowedSportsV2") private var followedSports = "Soccer|Basketball|American Football"
+    @Environment(\.openTVMatch) private var openTVMatch
+    @State private var selectedEvent: SportEvent?
+    @State private var pendingSportsMedia: PlayableMedia?
+    #endif
+
+    /// Max matches fetched per content type. Keeps the result set bounded so the
+    /// list stays responsive even when a playlist holds tens of thousands of items.
+    private let resultLimit = 50
+
+    // How long typing has to pause before a query runs. Longer on tvOS: a
+    // remote enters a letter every second or so, which a short debounce turns
+    // into a full search and list rebuild per letter while the keyboard is
+    // still being driven.
+    #if os(tvOS)
+        private static let debounce: Duration = .milliseconds(700)
+    #else
+        private static let debounce: Duration = .milliseconds(300)
+    #endif
+
+    /// Whether the content filter is on screen. tvOS keeps it up while the
+    /// query is empty too, so the first letter doesn't restructure the list
+    /// under the keyboard.
+    private var showsFilter: Bool {
+        #if os(tvOS)
+            true
+        #else
+            !trimmedQuery.isEmpty
+        #endif
+    }
+
+    private var trimmedQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        let scope = catalogScope
+        NavigationStack {
+            Group {
+                #if os(tvOS)
+                tvSearchPage
+                #else
+                resultList
+                #endif
+            }
+            .navigationDestination(for: Movie.self) { movie in
+                MovieDetailView(movie: movie, animationNamespace: animationNamespace)
+                #if os(tvOS)
+                    .safeAreaInset(edge: .top) {
+                        if sharedPlayback?.miniMedia != nil {
+                            HStack { Spacer(); TVEmbeddedPlayerSlot() }
+                        }
+                    }
+                #endif
+                #if os(iOS)
+                    .navigationTransition(.zoom(sourceID: movie.id, in: animationNamespace))
+                #endif
+            }
+            .navigationDestination(for: Series.self) { series in
+                SeriesDetailView(series: series, animationNamespace: animationNamespace)
+                #if os(tvOS)
+                    .safeAreaInset(edge: .top) {
+                        if sharedPlayback?.miniMedia != nil {
+                            HStack { Spacer(); TVEmbeddedPlayerSlot() }
+                        }
+                    }
+                #endif
+                #if os(iOS)
+                    .navigationTransition(.zoom(sourceID: series.id, in: animationNamespace))
+                #endif
+            }
+            .task(id: searchText) {
+                // Debounce raw keystrokes. .task(id:) cancels the in-flight task
+                // (including this sleep) the instant searchText changes, so the
+                // fetch below only fires once typing actually pauses.
+                let trimmed = trimmedQuery
+                guard !trimmed.isEmpty else {
+                    debouncedSearchText = ""
+                    return
+                }
+                try? await Task.sleep(for: Self.debounce)
+                guard !Task.isCancelled else { return }
+                debouncedSearchText = trimmed
+            }
+            .task(id: SearchKey(
+                text: debouncedSearchText,
+                filter: selectedFilter,
+                allPlaylists: searchAllPlaylists,
+                scopeToken: scope.token + restriction.visibilityToken
+            )) {
+                // Re-run whenever the settled query or the filter changes.
+                // Filter changes are instant (no debounce on the segmented control).
+                await updateResults()
+            }
+        }
+        #if os(tvOS)
+        .onExitCommand {
+            NotificationCenter.default.post(name: .dreamCASTReturnToTopMenu, object: nil)
+        }
+        #endif
+        #if os(iOS) || os(tvOS)
+        .fullScreenCover(item: $playingMedia) { media in
+            FullScreenPlayerView(media: media)
+        }
+        #endif
+        .recordActionFlow(observesWhileVisible: false)
+    }
+
+    /// Search results and keyboard stay attached to the same List on tvOS,
+    /// while the new filter sidebar changes the query without moving focus.
+    /// A native List draws dark-grey gutters on Apple TV and clips long
+    /// results when the on-screen keyboard takes up vertical space.
+    @ViewBuilder
+    private var resultList: some View {
+        #if os(tvOS)
+        ScrollView(.vertical) {
+            LazyVStack(alignment: .leading, spacing: 15) {
+                searchResultContents
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
+            .padding(.bottom, 100)
+        }
+        .scrollIndicators(.visible)
+        .focusSection()
+        .background(Color.clear)
+        #else
+        List {
+            searchResultContents
+        }
+        .searchField(text: $searchText)
+        #endif
+    }
+
+    @ViewBuilder
+    private var searchResultContents: some View {
+        let searched = searchedScope
+                #if !os(tvOS)
+                if showsFilter {
+                    Picker("Filter", selection: $selectedFilter) {
+                        ForEach(ContentFilter.allCases) { filter in
+                            Text(filter.label).tag(filter)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+                #endif
+
+                if trimmedQuery.isEmpty {
+                    ContentUnavailableView(
+                        "Search",
+                        systemImage: "magnifyingglass",
+                        description: Text("Search for movies, series, or live TV channels")
+                    )
+                } else {
+                    // Results — only show "No Results" once a query has actually
+                    // been run, so it doesn't flash while the input is debouncing.
+                    if results.isEmpty {
+                        if !debouncedSearchText.isEmpty {
+                            ContentUnavailableView.search
+                        }
+                    } else {
+                        Section {
+                            ForEach(results) { result in
+                                switch result {
+                                case let .movie(movie):
+                                    NavigationLink(value: movie) {
+                                        SearchResultRow(result: result, playlistName: playlistName(for: result, in: searched))
+                                            .matchedTransitionSourceIfAvailable(id: movie.id, in: animationNamespace)
+                                    }
+                                    .mediaFavoriteMenu(
+                                        isFavorite: { movie.isFavorite },
+                                        onToggleFavorite: { MediaFavorites.toggle(movie, in: modelContext) }
+                                    )
+                                case let .series(series):
+                                    NavigationLink(value: series) {
+                                        SearchResultRow(result: result, playlistName: playlistName(for: result, in: searched))
+                                            .matchedTransitionSourceIfAvailable(id: series.id, in: animationNamespace)
+                                    }
+                                    .mediaFavoriteMenu(
+                                        isFavorite: { series.isFavorite },
+                                        onToggleFavorite: { MediaFavorites.toggle(series, in: modelContext) }
+                                    )
+                                case let .liveStream(stream):
+                                    Button {
+                                        playChannel(stream)
+                                    } label: {
+                                        SearchResultRow(result: result, playlistName: playlistName(for: result, in: searched))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .liveChannelMenu(
+                                        stream: stream,
+                                        isFavorite: stream.isFavorite,
+                                        onToggleFavorite: { LiveChannelFavorites.toggle(stream, in: modelContext) }
+                                    )
+                                }
+                            }
+                        } header: {
+                            Text("\(results.count) Results")
+                        }
+                    }
+                }
+
+    }
+
+    #if os(tvOS)
+    private var historyKey: String {
+        "tvSearch.history." + (profileManager?.activeProfileID.uuidString ?? "default")
+    }
+
+    private func rememberQuery() {
+        guard !trimmedQuery.isEmpty else { return }
+        recentTerms.removeAll { $0.caseInsensitiveCompare(trimmedQuery) == .orderedSame }
+        recentTerms.insert(trimmedQuery, at: 0)
+        recentTerms = Array(recentTerms.prefix(5))
+        UserDefaults.standard.set(recentTerms, forKey: historyKey)
+    }
+
+    private let tvScopes = ["All", "Live TV", "SportsZone", "Movies", "Series"]
+
+    private var searchSidebar: [TVSidebarRailItem] {
+        let icons = ["magnifyingglass", "tv", "trophy", "film", "play.rectangle"]
+        var rows = zip(tvScopes, icons).map { name, icon in
+            TVSidebarRailItem(id: name, title: Text(name == "All" ? "Search All" : name), icon: icon) { tvScope = name }
+        }
+        for (index, term) in recentTerms.enumerated() {
+            rows.append(TVSidebarRailItem(id: "recent-" + term, title: Text(term), icon: "clock",
+                                          header: index == 0 ? "Recent Searches" : nil) { searchText = term })
+        }
+        return rows
+    }
+
+    private var matchingEvents: [SportEvent] {
+        guard !debouncedSearchText.isEmpty, debouncedSearchText == trimmedQuery else { return [] }
+        var seen = Set<String>()
+        return (fixtures.events + fixtures.nextDayEvents).filter { event in
+            let fields = [event.name, event.league, event.strHomeTeam, event.strAwayTeam, event.strSport].compactMap { $0 }
+            return fields.contains { $0.localizedCaseInsensitiveContains(debouncedSearchText) } && seen.insert(event.id).inserted
+        }
+    }
+
+    private func group(of result: SearchResult) -> String {
+        switch result {
+        case .liveStream: "Live TV"
+        case .movie: "Movies"
+        case .series: "Series"
+        }
+    }
+
+    private var tvSearchPage: some View {
+        let events = matchingEvents
+        let displayedResults = completedSearch == trimmedQuery ? results : []
+        let groups = Dictionary(grouping: displayedResults) { group(of: $0) }
+        let total = displayedResults.count + events.count
+        return HStack(alignment: .top, spacing: TVSidebarRail.paneSpacing) {
+            TVSidebarRail(items: searchSidebar, selectedID: tvScope)
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(alignment: .top, spacing: 26) {
+                    tvSearchKeyboard.frame(maxWidth: .infinity)
+                    if sharedPlayback?.miniMedia != nil {
+                        TVEmbeddedPlayerSlot()
+                    }
+                }
+                if !trimmedQuery.isEmpty {
+                    HStack {
+                        Text("Search Results for “\(trimmedQuery)”").font(.title3.bold()).lineLimit(1)
+                        Spacer()
+                        Text("\(total) Results").font(.caption)
+                    }
+                    HStack {
+                        ForEach(tvScopes, id: \.self) { name in
+                            let count = name == "All" ? total : name == "SportsZone" ? events.count : groups[name]?.count ?? 0
+                            Button("\(name) (\(count))") { tvScope = name }
+                                .buttonStyle(TVChipButtonStyle(isSelected: tvScope == name))
+                        }
+                    }.focusSection()
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(alignment: .top, spacing: 18) {
+                            ForEach(tvScopes.dropFirst().filter { tvScope == "All" || tvScope == $0 }, id: \.self) { name in
+                                if name == "SportsZone" {
+                                    ForEach(events) { event in
+                                        Button {
+                                            rememberQuery()
+                                            if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                                        } label: {
+                                            searchCard(event.name, subtitle: event.league, url: event.homeBadge ?? event.leagueBadge)
+                                        }.buttonStyle(TVShowcaseCardStyle())
+                                    }
+                                } else {
+                                    ForEach(groups[name] ?? []) { result in tvResult(result) }
+                                }
+                            }
+                        }.padding(8)
+                    }.focusSection()
+                    if completedSearch == trimmedQuery && (tvScope == "All" ? total == 0 : tvScope == "SportsZone" ? events.isEmpty : groups[tvScope] == nil) {
+                        Text("No matching results").foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 35)
+        .task(id: historyKey) { recentTerms = UserDefaults.standard.stringArray(forKey: historyKey) ?? [] }
+        .task(id: trimmedQuery.isEmpty ? "" : followedSports) {
+            guard !trimmedQuery.isEmpty else { return }
+            await fixtures.fetch(sports: followedSports.split(separator: "|").map(String.init), date: Date())
+        }
+        .fullScreenCover(item: $selectedEvent, onDismiss: {
+            guard let media = pendingSportsMedia else { return }
+            pendingSportsMedia = nil
+            sharedPlayback?.tune(media, previewMode: .small)
+        }) { event in
+            SportFrameMatchSheet(event: event) { channel, matches in
+                guard let media = SportsPlayback.media(for: channel, in: modelContext) else { return }
+                if !ExternalPlayback.open(media) {
+                    sharedPlayback?.rememberMatches(matches, selected: channel)
+                    pendingSportsMedia = media
+                }
+                selectedEvent = nil
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tvResult(_ result: SearchResult) -> some View {
+        switch result {
+        case let .movie(movie):
+            NavigationLink(value: movie) {
+                searchCard(movie.name, subtitle: movie.genre ?? "Movies", url: movie.streamIcon.flatMap(URL.init(string:)))
+            }.buttonStyle(TVShowcaseCardStyle())
+            .simultaneousGesture(TapGesture().onEnded { rememberQuery() })
+            .mediaFavoriteMenu(isFavorite: { movie.isFavorite }, onToggleFavorite: { MediaFavorites.toggle(movie, in: modelContext) })
+        case let .series(show):
+            NavigationLink(value: show) {
+                searchCard(show.name, subtitle: show.genre ?? "Series", url: show.cover.flatMap(URL.init(string:)))
+            }.buttonStyle(TVShowcaseCardStyle())
+            .simultaneousGesture(TapGesture().onEnded { rememberQuery() })
+            .mediaFavoriteMenu(isFavorite: { show.isFavorite }, onToggleFavorite: { MediaFavorites.toggle(show, in: modelContext) })
+        case let .liveStream(stream):
+            Button { playChannel(stream) } label: {
+                searchCard(stream.name, subtitle: playlistName(for: result, in: searchedScope) ?? "Live TV",
+                           url: stream.streamIcon.flatMap(URL.init(string:)))
+            }.buttonStyle(TVShowcaseCardStyle())
+            .liveChannelMenu(stream: stream, isFavorite: stream.isFavorite,
+                             onToggleFavorite: { LiveChannelFavorites.toggle(stream, in: modelContext) })
+        }
+    }
+
+    private func searchCard(_ title: String, subtitle: String, url: URL?) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            TVShowcaseArtwork(url: url, width: 220, height: 155)
+            Text(title).font(.system(size: 22, weight: .bold)).lineLimit(2).padding(.horizontal, 9)
+            Text(subtitle).font(.system(size: 17)).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 9)
+        }
+        .frame(width: 220, height: 255, alignment: .topLeading)
+        .background(Color.white.opacity(0.07)).clipShape(RoundedRectangle(cornerRadius: 14))
+    }
+
+    /// Remote-friendly keys stay inside the Search content column. No system
+    /// search controller is presented, so the top tabs remain visible.
+    private var tvSearchKeyboard: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 13) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.cyan)
+                // Select this real field to type, dictate or use a paired
+                // keyboard. The inline remote keys below remain available.
+                TextField("Search channels, movies, series...", text: $searchText)
+                    .textFieldStyle(.plain)
+                    // tvOS's default focused TextField paints a white pill
+                    // over the custom navy search box.
+                    .focusEffectDisabled()
+                    .focused($searchTextFocused)
+                    .submitLabel(.search)
+                    .onSubmit { rememberQuery(); searchTextFocused = false }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityLabel("Search text")
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Text(Image(systemName: "xmark.circle.fill"))
+                    }
+                    .accessibilityLabel("Clear search")
+                    .buttonStyle(.bordered)
+                }
+            }
+            .font(.system(size: 23, weight: .medium))
+            .padding(.horizontal, 20)
+            .frame(height: 55)
+            .background(Color(red: 0.055, green: 0.10, blue: 0.19),
+                        in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16)
+                    .strokeBorder(Color.cyan.opacity(0.7), lineWidth: 2)
+            }
+
+            searchKeyRow(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"])
+            searchKeyRow(["K", "L", "M", "N", "O", "P", "Q", "R", "S", "T"])
+            searchKeyRow(["U", "V", "W", "X", "Y", "Z", "1", "2", "3", "4"])
+            searchKeyRow(["5", "6", "7", "8", "9", "0", "DELETE", "SPACE"])
+        }
+        .padding(12)
+        .background(Color(red: 0.025, green: 0.047, blue: 0.095),
+                    in: RoundedRectangle(cornerRadius: 22))
+        .focusSection()
+    }
+
+    private func searchKeyRow(_ keys: [String]) -> some View {
+        HStack(spacing: 9) {
+            ForEach(keys, id: \.self) { key in
+                Button {
+                    switch key {
+                    case "SPACE":
+                        searchText.append(" ")
+                    case "DELETE":
+                        if !searchText.isEmpty { searchText.removeLast() }
+                    default:
+                        if searchText.count < 100 {
+                            searchText.append(key.lowercased())
+                        }
+                    }
+                } label: {
+                    Text(key == "DELETE" ? "⌫" : key == "SPACE" ? "Space" : key)
+                        .font(.system(size: key.count > 1 ? 17 : 22, weight: .medium))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(TVShowcaseCardStyle())
+                .accessibilityLabel(Text(key == "DELETE" ? "Delete last character" : key))
+            }
+        }
+    }
+
+    private func searchFilterSymbol(_ filter: ContentFilter) -> String {
+        switch filter {
+        case .all: "square.grid.2x2"
+        case .liveTV: "tv"
+        case .movies: "film"
+        case .series: "play.tv"
+        }
+    }
+    #endif
+
+    // MARK: - Playback
+
+    /// The playlists this search covers (see `SearchRequest.searchedScope`).
+    private var searchedScope: CatalogScope {
+        SearchRequest.searchedScope(
+            catalogScope, allPlaylistIDs: playlists.map(\.id), searchAllPlaylists: searchAllPlaylists
+        )
+    }
+
+    /// The owning playlist's name, only while several playlists contribute the
+    /// row's type: with one in play it's the same badge on every row, and the
+    /// point of it is telling identically-named rows from different providers
+    /// apart.
+    private func playlistName(for result: SearchResult, in searched: CatalogScope) -> String? {
+        guard searched.namesMembers(for: result.tab) else { return nil }
+        return playlists.owner(ofContentID: result.contentID)?.name
+    }
+
+    private func playChannel(_ stream: LiveStream) {
+        // Cross-playlist search surfaces channels the active playlist can't
+        // stream: a live URL is built from its playlist's server, credentials
+        // and portal, so playing a foreign channel with the active playlist
+        // asks the wrong provider for it. Stream ids are per-provider integers,
+        // so that doesn't reliably fail — it can quietly play whichever channel
+        // holds the same id over there.
+        guard let media = PlayableMedia.from(stream: stream, ownedByOneOf: playlists) else { return }
+        if ExternalPlayback.open(media) { return }
+        #if os(macOS)
+            MacPlayerWindowRouter.shared.play(media, using: openWindow)
+        #elseif os(tvOS)
+            if let sharedPlayback {
+                rememberQuery()
+                sharedPlayback.matchedChannels = []
+                sharedPlayback.tune(media, previewMode: .small)
+
+            } else {
+                playingMedia = media
+            }
+        #else
+            playingMedia = media
+        #endif
+    }
+
+    // MARK: - Searching
+
+    /// Runs the search. Locally synced content (all Xtream/m3u content and
+    /// Stalker live channels) is matched with bounded, predicate-based fetches
+    /// on a background context — even a bounded `LIKE '%q%'` scan can't use an
+    /// index, so the fetch returns only `Sendable` identifiers that the view
+    /// context hydrates by id, and the debounce keeps typing off the main
+    /// thread. A Stalker portal's movies/series aren't synced, so they come
+    /// from the portal's dedicated search API instead (see `searchStalker`).
+    private func updateResults() async {
+        let query = debouncedSearchText
+        guard !query.isEmpty else {
+            results = []
+            #if os(tvOS)
+            completedSearch = ""
+            #endif
+            return
+        }
+
+        let scope = catalogScope
+        // Outside Combined the scope is the one playlist shown.
+        let playlist = scope.isCombined ? nil : playlists.primaryMember(of: scope)
+        let filter = selectedFilter
+        let wantMovies = filter == .all || filter == .movies
+        let wantSeries = filter == .all || filter == .series
+        let wantLive = filter == .all || filter == .liveTV
+
+        // A Stalker portal's movies/series aren't synced locally, so they can
+        // only be found through the portal's own search API — asked of every
+        // Stalker playlist in scope, not just the active one. Live TV (which
+        // *is* synced) and every other source type use the local predicate
+        // search. Cross-playlist search still runs the local pass too, so other
+        // playlists' synced content is included.
+        let usePortalForVODSeries = playlist?.sourceType == .stalker && !searchAllPlaylists
+        let searched = searchedScope
+        let portal = await portalSearch(query: query, scope: searched, wantMovies: wantMovies, wantSeries: wantSeries)
+        guard !Task.isCancelled else { return }
+
+        let localHits = await localSearch(
+            query: query, scope: searched,
+            wantMovies: wantMovies && !usePortalForVODSeries,
+            wantSeries: wantSeries && !usePortalForVODSeries,
+            wantLive: wantLive
+        )
+        guard !Task.isCancelled else { return }
+
+        results = assembleResults(portal: portal, localHits: localHits)
+        #if os(tvOS)
+        completedSearch = query
+        #endif
+    }
+
+    /// Portal search hits (element ids) from every Stalker playlist in scope.
+    /// A Stalker catalog's movies and series are never synced into the store,
+    /// so the portal's own search API is the only way to reach them — which
+    /// left a non-active Stalker playlist invisible to search whatever
+    /// "Search All Playlists" was set to, since the local pass has nothing of
+    /// its VOD to find.
+    private func portalSearch(
+        query: String, scope: CatalogScope, wantMovies: Bool, wantSeries: Bool
+    ) async -> (movies: [String], series: [String]) {
+        let targets = portalPlaylists(in: scope)
+        guard !targets.isEmpty, wantMovies || wantSeries else { return ([], []) }
+        let manager = ContentSyncManager(modelContainer: modelContext.container)
+        var movies: [[String]] = []
+        var series: [[String]] = []
+        // One portal at a time: these are separate providers, each with its own
+        // connection allowance, and a Stalker middleware is quick to refuse a
+        // second session. The debounce means only a settled query gets here,
+        // and cancellation stops the walk before the next portal is asked.
+        for playlist in targets {
+            guard !Task.isCancelled else { break }
+            let hits = await manager.searchStalker(
+                query: query, playlist: playlist,
+                includeMovies: wantMovies && scope.contributes(.movies, from: playlist.id),
+                includeSeries: wantSeries && scope.contributes(.series, from: playlist.id),
+                limit: resultLimit
+            )
+            movies.append(hits.movies)
+            series.append(hits.series)
+        }
+        // Each portal ranks its own hits, so rotate rather than concatenate.
+        return (interleaved(movies, limit: resultLimit), interleaved(series, limit: resultLimit))
+    }
+
+    /// The Stalker playlists this search asks directly (see
+    /// `SearchRequest.portalCandidateIDs`).
+    private func portalPlaylists(in scope: CatalogScope) -> [Playlist] {
+        SearchRequest.portalCandidateIDs(in: scope)
+            .compactMap { id in playlists.first { $0.id == id } }
+            .filter { $0.sourceType == .stalker }
+    }
+
+    /// Bounded local predicate search, run off the main thread.
+    private func localSearch(
+        query: String, scope: CatalogScope, wantMovies: Bool, wantSeries: Bool, wantLive: Bool
+    ) async -> SearchHits {
+        // Scope to the active playlist unless cross-playlist search is on, in
+        // which case every playlist is named and each gets its own share of the
+        // budget — one catalog would otherwise fill all `resultLimit` rows and
+        // the others would look unsearched. Every catalog row's id carries its
+        // playlist's UUID as a prefix (see `SearchScope.playlistIDPrefix`), so a
+        // prefix test on the indexed `id` limits results to that playlist.
+        // Hidden/restricted categories are excluded in the fetch rather than
+        // afterwards, so `resultLimit` isn't spent on rows the viewer will
+        // never see. In Combined each member is searched only for the types
+        // it contributes.
+        let request = SearchRequest(
+            query: query,
+            searching: scope,
+            wantMovies: wantMovies,
+            wantSeries: wantSeries,
+            wantLive: wantLive,
+            excludedCategoryIDs: restriction.excludedCategoryIDs,
+            limit: resultLimit
+        )
+        let container = modelContext.container
+        // `Task.detached` starts an unstructured task, which does not inherit
+        // this one's cancellation: every keystroke that settled into a query
+        // used to leave its scans running to the end, so on a large catalog the
+        // superseded work piled up behind the query the viewer is waiting for.
+        // Forwarding the cancellation lets `SearchFetcher` bail between its
+        // scans; the partial hits it returns are dropped by
+        // `updateResults`, which is the task being cancelled.
+        let fetch = Task.detached(priority: .userInitiated) {
+            SearchFetcher.fetch(container: container, request: request)
+        }
+        return await withTaskCancellationHandler {
+            await fetch.value
+        } onCancel: {
+            fetch.cancel()
+        }
+    }
+
+    /// Portal hits first (relevance order), then the local pass. Hydrates rows
+    /// in the view context, drops any the active profile restricts, and dedupes
+    /// so an already-imported title isn't listed twice.
+    private func assembleResults(
+        portal: (movies: [String], series: [String]), localHits: SearchHits
+    ) -> [SearchResult] {
+        var matches: [SearchResult] = []
+        var seen = Set<String>()
+        func add(_ result: SearchResult, categoryID: String?) {
+            guard !restriction.hides(categoryID: categoryID), seen.insert(result.id).inserted else { return }
+            matches.append(result)
+        }
+        for movie in hydrateMovies(ids: portal.movies) {
+            add(.movie(movie), categoryID: movie.categoryId)
+        }
+        for series in hydrateSeries(ids: portal.series) {
+            add(.series(series), categoryID: series.categoryId)
+        }
+        // The local fetches deliberately run without an ORDER BY so SQLite can
+        // stop at the per-type limit instead of sorting every match first (see
+        // `SearchFetcher.fetch`). The per-type, name-ascending order the list
+        // has always shown is restored here, over at most `resultLimit`
+        // hydrated rows per type. `localizedStandardCompare` is what
+        // `SortDescriptor(\.name)` used, so the ordering is unchanged.
+        for movie in sortedByName(hydrateSearchHits(localHits.movies, in: modelContext) as [Movie], name: \.name) {
+            add(.movie(movie), categoryID: movie.categoryId)
+        }
+        for series in sortedByName(hydrateSearchHits(localHits.series, in: modelContext) as [Series], name: \.name) {
+            add(.series(series), categoryID: series.categoryId)
+        }
+        for stream in sortedByName(hydrateSearchHits(localHits.streams, in: modelContext) as [LiveStream], name: \.name) {
+            add(.liveStream(stream), categoryID: stream.categoryId)
+        }
+        return matches
+    }
+
+    /// Name order, by the comparator `SortDescriptor(\.name)` defaults to.
+    private func sortedByName<Model>(_ models: [Model], name: KeyPath<Model, String>) -> [Model] {
+        models.sorted { $0[keyPath: name].localizedStandardCompare($1[keyPath: name]) == .orderedAscending }
+    }
+
+    /// Fetches `Movie` rows for the given ids in one query, returned in id order.
+    private func hydrateMovies(ids: [String]) -> [Movie] {
+        guard !ids.isEmpty else { return [] }
+        let fetched = (try? modelContext.fetch(
+            FetchDescriptor<Movie>(predicate: #Predicate { ids.contains($0.id) })
+        )) ?? []
+        let byId = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byId[$0] }
+    }
+
+    /// Fetches `Series` rows for the given ids in one query, returned in id order.
+    private func hydrateSeries(ids: [String]) -> [Series] {
+        guard !ids.isEmpty else { return [] }
+        let fetched = (try? modelContext.fetch(
+            FetchDescriptor<Series>(predicate: #Predicate { ids.contains($0.id) })
+        )) ?? []
+        let byId = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byId[$0] }
+    }
+}
+
+// MARK: - Search field
+
+private extension View {
+    /// The search field, pinned at the top wherever it lands in the
+    /// navigation bar — iPad, the More list, and some iPhones — where it would
+    /// otherwise stay hidden until the list is pulled down (iPadOS 26 even
+    /// parks it as a collapsed magnifier button). Where the search tab puts
+    /// the field in the tab bar instead, that placement still wins.
+    func searchField(text: Binding<String>) -> some View {
+        modifier(SearchFieldModifier(text: text))
+    }
+}
+
+private struct SearchFieldModifier: ViewModifier {
+    @Binding var text: String
+    #if os(tvOS)
+        @State private var fieldText = FieldText()
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(tvOS)
+            content.searchable(text: fieldBinding, prompt: "Movies, Series, Live TV...")
+        #else
+            content.searchable(text: $text, placement: placement, prompt: "Movies, Series, Live TV...")
+        #endif
+    }
+
+    #if os(tvOS)
+        /// Text typed on the iPhone Remote keyboard appears in the field and is
+        /// then deleted again, from the second letter on — the known tvOS
+        /// `.searchable` fight between the remote session and SwiftUI writing
+        /// its binding back into the field. The getter here answers with the
+        /// text the field itself last reported, read from a plain reference
+        /// rather than view state, so a write-back can never carry an older
+        /// value than the one on screen.
+        private var fieldBinding: Binding<String> {
+            let fieldText = fieldText
+            return Binding(
+                get: { fieldText.value },
+                set: { newValue in
+                    fieldText.value = newValue
+                    text = newValue
+                }
+            )
+        }
+    #endif
+
+    private var placement: SearchFieldPlacement {
+        #if os(iOS)
+            .navigationBarDrawer(displayMode: .always)
+        #else
+            .automatic
+        #endif
+    }
+}
+
+#if os(tvOS)
+    /// The search field's latest text. A class, and deliberately not
+    /// observable: writing it must not schedule a view update of its own.
+    private final class FieldText {
+        var value = ""
+    }
+#endif
+
+// MARK: - Search Key
+
+/// Identity for the fetch task: re-run when the settled query text, the active
+/// content filter, the cross-playlist search preference or the playlists in
+/// scope change.
+private struct SearchKey: Equatable {
+    let text: String
+    let filter: ContentFilter
+    let allPlaylists: Bool
+    let scopeToken: String
+}
+
+// MARK: - Search Settings
+
+enum SearchSettings {
+    /// When enabled, search spans every configured playlist. Off by default, so
+    /// results stay scoped to the active playlist unless the user opts in.
+    static let searchAllPlaylistsKey = "search.allPlaylists"
+    static let searchAllPlaylistsDefault = false
+}
+
+// MARK: - Content Filter
+
+enum ContentFilter: String, CaseIterable, Identifiable {
+    case all = "All"
+    case movies = "Movies"
+    case series = "Series"
+    case liveTV = "Live TV"
+
+    var id: String {
+        rawValue
+    }
+
+    var label: LocalizedStringKey {
+        LocalizedStringKey(rawValue)
+    }
+}
+
+// MARK: - Search Result
+
+enum SearchResult: Identifiable, Hashable {
+    case movie(Movie)
+    case series(Series)
+    case liveStream(LiveStream)
+
+    var id: String {
+        switch self {
+        case let .movie(movie):
+            "movie-\(movie.id)"
+        case let .series(series):
+            "series-\(series.id)"
+        case let .liveStream(stream):
+            "live-\(stream.id)"
+        }
+    }
+
+    var tab: PlaylistTab {
+        switch self {
+        case .movie: .movies
+        case .series: .series
+        case .liveStream: .liveTV
+        }
+    }
+
+    /// The catalog row's own id, which carries the owning playlist's UUID as a
+    /// prefix. `id` above namespaces by kind so a movie and a channel can't
+    /// collide in the list; this one is what `owner(ofContentID:)` reads.
+    var contentID: String {
+        switch self {
+        case let .movie(movie): movie.id
+        case let .series(series): series.id
+        case let .liveStream(stream): stream.id
+        }
+    }
+
+    static func == (lhs: SearchResult, rhs: SearchResult) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+}
+
+#Preview("Empty") {
+    SearchView()
+        .modelContainer(for: Playlist.self, inMemory: true)
+}
+
+#Preview("With Data") {
+    SearchView()
+        .modelContainer(previewContainer())
+}
