@@ -129,7 +129,7 @@ private fun DreamcastApp() {
     MaterialTheme {
         Box(
             modifier = Modifier.fillMaxSize()
-                .background(Brush.linearGradient(listOf(Dark, DeepBlue, Color(0xFF220F20))))
+                .background(Color(0xFF090B10))
         ) {
             if (fullScreen) {
                 PlayerArea(player, Modifier.fillMaxSize())
@@ -140,31 +140,32 @@ private fun DreamcastApp() {
                 ) { Text("Back to mini-player") }
             } else {
                 Column(Modifier.fillMaxSize().padding(20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().background(Color(0xFF0B0D12)).padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
                         Image(
                             painter = painterResource(id = R.drawable.dreamcast_header_logo),
                             contentDescription = "DreamCAST TV",
-                            modifier = Modifier.width(240.dp).height(76.dp),
+                            modifier = Modifier.width(175.dp).height(62.dp),
                             contentScale = androidx.compose.ui.layout.ContentScale.Fit
                         )
                         Spacer(Modifier.weight(1f))
-                        Text("ANDROID TV · DEVELOPMENT BUILD", color = Muted, fontSize = 12.sp)
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Live TV", "SportsZone", "Movies", "Series", "Search", "Settings")
                             .forEach { item ->
                                 Button(
                                     onClick = { tab = item },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (tab == item) Cyan else Color(0xFF223044),
-                                        contentColor = if (tab == item) Dark else White
-                                    )
-                                ) { Text(item) }
+                                        containerColor = if (tab == item) Color(0xFFF4F5F8) else Color.Transparent,
+                                        contentColor = if (tab == item) Color(0xFF090B10) else White
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 3.dp)
+                                ) { Text(item, maxLines = 1) }
                             }
+                        Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Spacer(Modifier.height(15.dp))
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Column(Modifier.weight(1f).fillMaxHeight()) {
                             if (tab == "Live TV") {
                                 Text("LIVE TV", color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -210,43 +211,25 @@ private fun DreamcastApp() {
                                 Spacer(Modifier.height(8.dp))
                                 Text(status, color = Muted, fontSize = 13.sp, maxLines = 2)
                                 Spacer(Modifier.height(12.dp))
-                                val groups = remember(channels.size) {
-                                    listOf("All Channels") + channels.map { it.group }.distinct()
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Column(Modifier.width(170.dp).verticalScroll(rememberScrollState())) {
-                                        groups.forEach { item ->
-                                            Text(
-                                                text = item,
-                                                modifier = Modifier.fillMaxWidth()
-                                                    .background(if (group == item) Color(0xFF164550) else Color.Transparent)
-                                                    .clickable { group = item }
-                                                    .padding(12.dp),
-                                                color = if (group == item) Cyan else White,
-                                                maxLines = 2
-                                            )
+                                LiveGuidePanel(
+                                    channels = channels.map { GuideChannel(it.name, it.url, it.group) },
+                                    selectedGroup = group,
+                                    selectedChannel = highlighted,
+                                    onGroup = { group = it },
+                                    onChannel = { chosen ->
+                                        val selected = channels.firstOrNull { it.url == chosen.id }
+                                        if (selected != null) {
+                                            if (highlighted == chosen.id) tune(selected)
+                                            else highlighted = chosen.id
                                         }
-                                    }
-                                    val filtered = channels.filter { group == "All Channels" || it.group == group }
-                                    LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        itemsIndexed(filtered, key = { index, channel -> "${index}_${channel.url}" }) { _, channel ->
-                                            val selected = highlighted == channel.url
-                                            Text(
-                                                text = channel.name,
-                                                color = if (selected) Cyan else White,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.fillMaxWidth()
-                                                    .border(BorderStroke(1.dp, if (selected) Cyan else Color(0xFF344252)))
-                                                    .background(if (selected) Color(0xFF14343D) else Color(0xFF152031))
-                                                    .clickable {
-                                                        if (selected) tune(channel) else highlighted = channel.url
-                                                    }
-                                                    .padding(14.dp)
-                                            )
-                                        }
-                                    }
-                                }
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else if (tab == "Settings") {
+                                DreamcastSettings(
+                                    modifier = Modifier.fillMaxSize(),
+                                    playlistCount = channels.size
+                                )
                             } else {
                                 Text(tab.uppercase(), color = White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(12.dp))
@@ -262,9 +245,9 @@ private fun DreamcastApp() {
                                 )
                             }
                         }
-                        Column(Modifier.width(350.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (tab != "Settings") Column(Modifier.width(290.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(
-                                Modifier.fillMaxWidth().height(198.dp).border(2.dp, Cyan)
+                                Modifier.fillMaxWidth().height(164.dp).border(1.dp, Line, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
                                     .background(Color.Black)
                             ) {
                                 PlayerArea(player, Modifier.fillMaxSize())
