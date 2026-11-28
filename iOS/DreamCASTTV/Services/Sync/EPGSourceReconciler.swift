@@ -58,6 +58,19 @@ nonisolated enum EPGSourceReconciler {
         return true
     }
 
+    /// Backfill missing playlist feeds in the caller's transaction. Existing
+    /// feeds (including disabled and manually added ones) retain their settings.
+    static func addMissingSources(in context: ModelContext) throws -> Bool {
+        let playlists = try context.fetch(FetchDescriptor<Playlist>())
+        let sources = try context.fetch(FetchDescriptor<EPGSource>())
+        let linkedIDs = Set(sources.compactMap(\.playlistID))
+        var added = false
+        for playlist in playlists where !linkedIDs.contains(playlist.id) {
+            if apply(playlist, existing: nil, in: context) { added = true }
+        }
+        return added
+    }
+
     /// Removes a playlist's linked EPG source. Called from `PlaylistDeletion`.
     static func remove(playlistID: UUID, in context: ModelContext) {
         guard let source = linkedSource(playlistID: playlistID, in: context) else { return }

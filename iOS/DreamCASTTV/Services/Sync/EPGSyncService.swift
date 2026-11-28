@@ -94,6 +94,23 @@ final class EPGSyncService {
 
     func configure(container: ModelContainer) {
         self.container = container
+        #if os(iOS)
+        do {
+            let context = ModelContext(container)
+            if try EPGSourceReconciler.addMissingSources(in: context) {
+                try context.save()
+                gate.owe()
+            }
+        } catch {
+            Logger.database.error("Could not restore missing playlist guide sources at launch")
+        }
+        runOwedRefresh()
+        #endif
+    }
+
+    func playlistGuideSourcesAdded() {
+        gate.owe()
+        runOwedRefresh()
     }
 
     /// Manual trigger (settings "Sync Now"): refreshes now regardless of the
