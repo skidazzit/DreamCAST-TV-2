@@ -71,7 +71,7 @@
 
         var body: some View {
             VStack(alignment: .leading, spacing: 16) {
-                TVSettingsSectionLabel("Join Lume Cloud")
+                TVSettingsSectionLabel("Join DreamCAST TV Cloud")
 
                 if let pairing = model.pairingCode {
                     HStack(alignment: .center, spacing: 40) {
@@ -109,7 +109,7 @@
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("On a device that already uses Lume Cloud, open Settings ▸ Sync ▸ Add a Device and enter this code, or scan the QR code with that device’s camera.")
+                    Text("On a device that already uses DreamCAST TV Cloud, open Settings ▸ Sync ▸ Add a Device and enter this code, or scan the QR code with that device’s camera.")
                     Text(SyncSettingsPromptText.privacyNote)
                 }
                 .tvLumeCloudFootnote()
@@ -187,7 +187,7 @@
                 Button("Cancel", role: .cancel) { model.discardPendingDevice() }
             } message: { device in
                 Text(verbatim: LumeCloudPlatformName.displayName(for: device.platform) + "\n\n")
-                    + Text("Only add devices you own. The new device can read everything you sync with Lume Cloud.")
+                    + Text("Only add devices you own. The new device can read everything you sync with DreamCAST TV Cloud.")
             }
             .onAppear {
                 Task { @MainActor in focus = .code }

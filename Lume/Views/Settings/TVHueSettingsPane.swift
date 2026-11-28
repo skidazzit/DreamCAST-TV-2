@@ -231,7 +231,7 @@
             case .waitingForLocalNetwork:
                 String(
                     localized: "settings.hue.discovery.localNetwork",
-                    defaultValue: "Lume needs Local Network access to find the bridge. Allow it in Settings › Apps › Lume, or enter the bridge's IP address."
+                    defaultValue: "DreamCAST TV needs Local Network access to find the bridge. Allow it in Settings › Apps › DreamCAST TV, or enter the bridge's IP address."
                 )
             case .unavailable:
                 String(
@@ -386,7 +386,7 @@
             case .error(.unsupportedArea):
                 String(
                     localized: "settings.hue.test.unsupportedArea",
-                    defaultValue: "This entertainment area has no lights Lume can control."
+                    defaultValue: "This entertainment area has no lights DreamCAST TV can control."
                 )
             case let .error(.bridge(error)):
                 HuePairingStrings.message(for: error)

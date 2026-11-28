@@ -7091,7 +7091,7 @@
         }
       }
     },
-    "An item is too large for Lume Cloud and stays on this device." : {
+    "An item is too large for DreamCAST TV Cloud and stays on this device." : {
       "comment" : "Sync error when one synced item exceeds the Lume Cloud size limit. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -7578,7 +7578,7 @@
         }
       }
     },
-    "Applies to KSPlayer, Lume Engine and AVPlayer; VLCKit follows the size only. Image-based subtitles, such as those on Blu-ray rips, can be moved but not restyled." : {
+    "Applies to KSPlayer, DreamCAST TV Engine and AVPlayer; VLCKit follows the size only. Image-based subtitles, such as those on Blu-ray rips, can be moved but not restyled." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -12567,7 +12567,7 @@
         }
       }
     },
-    "Checking Lume Cloud for your playlists…" : {
+    "Checking DreamCAST TV Cloud for your playlists…" : {
       "comment" : "Launch screen while a fresh device waits for its first Lume Cloud sync. Lume Cloud is a product name; keep it in Latin script.",
       "extractionState" : "stale",
       "localizations" : {
@@ -12984,7 +12984,7 @@
     "Choose a listed network to search your IPTV channels." : {
 
     },
-    "Choose a profile each time Lume launches. When off, Lume resumes the last profile you used." : {
+    "Choose a profile each time DreamCAST TV launches. When off, DreamCAST TV resumes the last profile you used." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -14862,7 +14862,7 @@
         }
       }
     },
-    "Combined View is part of Lume Pro. Your choices here are kept." : {
+    "Combined View is part of DreamCAST TV Pro. Your choices here are kept." : {
       "comment" : "Footer on the Combined View settings page for users without Lume Pro",
       "localizations" : {
         "ar" : {
@@ -16754,7 +16754,7 @@
         }
       }
     },
-    "Couldn’t Join Lume Cloud" : {
+    "Couldn’t Join DreamCAST TV Cloud" : {
       "comment" : "Alert title when joining the Lume Cloud account of the user's other Apple devices fails. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -16819,7 +16819,7 @@
         }
       }
     },
-    "Couldn’t Leave Lume Cloud" : {
+    "Couldn’t Leave DreamCAST TV Cloud" : {
       "comment" : "Alert title: leaving Lume Cloud failed.",
       "localizations" : {
         "ar" : {
@@ -19002,7 +19002,7 @@
         }
       }
     },
-    "Delete Lume Cloud Account" : {
+    "Delete DreamCAST TV Cloud Account" : {
       "comment" : "Destructive button in Settings ▸ Sync: delete the Lume Cloud account on the server.",
       "localizations" : {
         "ar" : {
@@ -19067,7 +19067,7 @@
         }
       }
     },
-    "Delete Lume Cloud Account?" : {
+    "Delete DreamCAST TV Cloud Account?" : {
       "comment" : "Confirmation title before deleting the Lume Cloud account.",
       "localizations" : {
         "ar" : {
@@ -21391,7 +21391,68 @@
 
     },
     "DreamCAST TV" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV"
+          }
+        }
+      }
     },
     "DreamCAST TV is based on Lume, an open-source project licensed under the GNU Affero General Public License v3. Original authors and licenses remain credited here." : {
 
@@ -21400,13 +21461,198 @@
 
     },
     "DreamCAST TV plays each stream with the first engine and automatically falls back to the next if it can't be played. Drag to reorder." : {
-
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يشغّل DreamCAST TV كل بث بالمحرك الأول، وينتقل تلقائيًا إلى المحرك التالي إذا تعذر تشغيله. اسحب لإعادة الترتيب."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV gibt jeden Stream mit der ersten Engine wieder und wechselt automatisch zur nächsten, wenn er nicht abgespielt werden kann. Zum Neuordnen ziehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV plays each stream with the first engine and automatically falls back to the next if it can't be played. Drag to reorder."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV reproduce cada stream con el primer motor y recurre automáticamente al siguiente si no se puede reproducir. Arrastra para reordenar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV lit chaque flux avec le premier moteur et bascule automatiquement vers le suivant si la lecture échoue. Glissez pour réorganiser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV riproduce ogni stream con il primo motore e passa automaticamente al successivo se non può essere riprodotto. Trascina per riordinare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TVは各ストリームを最初のエンジンで再生し、再生できない場合は自動的に次のエンジンに切り替えます。ドラッグして並べ替えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV는 각 스트림을 첫 번째 엔진으로 재생하며, 재생할 수 없는 경우 자동으로 다음 엔진으로 대체합니다. 드래그하여 순서를 변경하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O DreamCAST TV reproduz cada stream com o primeiro mecanismo e recorre automaticamente ao próximo se não for possível reproduzir. Arraste para reordenar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV plays each stream with the first engine and automatically falls back to the next if it can't be played. Drag to reorder."
+          }
+        }
+      }
     },
     "DreamCAST TV plays each stream with your preferred engine and falls back to the next if it can't be played." : {
-
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يشغّل DreamCAST TV كل بث بمحركك المفضل، وينتقل إلى المحرك التالي إذا تعذر تشغيله."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV spielt jeden Stream mit deiner bevorzugten Engine ab und wechselt zur nächsten, wenn das nicht klappt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV plays each stream with your preferred engine and falls back to the next if it can't be played."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV reproduce cada stream con tu motor preferido y pasa al siguiente si no puede reproducirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV lit chaque flux avec votre moteur préféré et passe au suivant s'il ne peut pas être lu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV riproduce ogni stream con il motore preferito e passa al successivo se non riesce a riprodurlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV は各ストリームを優先エンジンで再生し、再生できない場合は次のエンジンに切り替えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV는 각 스트림을 원하는 엔진으로 재생하고, 재생할 수 없으면 다음 엔진으로 넘어갑니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O DreamCAST TV reproduz cada stream com o motor preferido e passa para o seguinte se não conseguir reproduzi-lo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV plays each stream with your preferred engine and falls back to the next if it can't be played."
+          }
+        }
+      }
     },
     "DreamCAST TV Pro" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DreamCAST TV Pro"
+          }
+        }
+      }
     },
     "DreamCAST TV, %@" : {
 
@@ -22425,7 +22671,7 @@
         }
       }
     },
-    "Each profile keeps its own watch history, progress and favorites. Profiles sync across your devices via Lume Cloud." : {
+    "Each profile keeps its own watch history, progress and favorites. Profiles sync across your devices via DreamCAST TV Cloud." : {
       "comment" : "Profiles list footer while this device syncs through Lume Cloud.",
       "localizations" : {
         "ar" : {
@@ -24167,7 +24413,7 @@
         }
       }
     },
-    "Enter an API key you generated in Dispatcharr. You can type it with your iPhone's keyboard. Lume never creates or replaces keys." : {
+    "Enter an API key you generated in Dispatcharr. You can type it with your iPhone's keyboard. DreamCAST TV never creates or replaces keys." : {
       "comment" : "Apple TV Dispatcharr sign-in step: footer below the API key field. Dispatcharr is a product name.",
       "localizations" : {
         "ar" : {
@@ -24783,7 +25029,7 @@
     "Enter the recovery key you saved when you created your Cloud Sync account." : {
 
     },
-    "Enter the recovery key you saved when you created your Lume Cloud account." : {
+    "Enter the recovery key you saved when you created your DreamCAST TV Cloud account." : {
       "comment" : "Footer under the recovery key field when restoring a Lume Cloud account.",
       "localizations" : {
         "ar" : {
@@ -25199,7 +25445,7 @@
         }
       }
     },
-    "Enter your PIN to add a device to Lume Cloud." : {
+    "Enter your PIN to add a device to DreamCAST TV Cloud." : {
       "comment" : "Parental PIN prompt before a child profile can open the Lume Cloud add-device flow from a pairing link. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -25564,7 +25810,7 @@
         }
       }
     },
-    "Enter your server address — Lume recognizes Jellyfin, Emby, Plex and Silo servers and WebDAV shares automatically." : {
+    "Enter your server address — DreamCAST TV recognizes Jellyfin, Emby, Plex and Silo servers and WebDAV shares automatically." : {
       "comment" : "Footer explaining that the media server kind is detected from the URL.",
       "localizations" : {
         "ar" : {
@@ -28777,7 +29023,7 @@
         }
       }
     },
-    "Follow the device appearance, or keep Lume always in Dark or Light Mode." : {
+    "Follow the device appearance, or keep DreamCAST TV always in Dark or Light Mode." : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -29732,7 +29978,7 @@
         }
       }
     },
-    "Free includes one playlist, the first one added. Upgrade to Lume Pro to use the others." : {
+    "Free includes one playlist, the first one added. Upgrade to DreamCAST TV Pro to use the others." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -29796,7 +30042,7 @@
         }
       }
     },
-    "Free includes one playlist. Upgrade to Lume Pro to add more." : {
+    "Free includes one playlist. Upgrade to DreamCAST TV Pro to add more." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -29860,7 +30106,7 @@
         }
       }
     },
-    "Free includes one profile. Upgrade to Lume Pro for the whole household." : {
+    "Free includes one profile. Upgrade to DreamCAST TV Pro for the whole household." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -34000,7 +34246,7 @@
     "If you lose all your devices, this key is the only way back to your Cloud Sync data. Without it, your synced data is gone." : {
 
     },
-    "If you lose all your devices, this key is the only way back to your Lume Cloud data. Without it, your synced data is gone." : {
+    "If you lose all your devices, this key is the only way back to your DreamCAST TV Cloud data. Without it, your synced data is gone." : {
       "comment" : "Explanation under the Lume Cloud recovery key.",
       "localizations" : {
         "ar" : {
@@ -35684,7 +35930,7 @@
     "It stops syncing with Cloud Sync. Anything already on it stays there." : {
 
     },
-    "It stops syncing with Lume Cloud. Anything already on it stays there." : {
+    "It stops syncing with DreamCAST TV Cloud. Anything already on it stays there." : {
       "comment" : "Message of the confirmation before removing another device from the Lume Cloud account.",
       "localizations" : {
         "ar" : {
@@ -35865,7 +36111,7 @@
         }
       }
     },
-    "Jellyfin compatibility is turned off on this Silo server. Lume connects to Silo through it — ask the server's admin to turn it on in Silo's settings." : {
+    "Jellyfin compatibility is turned off on this Silo server. DreamCAST TV connects to Silo through it — ask the server's admin to turn it on in Silo's settings." : {
       "comment" : "Error when a Silo server has its Jellyfin-compatible service switched off.",
       "localizations" : {
         "ar" : {
@@ -35993,7 +36239,7 @@
     "Join Cloud Sync" : {
 
     },
-    "Join Lume Cloud" : {
+    "Join DreamCAST TV Cloud" : {
       "comment" : "Title of the sheet where a new device joins a Lume Cloud account with a pairing code. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -37668,7 +37914,7 @@
         }
       }
     },
-    "Leave Lume Cloud" : {
+    "Leave DreamCAST TV Cloud" : {
       "comment" : "Destructive button: stop syncing this device through Lume Cloud. The account stays.",
       "localizations" : {
         "ar" : {
@@ -37733,7 +37979,7 @@
         }
       }
     },
-    "Leave Lume Cloud?" : {
+    "Leave DreamCAST TV Cloud?" : {
       "comment" : "Confirmation title before leaving Lume Cloud.",
       "localizations" : {
         "ar" : {
@@ -39853,71 +40099,7 @@
         }
       }
     },
-    "Lume" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV"
-          }
-        }
-      }
-    },
-    "Lume can't search the local network. Allow Local Network access for Lume in the system settings, or enter the server's address manually." : {
+    "DreamCAST TV can't search the local network. Allow Local Network access for DreamCAST TV in the system settings, or enter the server's address manually." : {
       "comment" : "Recording Server settings: Bonjour discovery failed, usually because Local Network access was denied.",
       "localizations" : {
         "ar" : {
@@ -39982,7 +40164,7 @@
         }
       }
     },
-    "Lume Cloud" : {
+    "DreamCAST TV Cloud" : {
       "comment" : "Name of Lume’s own end-to-end encrypted sync service. A product name: keep it in Latin script, untranslated.",
       "localizations" : {
         "ar" : {
@@ -40047,7 +40229,7 @@
         }
       }
     },
-    "Lume Cloud can’t be reached right now. Try again in a moment." : {
+    "DreamCAST TV Cloud can’t be reached right now. Try again in a moment." : {
       "comment" : "Error after a one-off Lume Cloud action (create, delete, rename) when the server is unreachable or failing.",
       "localizations" : {
         "ar" : {
@@ -40112,7 +40294,7 @@
         }
       }
     },
-    "Lume Cloud can’t be reached. Sync resumes automatically." : {
+    "DreamCAST TV Cloud can’t be reached. Sync resumes automatically." : {
       "comment" : "Sync status detail when the server is unreachable. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40177,7 +40359,7 @@
         }
       }
     },
-    "Lume Cloud didn’t accept this device’s sign-in." : {
+    "DreamCAST TV Cloud didn’t accept this device’s sign-in." : {
       "comment" : "Sync error when the Lume Cloud server refuses this device's credentials. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40242,7 +40424,7 @@
         }
       }
     },
-    "Lume Cloud is busy. Sync will retry automatically." : {
+    "DreamCAST TV Cloud is busy. Sync will retry automatically." : {
       "comment" : "Sync status detail when the server rate-limits. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40307,7 +40489,7 @@
         }
       }
     },
-    "Lume Cloud is busy. Try again in a moment." : {
+    "DreamCAST TV Cloud is busy. Try again in a moment." : {
       "comment" : "Error after a one-off Lume Cloud action when the server is rate-limiting.",
       "localizations" : {
         "ar" : {
@@ -40372,7 +40554,7 @@
         }
       }
     },
-    "Lume Cloud is syncing everything again. This happens automatically." : {
+    "DreamCAST TV Cloud is syncing everything again. This happens automatically." : {
       "comment" : "Sync status when Lume Cloud must download all data again from the start. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40437,7 +40619,7 @@
         }
       }
     },
-    "Lume Cloud isn’t available right now." : {
+    "DreamCAST TV Cloud isn’t available right now." : {
       "comment" : "Error when the Lume Cloud backend can't be used (inert build or store failed to open). Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40502,7 +40684,7 @@
         }
       }
     },
-    "Lume Cloud isn’t set up on this device." : {
+    "DreamCAST TV Cloud isn’t set up on this device." : {
       "comment" : "Sync status detail. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40567,7 +40749,7 @@
         }
       }
     },
-    "Lume Cloud ran into a problem. Sync will retry automatically." : {
+    "DreamCAST TV Cloud ran into a problem. Sync will retry automatically." : {
       "comment" : "Sync error for an unexpected Lume Cloud server failure. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40632,7 +40814,7 @@
         }
       }
     },
-    "Lume Cloud rejected a request. Export a diagnostic report for details." : {
+    "DreamCAST TV Cloud rejected a request. Export a diagnostic report for details." : {
       "comment" : "Sync error when the Lume Cloud server rejects a malformed request. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40697,7 +40879,7 @@
         }
       }
     },
-    "Lume Cloud sent a response this version of Lume can’t read. Update Lume to resume syncing." : {
+    "DreamCAST TV Cloud sent a response this version of DreamCAST TV can’t read. Update DreamCAST TV to resume syncing." : {
       "comment" : "Sync error when the Lume Cloud server response can't be decoded; suggests updating the app. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40762,7 +40944,7 @@
         }
       }
     },
-    "Lume Cloud storage is full. New changes stay on this device." : {
+    "DreamCAST TV Cloud storage is full. New changes stay on this device." : {
       "comment" : "Sync status detail when the account's storage quota is reached. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -40827,7 +41009,7 @@
         }
       }
     },
-    "Lume couldn't get a stream address for this channel." : {
+    "DreamCAST TV couldn't get a stream address for this channel." : {
       "comment" : "Recording failed: the channel has no stream URL or the portal didn't issue one.",
       "localizations" : {
         "ar" : {
@@ -40892,7 +41074,7 @@
         }
       }
     },
-    "Lume couldn't reach that address on your local network. If you declined the local network prompt, only the system Settings app can allow it again." : {
+    "DreamCAST TV couldn't reach that address on your local network. If you declined the local network prompt, only the system Settings app can allow it again." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -40956,7 +41138,7 @@
         }
       }
     },
-    "Lume couldn't reach the server, so it may still list this device. Pair again or remove it there." : {
+    "DreamCAST TV couldn't reach the server, so it may still list this device. Pair again or remove it there." : {
       "comment" : "Recording Server settings: note after removing a server that couldn't be reached to revoke the pairing.",
       "localizations" : {
         "ar" : {
@@ -41021,7 +41203,7 @@
         }
       }
     },
-    "Lume couldn't recognize a media server at that address. Enter your Jellyfin, Emby, Plex or Silo server's base address, or the full path of a WebDAV folder." : {
+    "DreamCAST TV couldn't recognize a media server at that address. Enter your Jellyfin, Emby, Plex or Silo server's base address, or the full path of a WebDAV folder." : {
       "comment" : "Error message when no media server kind was recognized at the entered address.",
       "localizations" : {
         "ar" : {
@@ -41086,7 +41268,7 @@
         }
       }
     },
-    "Lume couldn’t save the Lume Cloud key on this device. Unlock the device and try again." : {
+    "DreamCAST TV couldn’t save the DreamCAST TV Cloud key on this device. Unlock the device and try again." : {
       "comment" : "Error when the keychain refuses to store the Lume Cloud account key. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -41151,7 +41333,7 @@
         }
       }
     },
-    "Lume Diagnostics — %@" : {
+    "DreamCAST TV Diagnostics — %@" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -41215,7 +41397,7 @@
         }
       }
     },
-    "Lume Engine — Decoding" : {
+    "DreamCAST TV Engine — Decoding" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -41279,7 +41461,7 @@
         }
       }
     },
-    "Lume Engine — Network & Buffering" : {
+    "DreamCAST TV Engine — Network & Buffering" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -41343,7 +41525,7 @@
         }
       }
     },
-    "Lume Engine — Stream Analysis" : {
+    "DreamCAST TV Engine — Stream Analysis" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -41407,7 +41589,7 @@
         }
       }
     },
-    "Lume Engine Options" : {
+    "DreamCAST TV Engine Options" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -41471,7 +41653,7 @@
         }
       }
     },
-    "Lume forgets this server on all your devices. Recordings and schedules stay on the server." : {
+    "DreamCAST TV forgets this server on all your devices. Recordings and schedules stay on the server." : {
       "comment" : "Recording Server settings: confirmation message before removing the paired server.",
       "localizations" : {
         "ar" : {
@@ -41536,7 +41718,7 @@
         }
       }
     },
-    "Lume is free and open source. Premium supports development and unlocks a few extra conveniences." : {
+    "DreamCAST TV is free and open source. Premium supports development and unlocks a few extra conveniences." : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -41601,7 +41783,7 @@
         }
       }
     },
-    "Lume is free and open source. Pro supports development and unlocks a few extra conveniences." : {
+    "DreamCAST TV is free and open source. Pro supports development and unlocks a few extra conveniences." : {
       "comment" : "A description of Lume Pro.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -41667,7 +41849,7 @@
         }
       }
     },
-    "Lume is free, open-source software, licensed under the GNU Affero General Public License v3." : {
+    "DreamCAST TV is free, open-source software, licensed under the GNU Affero General Public License v3." : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -41732,7 +41914,7 @@
         }
       }
     },
-    "Lume keeps your sign-in details encrypted in iCloud so your other devices can use this server too." : {
+    "DreamCAST TV keeps your sign-in details encrypted in iCloud so your other devices can use this server too." : {
       "comment" : "Dispatcharr sign-in sheet: footer below the username and password fields.",
       "localizations" : {
         "ar" : {
@@ -41797,201 +41979,7 @@
         }
       }
     },
-    "Lume plays each stream with the first engine and automatically falls back to the next if it can't be played. Drag to reorder." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يشغّل DreamCAST TV كل بث بالمحرك الأول، وينتقل تلقائيًا إلى المحرك التالي إذا تعذر تشغيله. اسحب لإعادة الترتيب."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV gibt jeden Stream mit der ersten Engine wieder und wechselt automatisch zur nächsten, wenn er nicht abgespielt werden kann. Zum Neuordnen ziehen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV plays each stream with the first engine and automatically falls back to the next if it can't be played. Drag to reorder."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV reproduce cada stream con el primer motor y recurre automáticamente al siguiente si no se puede reproducir. Arrastra para reordenar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV lit chaque flux avec le premier moteur et bascule automatiquement vers le suivant si la lecture échoue. Glissez pour réorganiser."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV riproduce ogni stream con il primo motore e passa automaticamente al successivo se non può essere riprodotto. Trascina per riordinare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TVは各ストリームを最初のエンジンで再生し、再生できない場合は自動的に次のエンジンに切り替えます。ドラッグして並べ替えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV는 각 스트림을 첫 번째 엔진으로 재생하며, 재생할 수 없는 경우 자동으로 다음 엔진으로 대체합니다. 드래그하여 순서를 변경하세요."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O DreamCAST TV reproduz cada stream com o primeiro mecanismo e recorre automaticamente ao próximo se não for possível reproduzir. Arraste para reordenar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV plays each stream with the first engine and automatically falls back to the next if it can't be played. Drag to reorder."
-          }
-        }
-      }
-    },
-    "Lume plays each stream with your preferred engine and falls back to the next if it can't be played." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يشغّل DreamCAST TV كل بث بمحركك المفضل، وينتقل إلى المحرك التالي إذا تعذر تشغيله."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV spielt jeden Stream mit deiner bevorzugten Engine ab und wechselt zur nächsten, wenn das nicht klappt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV plays each stream with your preferred engine and falls back to the next if it can't be played."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV reproduce cada stream con tu motor preferido y pasa al siguiente si no puede reproducirlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV lit chaque flux avec votre moteur préféré et passe au suivant s'il ne peut pas être lu."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV riproduce ogni stream con il motore preferito e passa al successivo se non riesce a riprodurlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV は各ストリームを優先エンジンで再生し、再生できない場合は次のエンジンに切り替えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV는 각 스트림을 원하는 엔진으로 재생하고, 재생할 수 없으면 다음 엔진으로 넘어갑니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O DreamCAST TV reproduz cada stream com o motor preferido e passa para o seguinte se não conseguir reproduzi-lo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV plays each stream with your preferred engine and falls back to the next if it can't be played."
-          }
-        }
-      }
-    },
-    "Lume Pro" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DreamCAST TV Pro"
-          }
-        }
-      }
-    },
-    "Lume selects the first of these languages the stream offers as an audio track, most preferred at the top. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts." : {
+    "DreamCAST TV selects the first of these languages the stream offers as an audio track, most preferred at the top. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -42055,7 +42043,7 @@
         }
       }
     },
-    "Lume selects the first of these languages the stream offers as an audio track. Drag to reorder. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts." : {
+    "DreamCAST TV selects the first of these languages the stream offers as an audio track. Drag to reorder. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -42119,7 +42107,7 @@
         }
       }
     },
-    "Lume signed in to Silo but couldn't reach its Jellyfin compatibility service. Make sure the public URL in Silo's Jellyfin compatibility settings is an address this device can reach." : {
+    "DreamCAST TV signed in to Silo but couldn't reach its Jellyfin compatibility service. Make sure the public URL in Silo's Jellyfin compatibility settings is an address this device can reach." : {
       "comment" : "Error when Lume signed in to Silo but none of the addresses of its Jellyfin-compatible service answered.",
       "localizations" : {
         "ar" : {
@@ -42184,7 +42172,7 @@
         }
       }
     },
-    "Lume's own FFmpeg 9 engine. Hardware-accelerated decoding of most formats, built for live-stream stability, with system A/V sync and Picture in Picture." : {
+    "DreamCAST TV's own FFmpeg 9 engine. Hardware-accelerated decoding of most formats, built for live-stream stability, with system A/V sync and Picture in Picture." : {
       "comment" : "Description of the Lume Engine, a custom FFmpeg 9 engine.",
       "isCommentAutoGenerated" : true,
       "localizations" : {
@@ -42197,7 +42185,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lumes eigene FFmpeg-9-Engine. Hardwarebeschleunigte Dekodierung der meisten Formate, ausgelegt auf Stabilität bei Livestreams, mit System-A/V-Synchronisierung und Bild-in-Bild."
+            "value" : "DreamCAST TVs eigene FFmpeg-9-Engine. Hardwarebeschleunigte Dekodierung der meisten Formate, ausgelegt auf Stabilität bei Livestreams, mit System-A/V-Synchronisierung und Bild-in-Bild."
           }
         },
         "en" : {
@@ -42250,7 +42238,7 @@
         }
       }
     },
-    "Lume's playback engines build on these open-source projects. Each remains under its own license." : {
+    "DreamCAST TV's playback engines build on these open-source projects. Each remains under its own license." : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -42262,7 +42250,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lumes Wiedergabe-Engines bauen auf diesen Open-Source-Projekten auf. Jedes unterliegt weiterhin seiner eigenen Lizenz."
+            "value" : "DreamCAST TVs Wiedergabe-Engines bauen auf diesen Open-Source-Projekten auf. Jedes unterliegt weiterhin seiner eigenen Lizenz."
           }
         },
         "en" : {
@@ -49616,7 +49604,7 @@
         }
       }
     },
-    "Not supported by this version of Lume" : {
+    "Not supported by this version of DreamCAST TV" : {
       "comment" : "Recording Server settings: a synced server config of a type this app version doesn't know.",
       "localizations" : {
         "ar" : {
@@ -50332,7 +50320,7 @@
     "On a device that already uses Cloud Sync, open Settings ▸ Sync ▸ Add a Device and enter this code, or scan the QR code with that device’s camera." : {
 
     },
-    "On a device that already uses Lume Cloud, open Settings ▸ Sync ▸ Add a Device and enter this code, or scan the QR code with that device’s camera." : {
+    "On a device that already uses DreamCAST TV Cloud, open Settings ▸ Sync ▸ Add a Device and enter this code, or scan the QR code with that device’s camera." : {
       "comment" : "Footer explaining how to finish joining Lume Cloud from another device. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -50694,7 +50682,7 @@
     "Only add devices you own. The new device can read everything you sync with Cloud Sync." : {
 
     },
-    "Only add devices you own. The new device can read everything you sync with Lume Cloud." : {
+    "Only add devices you own. The new device can read everything you sync with DreamCAST TV Cloud." : {
       "comment" : "Warning shown before confirming a new Lume Cloud device. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -52154,7 +52142,7 @@
         }
       }
     },
-    "Pair with a device that already uses Lume Cloud." : {
+    "Pair with a device that already uses DreamCAST TV Cloud." : {
       "comment" : "Detail under “Join with a Code” in the first-run Lume Cloud step. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -53004,7 +52992,7 @@
         }
       }
     },
-    "Paste an API key you generated in Dispatcharr. Lume never creates or replaces keys." : {
+    "Paste an API key you generated in Dispatcharr. DreamCAST TV never creates or replaces keys." : {
       "comment" : "Dispatcharr sign-in sheet: footer below the API key field. Dispatcharr is a product name.",
       "localizations" : {
         "ar" : {
@@ -60082,9 +60070,6 @@
       }
     },
     "Rate DreamCAST TV" : {
-
-    },
-    "Rate Lume" : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -61138,7 +61123,7 @@
         }
       }
     },
-    "Recording requires Lume Pro." : {
+    "Recording requires DreamCAST TV Pro." : {
       "comment" : "Recording action refused: the user doesn't have Lume Pro.",
       "localizations" : {
         "ar" : {
@@ -64125,7 +64110,7 @@
         }
       }
     },
-    "Restore the default Lume Engine options?" : {
+    "Restore the default DreamCAST TV Engine options?" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -68883,7 +68868,7 @@
         }
       }
     },
-    "Set Up Lume Cloud" : {
+    "Set Up DreamCAST TV Cloud" : {
       "comment" : "Title of the choice shown when Lume Cloud is turned on without an account: create one, join with a code, or restore.",
       "localizations" : {
         "ar" : {
@@ -78756,7 +78741,7 @@
         }
       }
     },
-    "Streams open in the selected app instead of Lume's player. Downloads always play in Lume, and the built-in player is used when the app is not installed or the stream is outside the selected content." : {
+    "Streams open in the selected app instead of DreamCAST TV's player. Downloads always play in DreamCAST TV, and the built-in player is used when the app is not installed or the stream is outside the selected content." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -78767,7 +78752,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streams werden statt in Lumes Player in der ausgewählten App geöffnet. Downloads laufen immer in DreamCAST TV, und der integrierte Player wird verwendet, wenn die App nicht installiert ist oder der Stream nicht zum ausgewählten Inhalt gehört."
+            "value" : "Streams werden statt in DreamCAST TVs Player in der ausgewählten App geöffnet. Downloads laufen immer in DreamCAST TV, und der integrierte Player wird verwendet, wenn die App nicht installiert ist oder der Stream nicht zum ausgewählten Inhalt gehört."
           }
         },
         "en" : {
@@ -78821,9 +78806,6 @@
       }
     },
     "Streams open in the selected external app instead of DreamCAST TV's player, when it is installed. Some apps — Infuse among them — play movies and series but no live channels, so you can limit the hand-off to one or the other." : {
-
-    },
-    "Streams open in the selected external app instead of Lume's player, when it is installed. Some apps — Infuse among them — play movies and series but no live channels, so you can limit the hand-off to one or the other." : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -78835,7 +78817,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Streams werden statt in Lumes Player in der ausgewählten externen App geöffnet, sofern sie installiert ist. Manche Apps – darunter Infuse – spielen Filme und Serien, aber keine Live-Sender ab; du kannst die Übergabe deshalb auf das eine oder andere beschränken."
+            "value" : "Streams werden statt in DreamCAST TVs Player in der ausgewählten externen App geöffnet, sofern sie installiert ist. Manche Apps – darunter Infuse – spielen Filme und Serien, aber keine Live-Sender ab; du kannst die Übergabe deshalb auf das eine oder andere beschränken."
           }
         },
         "en" : {
@@ -80083,7 +80065,7 @@
         }
       }
     },
-    "Switch to Lume Cloud?" : {
+    "Switch to DreamCAST TV Cloud?" : {
       "comment" : "Confirmation title: this device is about to sync through Lume Cloud.",
       "localizations" : {
         "ar" : {
@@ -80737,7 +80719,7 @@
         }
       }
     },
-    "Sync moved to Lume Cloud" : {
+    "Sync moved to DreamCAST TV Cloud" : {
       "comment" : "One-time alert title after another of the user's Apple devices moved sync to Lume Cloud. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -83180,7 +83162,7 @@
         }
       }
     },
-    "That device uses a different Lume Cloud server." : {
+    "That device uses a different DreamCAST TV Cloud server." : {
       "comment" : "Error when the pairing device belongs to another Lume Cloud server (e.g. a test build). Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -83667,7 +83649,7 @@
         }
       }
     },
-    "The address of the computer running LumeRecorder. Without a port, Lume uses %@." : {
+    "The address of the computer running LumeRecorder. Without a port, DreamCAST TV uses %@." : {
       "comment" : "Recording server pairing sheet: address footer; the placeholder is the default port number. LumeRecorder is a product name.",
       "localizations" : {
         "ar" : {
@@ -83732,7 +83714,7 @@
         }
       }
     },
-    "The address of your Dispatcharr server. Without a port, Lume uses %@." : {
+    "The address of your Dispatcharr server. Without a port, DreamCAST TV uses %@." : {
       "comment" : "Dispatcharr sign-in sheet: address footer; the placeholder is the default port number. Dispatcharr is a product name.",
       "localizations" : {
         "ar" : {
@@ -85156,7 +85138,7 @@
         }
       }
     },
-    "The recording server sent a response Lume couldn't read." : {
+    "The recording server sent a response DreamCAST TV couldn't read." : {
       "comment" : "Recording server error: undecodable response.",
       "localizations" : {
         "ar" : {
@@ -85903,7 +85885,7 @@
         }
       }
     },
-    "The server returned a response Lume could not read." : {
+    "The server returned a response DreamCAST TV could not read." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -86455,7 +86437,7 @@
         }
       }
     },
-    "These devices keep using Lume Cloud but stop syncing with this device: %@" : {
+    "These devices keep using DreamCAST TV Cloud but stop syncing with this device: %@" : {
       "comment" : "Leave Lume Cloud confirmation: %@ is a list of Android device names, e.g. “Pixel, Living Room TV”.",
       "localizations" : {
         "ar" : {
@@ -87004,7 +86986,7 @@
         }
       }
     },
-    "This device already syncs with Lume Cloud." : {
+    "This device already syncs with DreamCAST TV Cloud." : {
       "comment" : "Error when trying to join Lume Cloud while already joined. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -87069,7 +87051,7 @@
         }
       }
     },
-    "This device stops syncing. Your Lume Cloud account and its data stay, so you can rejoin later." : {
+    "This device stops syncing. Your DreamCAST TV Cloud account and its data stay, so you can rejoin later." : {
       "comment" : "Leave Lume Cloud confirmation in builds without iCloud: the device stops syncing.",
       "localizations" : {
         "ar" : {
@@ -87134,7 +87116,7 @@
         }
       }
     },
-    "This device was removed from Lume Cloud. Sync is off; your data stays on this device." : {
+    "This device was removed from DreamCAST TV Cloud. Sync is off; your data stays on this device." : {
       "comment" : "Alert after another device removed this one from Lume Cloud; sync is now off on this device. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -87199,7 +87181,7 @@
         }
       }
     },
-    "This device was removed from Lume Cloud. Your data stays on this device." : {
+    "This device was removed from DreamCAST TV Cloud. Your data stays on this device." : {
       "comment" : "Sync status detail after another device removed this one. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -87503,7 +87485,7 @@
         }
       }
     },
-    "This Lume Cloud server isn’t accepting new accounts." : {
+    "This DreamCAST TV Cloud server isn’t accepting new accounts." : {
       "comment" : "Error when creating a Lume Cloud account on a server that is invite-only. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -88058,7 +88040,7 @@
         }
       }
     },
-    "This recording server uses a different API version. Update Lume and the server to their latest versions." : {
+    "This recording server uses a different API version. Update DreamCAST TV and the server to their latest versions." : {
       "comment" : "Recording server error: API version mismatch.",
       "localizations" : {
         "ar" : {
@@ -88123,7 +88105,7 @@
         }
       }
     },
-    "This recovery key doesn’t belong to a Lume Cloud account." : {
+    "This recovery key doesn’t belong to a DreamCAST TV Cloud account." : {
       "comment" : "Error when the server rejects a well-formed Lume Cloud recovery key. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -88540,7 +88522,7 @@
         }
       }
     },
-    "This version of Lume doesn't support this type of recording server." : {
+    "This version of DreamCAST TV doesn't support this type of recording server." : {
       "comment" : "Recording server error: a synced config of an unknown backend type.",
       "localizations" : {
         "ar" : {
@@ -89193,7 +89175,7 @@
         }
       }
     },
-    "To record from a Dispatcharr server, Lume sends it only the channel's Dispatcharr ID and the programme's details." : {
+    "To record from a Dispatcharr server, DreamCAST TV sends it only the channel's Dispatcharr ID and the programme's details." : {
       "comment" : "Recording Server settings: privacy disclosure for Dispatcharr servers. Dispatcharr is a product name.",
       "localizations" : {
         "ar" : {
@@ -89258,7 +89240,7 @@
         }
       }
     },
-    "To record, Lume sends the recording server the stream address the player uses. For Xtream playlists it includes your provider username and password." : {
+    "To record, DreamCAST TV sends the recording server the stream address the player uses. For Xtream playlists it includes your provider username and password." : {
       "comment" : "Recording Server settings: one-time disclosure that the provider stream URL (with Xtream credentials) is sent to the user's recording server.",
       "localizations" : {
         "ar" : {
@@ -89326,7 +89308,7 @@
     "To remove this device, leave Cloud Sync instead." : {
 
     },
-    "To remove this device, leave Lume Cloud instead." : {
+    "To remove this device, leave DreamCAST TV Cloud instead." : {
       "comment" : "Error when trying to revoke the current device from the Lume Cloud device list. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -90824,7 +90806,7 @@
         }
       }
     },
-    "Turn on Lume Cloud on this device first." : {
+    "Turn on DreamCAST TV Cloud on this device first." : {
       "comment" : "Error when adding a device or similar requires this device to be joined to Lume Cloud. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -91596,12 +91578,6 @@
       }
     },
     "Unlock DreamCAST TV Pro" : {
-
-    },
-    "Unlock IPTV Backup" : {
-
-    },
-    "Unlock Lume Pro" : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -91665,6 +91641,9 @@
           }
         }
       }
+    },
+    "Unlock IPTV Backup" : {
+
     },
     "Unlock Sports Hub" : {
       "localizations" : {
@@ -92266,7 +92245,7 @@
         }
       }
     },
-    "Update Lume on your other devices so they keep syncing." : {
+    "Update DreamCAST TV on your other devices so they keep syncing." : {
       "comment" : "Message of the one-time 'Sync moved to Lume Cloud' alert.",
       "localizations" : {
         "ar" : {
@@ -95278,7 +95257,7 @@
         }
       }
     },
-    "What Lume shows above its icon on the Apple TV Home Screen. A section appears only when it has something to show. When switched off, the Top Shelf shows the Lume artwork." : {
+    "What DreamCAST TV shows above its icon on the Apple TV Home Screen. A section appears only when it has something to show. When switched off, the Top Shelf shows the DreamCAST TV artwork." : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -96972,7 +96951,7 @@
         }
       }
     },
-    "Your Apple devices go back to iCloud. Your Lume Cloud account and its data stay, so you can rejoin later." : {
+    "Your Apple devices go back to iCloud. Your DreamCAST TV Cloud account and its data stay, so you can rejoin later." : {
       "comment" : "Leave Lume Cloud confirmation: what happens when leaving returns the user’s Apple devices to iCloud.",
       "localizations" : {
         "ar" : {
@@ -97269,7 +97248,7 @@
         }
       }
     },
-    "Your Lume Cloud account was deleted. Sync is off; your data stays on this device." : {
+    "Your DreamCAST TV Cloud account was deleted. Sync is off; your data stays on this device." : {
       "comment" : "Alert after the Lume Cloud account was deleted on a build without iCloud; sync is now off. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -97334,7 +97313,7 @@
         }
       }
     },
-    "Your Lume Cloud account was deleted. Your Apple devices are back on iCloud; your data stays on this device." : {
+    "Your DreamCAST TV Cloud account was deleted. Your Apple devices are back on iCloud; your data stays on this device." : {
       "comment" : "Alert after the Lume Cloud account was deleted; the user's Apple devices sync through iCloud again. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -97399,7 +97378,7 @@
         }
       }
     },
-    "Your Lume Cloud account was deleted. Your data stays on this device." : {
+    "Your DreamCAST TV Cloud account was deleted. Your data stays on this device." : {
       "comment" : "Sync status detail after the Lume Cloud account was deleted. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -97464,7 +97443,7 @@
         }
       }
     },
-    "Your other Apple devices already sync with Lume Cloud. No code needed." : {
+    "Your other Apple devices already sync with DreamCAST TV Cloud. No code needed." : {
       "comment" : "Detail under “Use Your Existing Account”. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
         "ar" : {
@@ -97529,7 +97508,7 @@
         }
       }
     },
-    "Your other Apple devices that sync with iCloud follow once they run the latest version of Lume. Until then, they don’t see changes from this device." : {
+    "Your other Apple devices that sync with iCloud follow once they run the latest version of DreamCAST TV. Until then, they don’t see changes from this device." : {
       "comment" : "Added to the Lume Cloud switch and set-up confirmations: other Apple devices only follow the move once they run a Lume version that knows Lume Cloud.",
       "localizations" : {
         "ar" : {
@@ -97719,7 +97698,7 @@
         }
       }
     },
-    "Your profiles, playlists and viewing on this device are merged with your Lume Cloud account. Nothing is deleted." : {
+    "Your profiles, playlists and viewing on this device are merged with your DreamCAST TV Cloud account. Nothing is deleted." : {
       "comment" : "Confirmation message before switching this device to Lume Cloud.",
       "localizations" : {
         "ar" : {
@@ -97784,7 +97763,7 @@
         }
       }
     },
-    "Your synced data is deleted from Lume Cloud for good, for every device on this account, including Android devices. What’s on this device stays." : {
+    "Your synced data is deleted from DreamCAST TV Cloud for good, for every device on this account, including Android devices. What’s on this device stays." : {
       "comment" : "Confirmation message before deleting the Lume Cloud account.",
       "localizations" : {
         "ar" : {

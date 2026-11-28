@@ -20,22 +20,22 @@ final class SyncSetupUITests: XCTestCase {
 
     func testOffersEveryBackendWithICloudSelected() {
         XCTAssertTrue(app.staticTexts["Sync Your Library"].waitForExistence(timeout: 10))
-        for name in ["iCloud", "Lume Cloud", "Don’t Sync"] {
+        for name in ["iCloud", "DreamCAST TV Cloud", "Don’t Sync"] {
             XCTAssertTrue(option(name).exists, "Sync option \(name) is missing")
         }
         XCTAssertTrue(option("iCloud").isSelected)
-        XCTAssertFalse(option("Lume Cloud").isSelected)
+        XCTAssertFalse(option("DreamCAST TV Cloud").isSelected)
         XCTAssertTrue(app.buttons["Continue"].exists)
     }
 
     func testLumeCloudOpensItsAccountStepAndBacksOut() {
-        XCTAssertTrue(option("Lume Cloud").waitForExistence(timeout: 10))
-        option("Lume Cloud").tap()
-        XCTAssertTrue(option("Lume Cloud").isSelected)
+        XCTAssertTrue(option("DreamCAST TV Cloud").waitForExistence(timeout: 10))
+        option("DreamCAST TV Cloud").tap()
+        XCTAssertTrue(option("DreamCAST TV Cloud").isSelected)
         app.buttons["Continue"].tap()
 
         for name in ["Create New Account", "Join with a Code", "Restore from Recovery Key"] {
-            XCTAssertTrue(option(name).waitForExistence(timeout: 10), "Lume Cloud option \(name) is missing")
+            XCTAssertTrue(option(name).waitForExistence(timeout: 10), "DreamCAST TV Cloud option \(name) is missing")
         }
         // No other Apple device chose Lume Cloud in a UI-test run.
         XCTAssertFalse(option("Use Your Existing Account").exists)

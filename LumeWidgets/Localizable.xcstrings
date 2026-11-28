@@ -595,7 +595,7 @@
         }
       }
     },
-    "No favorite channels. Favorite channels in Lume to see their guide here." : {
+    "No favorite channels. Favorite channels in DreamCAST TV to see their guide here." : {
       "comment" : "Empty on-now widget",
       "extractionState" : "manual",
       "localizations" : {
@@ -661,7 +661,7 @@
         }
       }
     },
-    "No favorites yet. Mark titles and channels as favorites in Lume." : {
+    "No favorites yet. Mark titles and channels as favorites in DreamCAST TV." : {
       "comment" : "Empty favorites widget",
       "extractionState" : "manual",
       "localizations" : {
@@ -787,7 +787,7 @@
         }
       }
     },
-    "Nothing in progress. Open Lume and start watching." : {
+    "Nothing in progress. Open DreamCAST TV and start watching." : {
       "comment" : "Empty continue-watching widget",
       "extractionState" : "manual",
       "localizations" : {

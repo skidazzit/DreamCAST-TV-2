@@ -62,9 +62,9 @@ extension LumeCloudTransport {
             transactions = try history(after: storedToken, in: context)
         } catch {
             if let error = error as? SwiftDataError, error == .historyTokenExpired {
-                Logger.sync.notice("Lume Cloud push history token expired: diffing every row")
+                Logger.sync.notice("DreamCAST TV Cloud push history token expired: diffing every row")
             } else {
-                Logger.sync.error("Lume Cloud push history unreadable: diffing every row")
+                Logger.sync.error("DreamCAST TV Cloud push history unreadable: diffing every row")
             }
             return fullDiffHistory(in: context)
         }
@@ -103,7 +103,7 @@ extension LumeCloudTransport {
             let token = try newest.map(Self.encode) ?? Self.historyStartToken
             return LumeCloudPushHistory(scope: .everything, token: token)
         } catch {
-            Logger.sync.error("Lume Cloud push history unreadable: the next push diffs every row again")
+            Logger.sync.error("DreamCAST TV Cloud push history unreadable: the next push diffs every row again")
             return LumeCloudPushHistory(scope: .everything, token: nil)
         }
     }
@@ -128,7 +128,7 @@ extension LumeCloudTransport {
                 predicate: #Predicate { $0.token < decoded }
             ))
         } catch {
-            Logger.sync.error("Lume Cloud push history purge failed")
+            Logger.sync.error("DreamCAST TV Cloud push history purge failed")
         }
     }
 

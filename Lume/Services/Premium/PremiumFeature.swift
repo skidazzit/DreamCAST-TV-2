@@ -71,13 +71,13 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
             LocalizedStringResource(
                 "premium.chromecast.title",
                 defaultValue: "Chromecast",
-                comment: "Lume Pro feature title: send playback to a Chromecast."
+                comment: "DreamCAST TV Pro feature title: send playback to a Chromecast."
             )
         case .hueSync:
             LocalizedStringResource(
                 "premium.hueSync.title",
                 defaultValue: "Philips Hue Sync",
-                comment: "Lume Pro feature title: Philips Hue lights follow the picture on Apple TV."
+                comment: "DreamCAST TV Pro feature title: Philips Hue lights follow the picture on Apple TV."
             )
         }
     }
@@ -97,14 +97,14 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
         case .chromecast:
             LocalizedStringResource(
                 "premium.chromecast.subtitle",
-                defaultValue: "Send live TV, movies and episodes from your iPhone or iPad to a Chromecast and control them from Lume.",
-                comment: "Lume Pro feature description: casting from iPhone or iPad to a Chromecast on the same network."
+                defaultValue: "Send live TV, movies and episodes from your iPhone or iPad to a Chromecast and control them from DreamCAST TV.",
+                comment: "DreamCAST TV Pro feature description: casting from iPhone or iPad to a Chromecast on the same network."
             )
         case .hueSync:
             LocalizedStringResource(
                 "premium.hueSync.subtitle",
                 defaultValue: "Let the lamps of a Philips Hue entertainment area follow the colours of what you watch on Apple TV.",
-                comment: "Lume Pro feature description: Hue lights synced to the picture during playback on Apple TV."
+                comment: "DreamCAST TV Pro feature description: Hue lights synced to the picture during playback on Apple TV."
             )
         }
     }

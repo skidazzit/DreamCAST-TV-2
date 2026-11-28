@@ -60,7 +60,7 @@ final class SyncSetupModel {
 
     /// Joins the account the user's other Apple devices sync with; no code needed.
     func joinOfferedAccount(using coordinator: CloudSyncCoordinator) {
-        run(failureTitle: "Couldn’t Join Lume Cloud") {
+        run(failureTitle: "Couldn’t Join DreamCAST TV Cloud") {
             try await coordinator.joinOfferedLumeCloudAccount()
             coordinator.finishBackendChoice()
         }

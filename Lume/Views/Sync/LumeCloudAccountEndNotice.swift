@@ -26,11 +26,11 @@ nonisolated extension LumeCloudAccountEnd {
     func noticeMessage(returnedToICloud: Bool) -> LocalizedStringResource {
         switch self {
         case .deviceRevoked:
-            "This device was removed from Lume Cloud. Sync is off; your data stays on this device."
+            "This device was removed from DreamCAST TV Cloud. Sync is off; your data stays on this device."
         case .accountDeleted where returnedToICloud:
-            "Your Lume Cloud account was deleted. Your Apple devices are back on iCloud; your data stays on this device."
+            "Your DreamCAST TV Cloud account was deleted. Your Apple devices are back on iCloud; your data stays on this device."
         case .accountDeleted:
-            "Your Lume Cloud account was deleted. Sync is off; your data stays on this device."
+            "Your DreamCAST TV Cloud account was deleted. Sync is off; your data stays on this device."
         }
     }
 }
@@ -41,7 +41,7 @@ private struct LumeCloudAccountEndNoticeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("Lume Cloud", isPresented: $isPresented, presenting: cloudSync?.accountEndNotice) { _ in
+            .alert("DreamCAST TV Cloud", isPresented: $isPresented, presenting: cloudSync?.accountEndNotice) { _ in
                 Button("OK", role: .cancel) {}
             } message: { notice in
                 Text(notice.message)

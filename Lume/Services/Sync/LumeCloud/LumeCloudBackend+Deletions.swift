@@ -45,7 +45,7 @@ extension LumeCloudBackend {
         do {
             try await transport.recordRemovals(logicalKeys: logicalKeys)
         } catch {
-            Logger.sync.error("Lume Cloud couldn't record \(logicalKeys.count) removed rows")
+            Logger.sync.error("DreamCAST TV Cloud couldn't record \(logicalKeys.count) removed rows")
         }
     }
 
@@ -58,7 +58,7 @@ extension LumeCloudBackend {
         do {
             try await transport.recordDeletions(logicalKeys: keys(transport))
         } catch {
-            Logger.sync.error("Lume Cloud couldn't record a \(subject, privacy: .public) deletion")
+            Logger.sync.error("DreamCAST TV Cloud couldn't record a \(subject, privacy: .public) deletion")
         }
     }
 }

@@ -33,7 +33,7 @@ struct PaywallView: View {
     /// Apple's standard EULA, plus Lume's privacy policy. Subscriptions must link
     /// to terms of use and a privacy policy on the purchase screen.
     private static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    private static let privacyURL = URL(string: "https://getlume.org/privacy")!
+    private static let privacyURL = URL(string: "https://github.com/skidazzit/DreamCAST-TV-2/blob/main/PRIVACY.md")!
 
     var body: some View {
         #if os(tvOS)
@@ -187,9 +187,9 @@ struct PaywallView: View {
                         Image(systemName: "crown")
                             .font(.system(size: 56))
                             .foregroundStyle(.tint)
-                        Text("Lume Pro")
+                        Text("DreamCAST TV Pro")
                             .font(.system(size: 48, weight: .bold))
-                        Text("Lume is free and open source. Pro supports development and unlocks a few extra conveniences.")
+                        Text("DreamCAST TV is free and open source. Pro supports development and unlocks a few extra conveniences.")
                             .font(.system(size: 24))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: 560, alignment: .leading)

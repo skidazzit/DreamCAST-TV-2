@@ -97,7 +97,7 @@
             } header: {
                 Text("Server Address")
             } footer: {
-                Text("The address of the computer running LumeRecorder. Without a port, Lume uses \(String(LumeRecorderClient.defaultPort)).")
+                Text("The address of the computer running LumeRecorder. Without a port, DreamCAST TV uses \(String(LumeRecorderClient.defaultPort)).")
             }
         }
 

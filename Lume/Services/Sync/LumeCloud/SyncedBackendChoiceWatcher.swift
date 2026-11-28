@@ -182,10 +182,10 @@ final class SyncedBackendChoiceWatcher {
         guard let identity = identity(of: choice, keychain: keychain) else { return }
         if current == .lumecloud {
             guard (try? coordinator.lumeCloudBackend().identity) != identity else { return }
-            Logger.sync.notice("Another Apple device moved Lume Cloud to a different account: following")
+            Logger.sync.notice("Another Apple device moved DreamCAST TV Cloud to a different account: following")
             guard await followBackToICloud() else { return }
         } else {
-            Logger.sync.notice("Another Apple device moved sync to Lume Cloud: joining")
+            Logger.sync.notice("Another Apple device moved sync to DreamCAST TV Cloud: joining")
         }
         await join(identity)
     }
@@ -194,7 +194,7 @@ final class SyncedBackendChoiceWatcher {
         guard coordinator.selectedBackend == .lumecloud else { return }
         let joined = try? coordinator.lumeCloudBackend().identity
         guard choice.accountId.isEmpty || joined == nil || joined?.accountId == choice.accountId else { return }
-        Logger.sync.notice("Another Apple device left Lume Cloud: returning to iCloud")
+        Logger.sync.notice("Another Apple device left DreamCAST TV Cloud: returning to iCloud")
         await followBackToICloud()
     }
 
@@ -217,7 +217,7 @@ final class SyncedBackendChoiceWatcher {
             coordinator.settings.queueMovedNotice()
         } catch {
             coordinator.endLaunchJoinWait(openingGate: false)
-            Logger.sync.error("Joining Lume Cloud from the Apple-wide choice failed: \(error)")
+            Logger.sync.error("Joining DreamCAST TV Cloud from the Apple-wide choice failed: \(error)")
         }
     }
 

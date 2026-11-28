@@ -61,7 +61,7 @@
                         Button("Reset to Default") { style = .default }
                             .disabled(style == .default)
                     } footer: {
-                        Text("Applies to KSPlayer, Lume Engine and AVPlayer; VLCKit follows the size only. Image-based subtitles, such as those on Blu-ray rips, can be moved but not restyled.")
+                        Text("Applies to KSPlayer, DreamCAST TV Engine and AVPlayer; VLCKit follows the size only. Image-based subtitles, such as those on Blu-ray rips, can be moved but not restyled.")
                     }
                 }
                 .pickerStyle(.menu)

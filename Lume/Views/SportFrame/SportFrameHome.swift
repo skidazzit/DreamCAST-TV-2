@@ -286,7 +286,7 @@ struct SportFrameHome: View {
             Text("Match channels").font(.largeTitle.bold())
             Text("Open a fixture in Sports to see TheSportsDB broadcasters first, followed by IPTV guide matches.")
                 .foregroundStyle(.secondary)
-            Text("Your Live TV channels remain managed by Lume.").foregroundStyle(.secondary)
+            Text("Your Live TV channels remain managed by DreamCAST TV.").foregroundStyle(.secondary)
         }
         .padding(26)
     }

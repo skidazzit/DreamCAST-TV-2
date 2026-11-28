@@ -128,7 +128,7 @@ struct RecordingServerStoreTests {
         #expect(config.endpoint?.token == "token-1")
         let (codes, names) = harness.backend.state.withLock { ($0.pairCodes, $0.deviceNames) }
         #expect(codes == ["123456"])
-        #expect(names.first?.hasPrefix("Lume – ") == true)
+        #expect(names.first?.hasPrefix("DreamCAST TV – ") == true)
         #expect(harness.endpoints.first?.token == nil)
         #expect(harness.store.recordings.count == 1)
         #expect(harness.store.reachability == .reachable)

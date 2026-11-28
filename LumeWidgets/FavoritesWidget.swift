@@ -28,7 +28,7 @@ struct FavoritesView: View {
 
     var body: some View {
         if entry.items.isEmpty {
-            WidgetEmptyView(symbol: "star", message: "No favorites yet. Mark titles and channels as favorites in Lume.")
+            WidgetEmptyView(symbol: "star", message: "No favorites yet. Mark titles and channels as favorites in DreamCAST TV.")
         } else {
             switch family {
             case .systemSmall:

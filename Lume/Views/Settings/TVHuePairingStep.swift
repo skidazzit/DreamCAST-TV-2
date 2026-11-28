@@ -290,7 +290,7 @@
         }
 
         static var saveFailed: String {
-            String(localized: "settings.hue.error.saveFailed", defaultValue: "Lume couldn't store the bridge's key on this Apple TV.")
+            String(localized: "settings.hue.error.saveFailed", defaultValue: "DreamCAST TV couldn't store the bridge's key on this Apple TV.")
         }
 
         static func message(for error: HueBridgeError) -> String {

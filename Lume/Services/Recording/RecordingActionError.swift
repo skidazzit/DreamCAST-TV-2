@@ -28,7 +28,7 @@ nonisolated enum RecordingActionError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .premiumRequired:
-            String(localized: "Recording requires Lume Pro.")
+            String(localized: "Recording requires DreamCAST TV Pro.")
         case .notPaired:
             String(localized: "Pair a recording server in Settings to record live TV.")
         case .unsupportedSource:
@@ -40,7 +40,7 @@ nonisolated enum RecordingActionError: LocalizedError, Equatable {
         case .programmeNotUpcoming:
             String(localized: "This programme has already started.")
         case .streamUnavailable:
-            String(localized: "Lume couldn't get a stream address for this channel.")
+            String(localized: "DreamCAST TV couldn't get a stream address for this channel.")
         case let .server(error):
             error.errorDescription
         }

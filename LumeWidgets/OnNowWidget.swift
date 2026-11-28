@@ -28,7 +28,7 @@ struct OnNowView: View {
 
     var body: some View {
         if entry.channels.isEmpty {
-            WidgetEmptyView(symbol: "antenna.radiowaves.left.and.right", message: "No favorite channels. Favorite channels in Lume to see their guide here.")
+            WidgetEmptyView(symbol: "antenna.radiowaves.left.and.right", message: "No favorite channels. Favorite channels in DreamCAST TV to see their guide here.")
         } else {
             switch family {
             case .systemSmall:

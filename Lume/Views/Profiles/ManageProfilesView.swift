@@ -57,14 +57,14 @@ struct ManageProfilesView: View {
                 }
             } footer: {
                 if !premium.isPremium {
-                    Text("Free includes one profile. Upgrade to Lume Pro for the whole household.")
+                    Text("Free includes one profile. Upgrade to DreamCAST TV Pro for the whole household.")
                 }
             }
 
             Section {
                 Toggle("Ask on Startup", isOn: $askOnStartup)
             } footer: {
-                Text("Choose a profile each time Lume launches. When off, Lume resumes the last profile you used.")
+                Text("Choose a profile each time DreamCAST TV launches. When off, DreamCAST TV resumes the last profile you used.")
             }
 
             parentalControlsSection
@@ -194,7 +194,7 @@ nonisolated extension SyncBackendSelection {
     var profileRosterFooter: LocalizedStringKey {
         switch self {
         case .icloud: "Each profile keeps its own watch history, progress and favorites. Profiles sync across your devices via iCloud."
-        case .lumecloud: "Each profile keeps its own watch history, progress and favorites. Profiles sync across your devices via Lume Cloud."
+        case .lumecloud: "Each profile keeps its own watch history, progress and favorites. Profiles sync across your devices via DreamCAST TV Cloud."
         case .off: "Each profile keeps its own watch history, progress and favorites. Sync is off, so profiles stay on this device."
         }
     }

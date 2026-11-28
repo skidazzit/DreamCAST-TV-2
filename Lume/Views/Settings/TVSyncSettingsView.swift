@@ -178,7 +178,7 @@
                         statusValue(Text(CloudSyncStatusText.accountDescription(status.account)))
                     }
                 case .lumecloud:
-                    TVSettingsValueRow("Lume Cloud") {
+                    TVSettingsValueRow("DreamCAST TV Cloud") {
                         statusValue(Text(CloudSyncStatusText.summary(status)))
                     }
                 case .off:
@@ -230,7 +230,7 @@
 
         private var lumeCloudSection: some View {
             VStack(alignment: .leading, spacing: 8) {
-                TVSettingsSectionLabel("Lume Cloud")
+                TVSettingsSectionLabel("DreamCAST TV Cloud")
 
                 TVSettingsField(title: "Device Name", placeholder: "Device Name", text: $model.deviceName)
                     .focused(drillInFocus, equals: .lumeCloudDeviceName)
@@ -276,7 +276,7 @@
                     model.requestLeave(using: coordinator)
                 } label: {
                     HStack(spacing: 16) {
-                        Text("Leave Lume Cloud")
+                        Text("Leave DreamCAST TV Cloud")
                         Spacer(minLength: 0)
                     }
                 }
@@ -288,7 +288,7 @@
                     model.prompt = .deleteAccount
                 } label: {
                     HStack(spacing: 16) {
-                        Text("Delete Lume Cloud Account")
+                        Text("Delete DreamCAST TV Cloud Account")
                         Spacer(minLength: 0)
                     }
                 }

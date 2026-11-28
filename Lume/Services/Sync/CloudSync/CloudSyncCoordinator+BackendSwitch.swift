@@ -105,7 +105,7 @@ extension CloudSyncCoordinator {
             do {
                 return try makeLumeCloudBackend()
             } catch {
-                Logger.sync.error("Lume Cloud store failed to open at launch: \(error)")
+                Logger.sync.error("DreamCAST TV Cloud store failed to open at launch: \(error)")
                 return fallback
             }
         }
@@ -120,7 +120,7 @@ extension CloudSyncCoordinator {
         do {
             try await switchBackend(to: accountEndTarget(for: reason))
         } catch {
-            Logger.sync.error("Leaving Lume Cloud failed: \(error)")
+            Logger.sync.error("Leaving DreamCAST TV Cloud failed: \(error)")
         }
         accountEndNotice = LumeCloudAccountEndNotice(reason: reason, resultingBackend: selectedBackend)
     }

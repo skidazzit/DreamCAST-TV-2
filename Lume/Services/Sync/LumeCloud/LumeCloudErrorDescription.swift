@@ -38,9 +38,9 @@ nonisolated enum LumeCloudErrorDescription {
     static func actionMessage(for error: any Error) -> String {
         switch error as? LumeCloudError {
         case .transport, .server:
-            String(localized: "Lume Cloud can’t be reached right now. Try again in a moment.")
+            String(localized: "DreamCAST TV Cloud can’t be reached right now. Try again in a moment.")
         case .rateLimited:
-            String(localized: "Lume Cloud is busy. Try again in a moment.")
+            String(localized: "DreamCAST TV Cloud is busy. Try again in a moment.")
         default:
             message(for: error)
         }
@@ -57,15 +57,15 @@ nonisolated enum LumeCloudErrorDescription {
     static func message(for error: LumeCloudError) -> String { // swiftlint:disable:this cyclomatic_complexity
         switch error {
         case .badRequest:
-            String(localized: "Lume Cloud rejected a request. Export a diagnostic report for details.")
+            String(localized: "DreamCAST TV Cloud rejected a request. Export a diagnostic report for details.")
         case .badAuth:
-            String(localized: "Lume Cloud didn’t accept this device’s sign-in.")
+            String(localized: "DreamCAST TV Cloud didn’t accept this device’s sign-in.")
         case .deviceRevoked:
-            String(localized: "This device was removed from Lume Cloud. Your data stays on this device.")
+            String(localized: "This device was removed from DreamCAST TV Cloud. Your data stays on this device.")
         case .signupClosed:
-            String(localized: "This Lume Cloud server isn’t accepting new accounts.")
+            String(localized: "This DreamCAST TV Cloud server isn’t accepting new accounts.")
         case .accountDeleted:
-            String(localized: "Your Lume Cloud account was deleted. Your data stays on this device.")
+            String(localized: "Your DreamCAST TV Cloud account was deleted. Your data stays on this device.")
         case .notFound:
             String(localized: "The pairing code is wrong or has expired.")
         case .accountExists:
@@ -73,34 +73,34 @@ nonisolated enum LumeCloudErrorDescription {
         case .pairingAlreadySealed:
             String(localized: "Another device already answered this pairing code.")
         case .resyncRequired:
-            String(localized: "Lume Cloud is syncing everything again. This happens automatically.")
+            String(localized: "DreamCAST TV Cloud is syncing everything again. This happens automatically.")
         case .recordTooLarge:
-            String(localized: "An item is too large for Lume Cloud and stays on this device.")
+            String(localized: "An item is too large for DreamCAST TV Cloud and stays on this device.")
         case .rateLimited:
-            String(localized: "Lume Cloud is busy. Sync will retry automatically.")
+            String(localized: "DreamCAST TV Cloud is busy. Sync will retry automatically.")
         case .quotaExceeded:
-            String(localized: "Lume Cloud storage is full. New changes stay on this device.")
+            String(localized: "DreamCAST TV Cloud storage is full. New changes stay on this device.")
         case .server:
-            String(localized: "Lume Cloud ran into a problem. Sync will retry automatically.")
+            String(localized: "DreamCAST TV Cloud ran into a problem. Sync will retry automatically.")
         case .transport:
-            String(localized: "Lume Cloud can’t be reached. Sync resumes automatically.")
+            String(localized: "DreamCAST TV Cloud can’t be reached. Sync resumes automatically.")
         case .decoding:
-            String(localized: "Lume Cloud sent a response this version of Lume can’t read. Update Lume to resume syncing.")
+            String(localized: "DreamCAST TV Cloud sent a response this version of DreamCAST TV can’t read. Update DreamCAST TV to resume syncing.")
         case .missingCredentials:
-            String(localized: "Lume Cloud isn’t set up on this device.")
+            String(localized: "DreamCAST TV Cloud isn’t set up on this device.")
         }
     }
 
     static func message(for error: LumeCloudAccountError) -> String { // swiftlint:disable:this cyclomatic_complexity
         switch error {
         case .unavailable:
-            String(localized: "Lume Cloud isn’t available right now.")
+            String(localized: "DreamCAST TV Cloud isn’t available right now.")
         case .notJoined:
-            String(localized: "Turn on Lume Cloud on this device first.")
+            String(localized: "Turn on DreamCAST TV Cloud on this device first.")
         case .alreadyJoined:
-            String(localized: "This device already syncs with Lume Cloud.")
+            String(localized: "This device already syncs with DreamCAST TV Cloud.")
         case .keychainUnavailable:
-            String(localized: "Lume couldn’t save the Lume Cloud key on this device. Unlock the device and try again.")
+            String(localized: "DreamCAST TV couldn’t save the DreamCAST TV Cloud key on this device. Unlock the device and try again.")
         case .invalidPairingCode:
             String(localized: "Enter the 6-digit code shown on the new device.")
         case .pairingExpired:
@@ -108,15 +108,15 @@ nonisolated enum LumeCloudErrorDescription {
         case .pairingFailed:
             String(localized: "Pairing didn’t finish. Start again on the new device.")
         case .serverMismatch:
-            String(localized: "That device uses a different Lume Cloud server.")
+            String(localized: "That device uses a different DreamCAST TV Cloud server.")
         case .cannotRevokeCurrentDevice:
-            String(localized: "To remove this device, leave Lume Cloud instead.")
+            String(localized: "To remove this device, leave DreamCAST TV Cloud instead.")
         case .invalidRecoveryKey:
             String(localized: "That isn’t a recovery key.")
         case .recoveryKeyTypo:
             String(localized: "The recovery key has a typo. Check it and try again.")
         case .wrongRecoveryKey:
-            String(localized: "This recovery key doesn’t belong to a Lume Cloud account.")
+            String(localized: "This recovery key doesn’t belong to a DreamCAST TV Cloud account.")
         }
     }
 

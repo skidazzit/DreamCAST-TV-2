@@ -148,7 +148,7 @@ struct JellyfinClientTests {
         #expect(recorded.method == "POST")
         // Jellyfin 10.12+ with legacy auth disabled only accepts this form —
         // the `X-Emby-Authorization` variant answers 400 there.
-        #expect(recorded.authorization?.hasPrefix("MediaBrowser Client=\"Lume\"") == true)
+        #expect(recorded.authorization?.hasPrefix("MediaBrowser Client=\"DreamCAST TV\"") == true)
         #expect(recorded.body?.contains("\"Username\":\"bilipp\"") == true)
         #expect(recorded.body?.contains("\"Pw\":\"test\"") == true)
     }
@@ -282,7 +282,7 @@ struct JellyfinClientTests {
         // the shape and the token are asserted.
         let headers = try #require(JellyfinClient.playbackHeaders(token: "tok"))
         let value = try #require(headers["Authorization"])
-        #expect(value.hasPrefix("MediaBrowser Client=\"Lume\""))
+        #expect(value.hasPrefix("MediaBrowser Client=\"DreamCAST TV\""))
         #expect(value.contains("Token=\"tok\""))
     }
 

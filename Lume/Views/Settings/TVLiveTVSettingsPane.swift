@@ -99,7 +99,7 @@
                 }
                 .focused($focus, equals: .guideDesign)
 
-                footer("Choose Lume Classic or the DreamCAST guide style. Both keep the same channel list and remote controls.")
+                footer("Choose DreamCAST TV Classic or the DreamCAST guide style. Both keep the same channel list and remote controls.")
 
                 TVOptionCycleRow(
                     title: "Guide Channel Width",

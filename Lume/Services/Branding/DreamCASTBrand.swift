@@ -4,10 +4,6 @@ import SwiftUI
 /// untouched so existing data, account links and entitlements still work.
 enum DreamCASTBrand {
     static var proTitle: LocalizedStringKey {
-        #if os(iOS)
-            "DreamCAST TV Pro"
-        #else
-            "Lume Pro"
-        #endif
+        "DreamCAST TV Pro"
     }
 }

@@ -40,7 +40,7 @@ nonisolated enum JellyfinError: LocalizedError {
         case let .serverError(code):
             String(localized: "Server error (HTTP \(code)).")
         case .invalidResponse:
-            String(localized: "The server returned a response Lume could not read.")
+            String(localized: "The server returned a response DreamCAST TV could not read.")
         }
     }
 
@@ -494,7 +494,7 @@ final nonisolated class JellyfinClient: Sendable {
         // Informational only — the server shows it in its device/session list.
         let device = ProcessInfo.processInfo.hostName
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-        return "MediaBrowser Client=\"Lume\", Device=\"\(device)\", DeviceId=\"\(deviceId)\", Version=\"\(version)\""
+        return "MediaBrowser Client=\"DreamCAST TV\", Device=\"\(device)\", DeviceId=\"\(deviceId)\", Version=\"\(version)\""
     }
 
     private static var deviceId: String {

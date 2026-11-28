@@ -115,7 +115,7 @@
             } header: {
                 Text("Server Address")
             } footer: {
-                Text("The address of your Dispatcharr server. Without a port, Lume uses \(String(DispatcharrClient.defaultPort)).")
+                Text("The address of your Dispatcharr server. Without a port, DreamCAST TV uses \(String(DispatcharrClient.defaultPort)).")
             }
         }
 
@@ -166,9 +166,9 @@
             } footer: {
                 switch model.method {
                 case .apiKey:
-                    Text("Paste an API key you generated in Dispatcharr. Lume never creates or replaces keys.")
+                    Text("Paste an API key you generated in Dispatcharr. DreamCAST TV never creates or replaces keys.")
                 case .login:
-                    Text("Lume keeps your sign-in details encrypted in iCloud so your other devices can use this server too.")
+                    Text("DreamCAST TV keeps your sign-in details encrypted in iCloud so your other devices can use this server too.")
                 }
             }
         }

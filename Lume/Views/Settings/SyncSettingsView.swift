@@ -152,7 +152,7 @@ import SwiftUI
                         .onSubmit { model.commitDeviceName(using: coordinator) }
                 }
             } header: {
-                Text("Lume Cloud")
+                Text("DreamCAST TV Cloud")
             } footer: {
                 Text(SyncSettingsPromptText.privacyNote)
             }
@@ -182,13 +182,13 @@ import SwiftUI
             }
 
             Section {
-                Button("Leave Lume Cloud", role: .destructive) {
+                Button("Leave DreamCAST TV Cloud", role: .destructive) {
                     model.requestLeave(using: coordinator)
                 }
                 .modifier(SyncPromptDialog(model: model, coordinator: coordinator) { prompt in
                     if case .leave = prompt { true } else { false }
                 })
-                Button("Delete Lume Cloud Account", role: .destructive) {
+                Button("Delete DreamCAST TV Cloud Account", role: .destructive) {
                     model.prompt = .deleteAccount
                 }
                 .modifier(SyncPromptDialog(model: model, coordinator: coordinator) { $0 == .deleteAccount })
@@ -295,7 +295,7 @@ struct SyncSettingsPromptActions: View {
             Button("Restore from Recovery Key") { open(.restore) }
             Button("Cancel", role: .cancel) {}
         case .leave:
-            Button("Leave Lume Cloud", role: .destructive) { model.leave(using: coordinator) }
+            Button("Leave DreamCAST TV Cloud", role: .destructive) { model.leave(using: coordinator) }
             Button("Cancel", role: .cancel) {}
         case .deleteAccount:
             Button("Delete Account", role: .destructive) { model.deleteAccount(using: coordinator) }

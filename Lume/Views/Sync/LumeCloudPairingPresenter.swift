@@ -66,7 +66,7 @@ extension View {
                 }
                 .sheet(item: $router.presentedCloudPairing) { request in
                     ParentalGateView(
-                        subtitle: "Enter your PIN to add a device to Lume Cloud.",
+                        subtitle: "Enter your PIN to add a device to DreamCAST TV Cloud.",
                         onCancel: { router.presentedCloudPairing = nil },
                         content: { LumeCloudPairingSheet(role: .addDevice(code: request.code)) }
                     )

@@ -84,7 +84,7 @@ import SwiftUI
 
                 TVOptionToggleRow(title: "Ask on Startup", isOn: $askOnStartup)
 
-                Text("Choose a profile each time Lume launches. When off, Lume resumes the last profile you used.")
+                Text("Choose a profile each time DreamCAST TV launches. When off, DreamCAST TV resumes the last profile you used.")
                     .font(.system(size: 20))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, TVSettingsMetrics.rowHPadding)

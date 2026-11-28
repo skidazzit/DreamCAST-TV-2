@@ -102,7 +102,7 @@ enum TVGuideDesign: String, CaseIterable {
             #if os(iOS)
                 "Classic"
             #else
-                "Lume Classic"
+                "DreamCAST TV Classic"
             #endif
         case .dreamcast: "DreamCAST"
         }

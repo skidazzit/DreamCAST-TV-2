@@ -465,17 +465,17 @@ extension CloudSyncParentalEngineTests {
     }
 }
 
-@Suite("Lume Cloud account-end notice")
+@Suite("DreamCAST TV Cloud account-end notice")
 struct LumeCloudAccountEndNoticeTests {
     @Test func `a revoked device is told sync is off`() {
         #expect(LumeCloudAccountEnd.deviceRevoked.noticeMessage(returnedToICloud: false).key
-            == "This device was removed from Lume Cloud. Sync is off; your data stays on this device.")
+            == "This device was removed from DreamCAST TV Cloud. Sync is off; your data stays on this device.")
     }
 
     @Test func `a deleted account names iCloud only where the device went back to it`() {
         #expect(LumeCloudAccountEnd.accountDeleted.noticeMessage(returnedToICloud: true).key
-            == "Your Lume Cloud account was deleted. Your Apple devices are back on iCloud; your data stays on this device.")
+            == "Your DreamCAST TV Cloud account was deleted. Your Apple devices are back on iCloud; your data stays on this device.")
         #expect(LumeCloudAccountEnd.accountDeleted.noticeMessage(returnedToICloud: false).key
-            == "Your Lume Cloud account was deleted. Sync is off; your data stays on this device.")
+            == "Your DreamCAST TV Cloud account was deleted. Sync is off; your data stays on this device.")
     }
 }

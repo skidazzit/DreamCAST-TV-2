@@ -46,10 +46,10 @@ struct LumeCloudErrorDescriptionTests {
     }
 
     @Test func `states shared with the status row read the same`() {
-        #expect(LumeCloudErrorDescription.message(for: .quotaExceeded) == "Lume Cloud storage is full. New changes stay on this device.")
-        #expect(LumeCloudErrorDescription.message(for: .rateLimited(retryAfter: nil)) == "Lume Cloud is busy. Sync will retry automatically.")
+        #expect(LumeCloudErrorDescription.message(for: .quotaExceeded) == "DreamCAST TV Cloud storage is full. New changes stay on this device.")
+        #expect(LumeCloudErrorDescription.message(for: .rateLimited(retryAfter: nil)) == "DreamCAST TV Cloud is busy. Sync will retry automatically.")
         #expect(LumeCloudErrorDescription.message(for: .transport(URLError(.notConnectedToInternet)))
-            == "Lume Cloud can’t be reached. Sync resumes automatically.")
+            == "DreamCAST TV Cloud can’t be reached. Sync resumes automatically.")
     }
 
     @Test func `an existing account points to joining instead`() {
@@ -60,11 +60,11 @@ struct LumeCloudErrorDescriptionTests {
     }
 
     @Test func `one-off actions ask to try again instead of promising a retry`() {
-        let tryAgain = "Lume Cloud can’t be reached right now. Try again in a moment."
+        let tryAgain = "DreamCAST TV Cloud can’t be reached right now. Try again in a moment."
         #expect(LumeCloudErrorDescription.actionMessage(for: LumeCloudError.transport(URLError(.notConnectedToInternet))) == tryAgain)
         #expect(LumeCloudErrorDescription.actionMessage(for: LumeCloudError.server(status: 503, code: "unavailable")) == tryAgain)
         #expect(LumeCloudErrorDescription.actionMessage(for: LumeCloudError.rateLimited(retryAfter: 5))
-            == "Lume Cloud is busy. Try again in a moment.")
+            == "DreamCAST TV Cloud is busy. Try again in a moment.")
         #expect(LumeCloudErrorDescription.actionMessage(for: LumeCloudError.signupClosed)
             == LumeCloudErrorDescription.message(for: .signupClosed))
         #expect(LumeCloudErrorDescription.actionMessage(for: LumeCloudAccountError.notJoined)

@@ -213,9 +213,9 @@ struct RecordingSettingsAccessTests {
         for key in [
             "Remove Server",
             "Remove “%@”?",
-            "Lume forgets this server on all your devices. Recordings and schedules stay on the server.",
+            "DreamCAST TV forgets this server on all your devices. Recordings and schedules stay on the server.",
             "Removing the server keeps its recordings and schedules on the server.",
-            "Lume couldn't reach the server, so it may still list this device. Pair again or remove it there."
+            "DreamCAST TV couldn't reach the server, so it may still list this device. Pair again or remove it there."
         ] {
             expectTranslatedEverywhere(key, in: catalog)
         }

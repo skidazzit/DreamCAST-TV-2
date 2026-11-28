@@ -36,7 +36,7 @@ nonisolated enum PlexError: LocalizedError {
         case let .serverError(code):
             String(localized: "Server error (HTTP \(code)).")
         case .invalidResponse:
-            String(localized: "The server returned a response Lume could not read.")
+            String(localized: "The server returned a response DreamCAST TV could not read.")
         }
     }
 
@@ -422,7 +422,7 @@ final nonisolated class PlexClient: Sendable {
     private static var clientIdentityHeaders: [String: String] {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         return [
-            "X-Plex-Product": "Lume",
+            "X-Plex-Product": "DreamCAST TV",
             "X-Plex-Version": version,
             "X-Plex-Client-Identifier": clientIdentifier,
             // Informational only — the server shows it in its device list.
