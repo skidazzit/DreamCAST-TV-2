@@ -10,7 +10,14 @@ struct SportFrameScore: Equatable {
     init(home: String?, away: String?, status: String?, progress: String? = nil) {
         self.home = home
         self.away = away
-        self.status = SportsZoneScoreRefreshPolicy.isFinal(progress) ? progress : status
+        if SportsZoneScoreRefreshPolicy.isFinal(progress) {
+            self.status = progress
+        } else if SportsZoneScoreRefreshPolicy.isScheduled(status),
+                  SportsZoneScoreRefreshPolicy.isInPlay(progress) {
+            self.status = progress
+        } else {
+            self.status = status
+        }
     }
 }
 
@@ -22,6 +29,22 @@ enum SportsZoneScoreRefreshPolicy {
 
     static func isDue(since previous: Date, interval: TimeInterval, now: Date) -> Bool {
         now.timeIntervalSince(previous) >= interval
+    }
+
+    private static func normalized(_ raw: String?) -> String {
+        (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    }
+
+    static func isScheduled(_ raw: String?) -> Bool {
+        ["", "NS", "NOT STARTED", "SCHEDULED", "TIMED"].contains(normalized(raw))
+    }
+
+    static func isInPlay(_ raw: String?) -> Bool {
+        let status = normalized(raw)
+        let periods = ["LIVE", "IN PLAY", "IN-PLAY", "IN PROGRESS", "1H", "2H", "HT",
+                       "ET", "Q1", "Q2", "Q3", "Q4", "OT", "P1", "P2", "P3",
+                       "1Q", "2Q", "3Q", "4Q", "HALFTIME", "HALF TIME"]
+        return periods.contains(status) || status.hasPrefix("LIVE ")
     }
 
     /// Require a confirmed final status. A missing LIVE marker alone does not
@@ -101,12 +124,13 @@ final class FixtureStore: ObservableObject {
     @Published private(set) var nextDaySports: [String: String] = [:]
     @Published private(set) var scoreUpdates: [String: SportFrameScore] = [:]
     @Published private(set) var liveScores: [String: SportFrameScore] = [:]
+    private var displayedDate: Date?
     @Published private(set) var loading = false
     @Published private(set) var error: String?
 
     func fetch(sports: [String], date: Date, quietly: Bool = false) async {
         if !quietly { loading = true; error = nil }
-        defer { if !quietly { loading = false } }
+        defer { if !quietly && !Task.isCancelled { loading = false } }
         guard !sports.isEmpty else { events = []; eventSports = [:]; nextDayEvents = []; nextDaySports = [:]; return }
         let day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"
@@ -129,7 +153,7 @@ final class FixtureStore: ObservableObject {
                                     URLQueryItem(name: "s", value: sport)]
                 guard let url = parts.url else { failures += 1; continue }
                 do {
-                    let (data, response) = try await URLSession.shared.data(from: url)
+                    let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
                     guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
                     let dayEvents = try JSONDecoder().decode(DayResponse.self, from: data).events ?? []
                     for event in dayEvents {
@@ -150,7 +174,17 @@ final class FixtureStore: ObservableObject {
         // One event may appear under multiple sport labels. Keep its first copy.
         var ids = Set<String>()
         let fetched = results.filter { ids.insert($0.idEvent).inserted }
-        if quietly && failures == sports.count * 2 { return }
+        if failures == sports.count * 2, let displayedDate, calendar.isDate(displayedDate, inSameDayAs: date) {
+            if !quietly { error = "Could not load sports schedules." }
+            return
+        }
+        displayedDate = date
+        // A fresh day response supersedes score-only data from an earlier poll.
+        var updates = scoreUpdates
+        for event in fetched where !SportsZoneScoreRefreshPolicy.isFinal(updates[event.idEvent]?.status) {
+            updates.removeValue(forKey: event.idEvent)
+        }
+        if updates != scoreUpdates { scoreUpdates = updates }
         if eventFingerprint(events) != eventFingerprint(fetched) { events = fetched }
         if eventSports != sportMap { eventSports = sportMap }
         if !quietly && failures > 0 { error = failures == sports.count * 2 ? "Could not load sports schedules." : nil }
@@ -167,10 +201,11 @@ final class FixtureStore: ObservableObject {
         let fixture = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore,
                                       status: event.strStatus, progress: event.strProgress)
         let sources = [live, schedule, fixture].compactMap { $0 }
-        let final = sources.first { SportsZoneScoreRefreshPolicy.isFinal($0.status) }
-        return SportFrameScore(home: final?.home ?? live?.home ?? schedule?.home ?? fixture.home,
-                               away: final?.away ?? live?.away ?? schedule?.away ?? fixture.away,
-                               status: final?.status ?? live?.status ?? schedule?.status ?? fixture.status)
+        let preferred = sources.first { SportsZoneScoreRefreshPolicy.isFinal($0.status) }
+            ?? sources.first { !SportsZoneScoreRefreshPolicy.isScheduled($0.status) }
+        return SportFrameScore(home: preferred?.home ?? live?.home ?? schedule?.home ?? fixture.home,
+                               away: preferred?.away ?? live?.away ?? schedule?.away ?? fixture.away,
+                               status: preferred?.status ?? live?.status ?? schedule?.status ?? fixture.status)
     }
 
     func isFinal(_ event: SportEvent) -> Bool {
@@ -181,25 +216,24 @@ final class FixtureStore: ObservableObject {
         // The live-score endpoint also returns scheduled fixtures. Require a
         // real in-play status and never label a future kickoff as live.
         if let startDate = event.startDate, startDate > Date() { return false }
-        let status = (score(for: event).status ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let livePeriods: Set<String> = ["1H", "2H", "HT", "ET", "Q1", "Q2", "Q3", "Q4", "OT", "P1", "P2", "P3"]
-        return status == "LIVE" || status == "IN PLAY" || status.hasPrefix("LIVE ") || livePeriods.contains(status)
+        return SportsZoneScoreRefreshPolicy.isInPlay(score(for: event).status)
     }
 
     /// A single visible SportsZone page owns this loop. SwiftUI cancels it
     /// when the tab is hidden, Settings opens, or the app backgrounds.
     /// Scores only touch @Published score maps; the fixtures and player retain
     /// their identities between five-minute schedule refreshes.
-    func pollSportsZone(sports: [String], date: Date) async {
+    func pollSportsZone(sports: [String], date: Date, initialRefreshEnded: () -> Void = {}) async {
         await fetch(sports: sports, date: date)
-        guard !Task.isCancelled, !sports.isEmpty else { return }
+        guard !Task.isCancelled else { return }
+        guard !sports.isEmpty else { initialRefreshEnded(); return }
         let isToday = Calendar.current.isDateInToday(date)
         if isToday && SportsDBAccess.hasPremiumKey {
             await refreshLiveScores()
         }
         guard !Task.isCancelled else { return }
 
+        initialRefreshEnded()
         var lastSchedule = Date()
         var lastLive = Date()
         var lastPremium = Date()
@@ -214,7 +248,10 @@ final class FixtureStore: ObservableObject {
             let scheduleDue = SportsZoneScoreRefreshPolicy.isDue(
                 since: lastSchedule, interval: SportsZoneScoreRefreshPolicy.upcomingInterval, now: now
             )
-            let liveDue = isToday && events.contains(where: { isLive($0) })
+            let liveDue = isToday && events.contains { event in
+                isLive(event) || (SportsZoneScoreRefreshPolicy.isScheduled(score(for: event).status)
+                    && (event.startDate ?? .distantFuture) <= now)
+            }
                 && SportsZoneScoreRefreshPolicy.isDue(
                     since: lastLive, interval: SportsZoneScoreRefreshPolicy.liveInterval, now: now
                 )
@@ -271,7 +308,7 @@ final class FixtureStore: ObservableObject {
                                     URLQueryItem(name: "s", value: sport)]
                 guard let url = parts.url else { continue }
                 do {
-                    let (data, response) = try await URLSession.shared.data(from: url)
+                    let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
                     guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
                     for event in try JSONDecoder().decode(DayResponse.self, from: data).events ?? [] {
                         updates[event.idEvent] = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore, status: event.strStatus, progress: event.strProgress)
@@ -286,12 +323,12 @@ final class FixtureStore: ObservableObject {
     func refreshLiveScores() async {
         guard SportsDBAccess.hasPremiumKey,
               let url = URL(string: "https://www.thesportsdb.com/api/v2/json/livescore/all") else { return }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue(SportsDBAccess.apiKey, forHTTPHeaderField: "X_API_KEY")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+                  let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw URLError(.badServerResponse) }
             let rows = payload.values.compactMap { $0 as? [[String: Any]] }.first ?? []
             var scores: [String: SportFrameScore] = [:]
             for row in rows {
@@ -307,7 +344,7 @@ final class FixtureStore: ObservableObject {
             guard !Task.isCancelled else { return }
             if scores != liveScores { liveScores = scores }
         } catch {
-            // Keep the last known values during a temporary network failure.
+            if !Task.isCancelled && self.error == nil { self.error = "Could not refresh live scores." }
         }
     }
 

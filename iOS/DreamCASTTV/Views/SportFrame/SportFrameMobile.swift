@@ -66,6 +66,8 @@ struct SportFrameMobile: View {
     @StateObject private var catalog = SportFrameCatalog()
     @AppStorage("sportFrameFollowedSportsV2") private var followedValue = "Soccer|Basketball|American Football"
     @AppStorage("sportFrameLeagueSelectionsV2") private var leaguesValue = "{}"
+    @State private var refreshRequest = 0
+    @State private var refreshing = false
     @State private var page = 0
     @State private var dayOffset = 0
     @State private var selectedSport = "All Sports"
@@ -202,10 +204,16 @@ struct SportFrameMobile: View {
             highlightEvent = nil
             openURL(destination)
         }
-        .task(id: "\(dayOffset)|\(followedValue)|\(SportsDBAccess.apiKey)|\(page)|\(scenePhase == .active)") {
-            guard page == 0, scenePhase == .active else { return }
+        .task(id: "\(dayOffset)|\(followedValue)|\(SportsDBAccess.apiKey)|\(page)|\(refreshRequest)|\(scenePhase == .active)") {
+            guard scenePhase == .active else { return }
+            refreshing = true
+            if page == 1 {
+                await catalog.refresh()
+                if !Task.isCancelled { refreshing = false }
+                return
+            }
             let date = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
-            await fixtures.pollSportsZone(sports: followed, date: date)
+            await fixtures.pollSportsZone(sports: followed, date: date) { refreshing = false }
         }
         .onChange(of: followedValue) { _, _ in
             // The SportsZone sport selector only shows followed categories.
@@ -227,8 +235,11 @@ struct SportFrameMobile: View {
             .frame(maxWidth: .infinity)
             .frame(height: 44)
             .overlay(alignment: .trailing) {
-                Button { Task { await refresh() } } label: {
-                    Image(systemName: "arrow.clockwise")
+                Button { refreshRequest += 1 } label: {
+                    Group {
+                        if refreshing { ProgressView() }
+                        else { Image(systemName: "arrow.clockwise") }
+                    }
                         .frame(width: 32, height: 32)
                         .dreamCASTGlass(radius: 16)
                         .frame(width: 44, height: 44)
@@ -236,7 +247,8 @@ struct SportFrameMobile: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(DreamCASTMobileTheme.iceBlue)
-                .accessibilityLabel("Refresh SportsZone")
+                .disabled(refreshing)
+                .accessibilityLabel(refreshing ? "Refreshing SportsZone" : "Refresh SportsZone")
             }
             .padding(.horizontal, 16)
             .background { DreamCASTMobileWallpaper() }
@@ -436,7 +448,9 @@ struct SportFrameMobile: View {
                 } else {
                     Text(event.timeLabel).font(.subheadline.weight(.semibold))
                 }
-                Text(isLive ? "LIVE" : (score.status ?? "Scheduled"))
+                Text(isLive ? "LIVE" : SportsZoneScoreRefreshPolicy.isScheduled(score.status)
+                     ? ((event.startDate ?? .distantFuture) <= .now ? "Awaiting update" : "Scheduled")
+                     : (score.status ?? "Scheduled"))
                     .font(.caption2)
                     .foregroundStyle(isLive ? .green : .secondary)
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
@@ -748,11 +762,6 @@ struct SportFrameMobile: View {
         guard let data = try? JSONEncoder().encode(values),
               let string = String(data: data, encoding: .utf8) else { return }
         leaguesValue = string
-    }
-
-    private func refresh() async {
-        let date = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
-        await fixtures.fetch(sports: followed, date: date)
     }
 }
 
