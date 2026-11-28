@@ -276,6 +276,7 @@ struct TVSportsZoneHomeRail: View {
     @StateObject private var fixtures = FixtureStore()
     @AppStorage("sportFrameFollowedSportsV2") private var followedValue = "Soccer|Basketball|American Football"
     @AppStorage("sportFrameLeagueSelectionsV2") private var leagueValue = "{}"
+    @Environment(\.openTVMatch) private var openTVMatch
     @State private var selectedEvent: SportEvent?
     @State private var playingMedia: PlayableMedia?
 
@@ -311,7 +312,9 @@ struct TVSportsZoneHomeRail: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: PosterCardMetrics.railSpacing) {
                         ForEach(matches.prefix(20)) { event in
-                            Button { selectedEvent = event } label: {
+                            Button {
+                                if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                            } label: {
                                 HStack(spacing: 15) {
                                     teamBadge(event.homeBadge)
                                     VStack(spacing: 7) {

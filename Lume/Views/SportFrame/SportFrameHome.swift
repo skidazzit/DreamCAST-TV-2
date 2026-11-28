@@ -178,6 +178,7 @@ struct SportFrameHome: View {
     @State private var expandedLeagueSport: String?
     @State private var apiSettingsExpanded = false
     @State private var sportsFollowExpanded = false
+    @Environment(\.openTVMatch) private var openTVMatch
     @State private var selectedEvent: SportEvent?
     @State private var openedLeague: SportFrameLeagueRoute?
     @State private var sportsPlayback = SportsZonePlaybackSession()
@@ -654,7 +655,9 @@ struct SportFrameHome: View {
                                 event: event,
                                 score: fixtures.score(for: event),
                                 isLive: fixtures.isLive(event),
-                                onSelect: { selectedEvent = event },
+                                onSelect: {
+                                    if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                                },
                                 onCenterChange: { id, y in
                                     rememberContentCenter(.match(id), y)
                                 },
@@ -1010,7 +1013,9 @@ struct SportFrameHome: View {
                         }
 
                         ForEach(events) { event in
-                            Button { selectedEvent = event } label: {
+                            Button {
+                                if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                            } label: {
                                 SportFrameFixtureCard(
                                     event: event,
                                     score: fixtures.score(for: event),
@@ -1531,8 +1536,14 @@ private struct MatchChannelRowCenters: PreferenceKey {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var openTVMatch: (@MainActor (SportEvent) -> Void)?
+}
+
 struct SportFrameMatchSheet: View {
     let event: SportEvent
+    var onBack: (() -> Void)? = nil
+    @Environment(SportsZonePlaybackSession.self) private var playback: SportsZonePlaybackSession?
     let onPlay: (ResolvedChannel, [ResolvedChannel]) -> Void
     @Environment(\.modelContext) private var modelContext
     @Environment(\.contentRestriction) private var restriction
@@ -1633,8 +1644,13 @@ struct SportFrameMatchSheet: View {
                             .minimumScaleFactor(0.8)
                     }
                     Spacer(minLength: 16)
-                    Button("Back") { dismiss() }
+                    Button("Back") {
+                        if let onBack { onBack() } else { dismiss() }
+                    }
                         .buttonStyle(.borderedProminent)
+                    if onBack != nil, playback?.miniMedia != nil {
+                        TVEmbeddedPlayerSlot()
+                    }
                 }
 
                 HStack(alignment: .top, spacing: 32) {

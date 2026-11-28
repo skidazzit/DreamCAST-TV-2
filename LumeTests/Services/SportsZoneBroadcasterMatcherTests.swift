@@ -40,6 +40,15 @@ struct SportsZoneBroadcasterMatcherTests {
         #expect(SportsZoneBroadcasterMatcher.match(broadcaster: "BBC", channelName: "BBC News HD") == nil)
     }
 
+    @Test func skySportFeedNames() {
+        let lookup = SportsZoneBroadcasterMatcher.Lookup(broadcaster: "Sky Sport Top Event")
+        #expect(lookup?.match(channelName: "DE | Sky Sports Top Event RAW") == .feedVariant)
+        #expect(lookup?.match(channelName: "SkySport TopEvent HEVC") == .close)
+        #expect(lookup?.match(channelName: "DE: Sky Sport Top Evvent HD") == .close)
+        #expect(lookup?.match(channelName: "Sky Sport Top Event 2") == nil)
+        #expect(lookup?.match(channelName: "Sky Sport Max") == nil)
+    }
+
     @Test func emptyBroadcasterCannotMatchEverything() {
         #expect(SportsZoneBroadcasterMatcher.match(broadcaster: "", channelName: "ESPN") == nil)
         #expect(SportsZoneBroadcasterMatcher.match(broadcaster: "  ", channelName: "ESPN") == nil)

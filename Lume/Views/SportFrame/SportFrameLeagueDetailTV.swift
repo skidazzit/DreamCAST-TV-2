@@ -19,6 +19,7 @@ struct SportFrameLeagueDetailTV: View {
 
     @StateObject private var store = SportFrameLeagueDetailStore()
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openTVMatch) private var openTVMatch
     @State private var selectedMatch: SportEvent?
     @State private var pendingMedia: PlayableMedia?
     @State private var openingHighlightsFor: String?
@@ -121,7 +122,9 @@ struct SportFrameLeagueDetailTV: View {
                 ForEach(store.upcomingMatches) { match in
                     switch match {
                     case .sportsDB(let event):
-                        Button { selectedMatch = event } label: {
+                        Button {
+                            if let openTVMatch { openTVMatch(event) } else { selectedMatch = event }
+                        } label: {
                             sportsDBFixture(event)
                         }
                         .buttonStyle(.card)

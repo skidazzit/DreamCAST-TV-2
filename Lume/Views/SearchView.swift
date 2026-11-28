@@ -42,6 +42,7 @@ struct SearchView: View {
     @State private var recentTerms: [String] = []
     @StateObject private var fixtures = FixtureStore()
     @AppStorage("sportFrameFollowedSportsV2") private var followedSports = "Soccer|Basketball|American Football"
+    @Environment(\.openTVMatch) private var openTVMatch
     @State private var selectedEvent: SportEvent?
     @State private var pendingSportsMedia: PlayableMedia?
     #endif
@@ -325,7 +326,7 @@ struct SearchView: View {
                                     ForEach(events) { event in
                                         Button {
                                             rememberQuery()
-                                            selectedEvent = event
+                                            if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
                                         } label: {
                                             searchCard(event.name, subtitle: event.league, url: event.homeBadge ?? event.leagueBadge)
                                         }.buttonStyle(TVShowcaseCardStyle())

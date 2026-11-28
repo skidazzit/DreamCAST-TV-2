@@ -36,6 +36,7 @@ struct MainTabView: View {
     @State private var restoredLastLiveOnLaunch = false
     @State private var backFocus = TVBackFocusCoordinator()
     @State private var ambientTheme = TVAmbientThemeSession()
+    @State private var matchMenuEvent: SportEvent?
     @State private var livePlayerSlotFrame: CGRect?
     @FocusState private var focusedTVTab: AppTab?
     @State private var lastTopMenuBackPress: Date?
@@ -373,6 +374,23 @@ struct MainTabView: View {
             // the tvOS safe-area offsets a second time (80pt / 64pt).
             tabView(selection: selection, tabs: tabs)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .disabled(matchMenuEvent != nil)
+                .accessibilityHidden(matchMenuEvent != nil)
+                .opacity(matchMenuEvent == nil ? 1 : 0)
+                .overlay {
+                    if let event = matchMenuEvent {
+                        SportFrameMatchSheet(event: event, onBack: { matchMenuEvent = nil }) { channel, matches in
+                            guard let media = SportsPlayback.media(for: channel, in: modelContext) else { return }
+                            if ExternalPlayback.open(media) {
+                                matchMenuEvent = nil
+                                return
+                            }
+                            sharedLivePlayback.rememberMatches(matches, selected: channel)
+                            sharedLivePlayback.tune(media, previewMode: .small)
+                        }
+                        .id(event.idEvent)
+                    }
+                }
                 .overlayPreferenceValue(TVPlayerSlotAnchorKey.self) { anchor in
                     GeometryReader { geometry in
                         let measured = anchor.map { geometry[$0] }
@@ -406,6 +424,7 @@ struct MainTabView: View {
                     }
                 }
             .environment(sharedLivePlayback)
+            .environment(\.openTVMatch, { matchMenuEvent = $0 })
             .environment(backFocus)
             .environment(ambientTheme)
             .guidePreviewSuspension(
@@ -555,6 +574,10 @@ struct MainTabView: View {
                   sharedLivePlayback.fullScreenMedia == nil
             else { return }
 
+            if matchMenuEvent != nil {
+                matchMenuEvent = nil
+                return
+            }
             // Never leave the current tab or rebuild the stream while moving
             // Back. Only change which existing focus section owns the remote.
             if focusedTVTab != nil {
