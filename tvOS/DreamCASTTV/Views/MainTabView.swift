@@ -408,18 +408,6 @@ struct MainTabView: View {
                                     liquidGlass: visualGlass
                                 )
                                     .frame(width: TVEmbeddedPlayerSlot.picture.videoWidth, height: TVEmbeddedPlayerSlot.totalHeight)
-                                    .background {
-                                        if hasVisibleSlot, sharedLivePlayback.handle.hasStarted,
-                                           sharedLivePlayback.fullScreenMedia == nil,
-                                           !sharedLivePlayback.guidePreview.isSuspended,
-                                           !blockingOverlayOwnsScreen, !router.isQuickSwitchPresented,
-                                           !showingExitConfirmation {
-                                            TVMiniPlayerDoubleSelect {
-                                                sharedLivePlayback.openFullScreen()
-                                            }
-                                            .id(sharedLivePlayback.miniMedia?.id)
-                                        }
-                                    }
                                     .position(x: slot.midX, y: slot.minY + TVEmbeddedPlayerSlot.totalHeight / 2)
                                     .opacity(hasVisibleSlot ? 1 : 0)
                                     .allowsHitTesting(hasVisibleSlot)
@@ -435,6 +423,19 @@ struct MainTabView: View {
                         }
                     }
                 }
+            .background {
+                if let media = sharedLivePlayback.miniMedia,
+                   sharedLivePlayback.fullScreenMedia == nil,
+                   sharedLivePlayback.failedMediaID != media.id,
+                   !sharedLivePlayback.guidePreview.isSuspended,
+                   linkedMedia == nil {
+                    TVMiniPlayerDoubleSelect {
+                        guard sharedLivePlayback.miniMedia?.id == media.id else { return }
+                        sharedLivePlayback.openFullScreen()
+                    }
+                    .frame(width: 0, height: 0)
+                }
+            }
             .environment(sharedLivePlayback)
             .environment(\.openTVMatch, { matchMenuEvent = $0 })
             .environment(backFocus)

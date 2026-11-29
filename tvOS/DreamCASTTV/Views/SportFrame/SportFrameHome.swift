@@ -690,14 +690,14 @@ struct SportFrameHome: View {
                     }
                 }
                 .font(.system(size: 19))
-                HStack(spacing: 6) {
+                HubToolbarLayout {
                     Menu {
                         Button("All leagues") { selectedLeague = "All Leagues" }
                         ForEach(availableLeagues, id: \.self) { league in
                             Button(league) { selectedLeague = league }
                         }
                     } label: {
-                        Text(selectedLeague).lineLimit(1).frame(maxWidth: 154)
+                        Text(selectedLeague)
                     }
                     .buttonStyle(HubToolbarStyle())
                     .focused($focusedControl, equals: .leagueMenu)
@@ -1234,6 +1234,45 @@ private struct ScoreboardButtonStyle: ButtonStyle {
     }
 }
 
+/// Keep each pill at its label width and start another row beside the player as needed.
+private struct HubToolbarLayout: Layout {
+    private let gap: CGFloat = 8
+
+    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let ideal = view.sizeThatFits(.unspecified)
+            let size = view.sizeThatFits(ProposedViewSize(width: min(width, ideal.width), height: nil))
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + gap
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + gap
+            rowHeight = max(rowHeight, size.height)
+        }
+        return frames
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let items = frames(width: width, subviews: subviews)
+        return CGSize(width: width.isFinite ? width : (items.last?.maxX ?? 0),
+                      height: items.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                       anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
 private struct HubToolbarStyle: ButtonStyle {
     var selected = false
     @Environment(\.isFocused) private var focused
@@ -1241,9 +1280,10 @@ private struct HubToolbarStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 19, weight: .semibold))
-            .lineLimit(1)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
-            .frame(height: 50)
+            .frame(minHeight: 50)
             .background(DreamCASTVisualSettings.theme.color.opacity(selected || focused ? 0.45 : 0.12), in: Capsule())
             .overlay { Capsule().strokeBorder(DreamCASTVisualSettings.theme.color, lineWidth: focused ? 3 : 1) }
     }
