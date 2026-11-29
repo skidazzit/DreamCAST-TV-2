@@ -194,9 +194,7 @@
             }
 
             func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive press: UIPress) -> Bool {
-                guard let window, window.isKeyWindow, press.type == .select,
-                      window.rootViewController?.presentedViewController == nil else { return false }
-                return true
+                window?.isKeyWindow == true && press.type == .select
             }
 
             func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
