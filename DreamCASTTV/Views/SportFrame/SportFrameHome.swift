@@ -66,64 +66,94 @@ private struct SportsHubMatchCard: View {
     let focusRequest: Int
     @FocusState private var focused: Bool
 
-    private func teamTint(_ name: String?) -> Color {
+    @State private var crestTints: [URL: String] = [:]
+
+    private var crests: Set<URL> { Set([event.homeBadge, event.awayBadge].compactMap { $0 }) }
+
+    private func teamTint(_ name: String?, crest: URL?) -> Color {
+        if let crest, let tint = TeamPalette.usableTint(fromHex: crestTints[crest]) { return tint }
         let hue = (name ?? "").utf8.reduce(0) { ($0 * 31 + Int($1)) % 360 }
-        return Color(hue: Double(hue) / 360, saturation: 0.60, brightness: 0.42)
+        return Color(hue: Double(hue) / 360, saturation: 0.60, brightness: 0.56)
     }
 
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
                 ZStack {
-                    teamTint(event.strAwayTeam)
+                    teamTint(event.strAwayTeam, crest: event.awayBadge)
                     GeometryReader { bounds in
                         Path { path in
                             let size = bounds.size
                             path.move(to: .zero)
-                            path.addLine(to: CGPoint(x: size.width * 0.62, y: 0))
-                            path.addLine(to: CGPoint(x: size.width * 0.38, y: size.height))
+                            path.addLine(to: CGPoint(x: size.width * 0.59, y: 0))
+                            path.addLine(to: CGPoint(x: size.width * 0.37, y: size.height))
                             path.addLine(to: CGPoint(x: 0, y: size.height))
                             path.closeSubpath()
-                        }.fill(teamTint(event.strHomeTeam))
+                        }.fill(teamTint(event.strHomeTeam, crest: event.homeBadge))
                     }
+                    LinearGradient(colors: [.black.opacity(0.22), .black.opacity(0.49)],
+                                   startPoint: .top, endPoint: .bottom)
                     HStack {
-                        TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 55)
+                        TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 64)
                         Spacer()
-                        if let home = score.home, let away = score.away {
+                        if badge != "Upcoming", let home = score.home, let away = score.away {
                             Text(home + "–" + away)
                         } else {
                             Text(event.timeLabel)
                         }
                         Spacer()
-                        TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 55)
+                        TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 64)
                     }
-                    .font(.system(size: 23, weight: .bold))
+                    .padding(.top, 12)
+                    .font(.system(size: 25, weight: .bold))
                     .padding(.horizontal, 16)
                 }
-                .frame(height: 151)
+                .frame(height: 168)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .topTrailing) {
-                    Text(badge).font(.system(size: 15, weight: .bold))
+                    Text(badge).font(.system(size: 17, weight: .bold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(badge == "Live" ? Color.red : Color.black.opacity(0.7), in: Capsule())
+                        .background(badge == "Live" ? Color(red: 0.73, green: 0.13, blue: 0.24) : Color.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 7))
                         .padding(8)
                 }
                 Text(event.name).font(.system(size: 22, weight: .semibold))
-                    .lineLimit(2).frame(height: 54, alignment: .topLeading)
-                Text(event.league).font(.system(size: 18)).foregroundStyle(.secondary).lineLimit(1)
+                    .lineLimit(2).frame(height: 58, alignment: .topLeading)
+                    .padding(.horizontal, 6)
+                Text(event.league).font(.system(size: 18)).foregroundStyle(.white.opacity(0.74)).lineLimit(1)
+                    .padding(.horizontal, 6)
             }
             .foregroundStyle(.white)
-            .padding(7)
-            .frame(width: 300, alignment: .leading)
+            .padding(8)
+            .frame(width: 340, height: 286, alignment: .topLeading)
+            .background {
+                RoundedRectangle(cornerRadius: 19)
+                    .fill(Color(red: 0.035, green: 0.10, blue: 0.13))
+                    .overlay {
+                        if focused {
+                            RoundedRectangle(cornerRadius: 19)
+                                .fill(TVNeonTheme.iceBlue.opacity(0.30))
+                        }
+                    }
+            }
             .overlay {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(focused ? DreamCASTVisualSettings.theme.color : .clear, lineWidth: 3)
+                RoundedRectangle(cornerRadius: 19)
+                    .strokeBorder(focused ? TVNeonTheme.iceBlue : .clear, lineWidth: 3)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(.plain)
         .focusEffectDisabled()
         .focused($focused)
+        .task(id: crests) {
+            let cache = SportsCrestTintCache.shared
+            let known = await cache.cachedTints(for: crests)
+            guard !Task.isCancelled else { return }
+            crestTints = known
+            let unseen = await cache.unseen(crests)
+            let learned = await cache.learnTints(for: unseen)
+            guard !Task.isCancelled else { return }
+            crestTints.merge(learned) { _, new in new }
+        }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { onCenterChange($0) }
         .onChange(of: focusRequest) { _, value in
             if value > 0 { focused = true }
@@ -618,13 +648,13 @@ struct SportFrameHome: View {
     }
 
     private func matchShelf(_ title: String, events: [SportEvent], badge: String?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 29, weight: .bold))
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(.system(size: 32, weight: .bold))
             if events.isEmpty && !fixtures.loading {
                 Text("No matches").font(.system(size: 19)).foregroundStyle(.secondary)
             } else {
                 ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 12) {
+                    LazyHStack(alignment: .top, spacing: 16) {
                         ForEach(events) { event in
                             let score = fixtures.score(for: event)
                             SportsHubMatchCard(event: event, score: score,
