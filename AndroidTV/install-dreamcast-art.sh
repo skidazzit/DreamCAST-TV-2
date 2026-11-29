@@ -31,7 +31,7 @@ from pathlib import Path
 import sys
 file=Path(sys.argv[1])
 data=file.read_text()
-file.write_text(data.replace('@drawable/dreamcast_symbol', '@drawable/dreamcast_logo'))
+file.write_text(data.replace('@drawable/dreamcast_symbol', '@drawable/dreamcast_launcher_foreground'))
 PY
 echo "Installed exact DreamCAST TV icon and banner in Android app resources."
 echo "Open DreamCAST-AndroidTV in Android Studio and assembleDebug."
