@@ -611,8 +611,18 @@ struct SportFrameHome: View {
                                         HStack(spacing: 7) {
                                             TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 26)
                                             TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 26)
-                                            Text(event.name).lineLimit(1)
-                                            Spacer(minLength: 2)
+                                            Group {
+                                                if let home = event.strHomeTeam, !home.isEmpty,
+                                                   let away = event.strAwayTeam, !away.isEmpty {
+                                                    Text("\(home) vs \(away)")
+                                                } else {
+                                                    Text(event.name)
+                                                }
+                                            }
+                                            .lineLimit(nil)
+                                            .multilineTextAlignment(.leading)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
                                             Group {
                                                 if let home = score.home, let away = score.away {
                                                     Text(home + "–" + away)
@@ -635,7 +645,7 @@ struct SportFrameHome: View {
                                 }
                             }
                             .padding(8)
-                            .frame(width: 373, alignment: .leading)
+                            .frame(width: 559.5, alignment: .leading)
                             .background(.black.opacity(0.40), in: RoundedRectangle(cornerRadius: 18))
                             .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(accent.opacity(0.65)) }
                         }
@@ -1223,7 +1233,8 @@ private struct ScoreboardButtonStyle: ButtonStyle {
         let accent = DreamCASTVisualSettings.theme.color
         configuration.label
             .padding(.horizontal, 6)
-            .frame(height: 48)
+            .padding(.vertical, 4)
+            .frame(minHeight: 48)
             .background(focused ? accent.opacity(0.28) : .clear, in: RoundedRectangle(cornerRadius: 10))
             .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? accent : .clear, lineWidth: 2) }
             .contentShape(Rectangle())
