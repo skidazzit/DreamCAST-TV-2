@@ -1,0 +1,70 @@
+name: DreamCAST Android TV Debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dreamcast-androidTV]
+    paths:
+      - 'AndroidTV/DreamCAST-AndroidTV/**'
+      - 'AndroidTV/install-dreamcast-art.sh'
+      - '.github/workflows/dreamcast-androidtv.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install SDK 35 from runner Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Prepare 320x180 TV banner from DreamCAST logo
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          root = Path("AndroidTV/DreamCAST-AndroidTV/app/src/main/res/drawable-nodpi")
+          logo = Image.open(root / "dreamcast_logo.png").convert("RGBA")
+          bounds = logo.getbbox()
+          if bounds:
+              logo = logo.crop(bounds)
+          logo.thumbnail((290, 155), Image.Resampling.LANCZOS)
+          banner = Image.new("RGBA", (320, 180), (5, 8, 15, 255))
+          banner.alpha_composite(logo, ((320 - logo.width)//2, (180 - logo.height)//2))
+          banner.save(root / "tv_banner.png", optimize=True)
+          PY
+      - name: Assemble debug APK
+        working-directory: AndroidTV/DreamCAST-AndroidTV
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: DreamCAST-TV-AndroidTV-debug
+          path: AndroidTV/DreamCAST-AndroidTV/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
