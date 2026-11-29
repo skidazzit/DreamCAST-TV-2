@@ -397,7 +397,7 @@ struct MainTabView: View {
                         let slot = measured ?? livePlayerSlotFrame
                         let tab = selection.wrappedValue
                         let isShowcase = tab == .movies || tab == .series || tab == .search
-                        let hasVisibleSlot = !isShowcase || measured != nil
+                        let hasVisibleSlot = (!isShowcase && tab != .sports) || measured != nil
                         ZStack(alignment: .topLeading) {
                             if sharedLivePlayback.miniMedia != nil,
                                let slot, slot.width > 0, slot.height > 0 {

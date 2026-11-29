@@ -142,6 +142,7 @@ struct SportFrameHome: View {
     @AppStorage("sportFrameSportOrderV2") private var orderValue = "Soccer|Basketball|American Football|Tennis|Motorsport|Ice Hockey|Cricket"
     @AppStorage("sportFrameLeagueSelectionsV2") private var leagueValue = "{}"
     @State private var page = 0
+    @State private var heroVisible = true
     @State private var dayOffset = 0
     @State private var selectedSport = "All Sports"
     @State private var selectedLeague = "All Leagues"
@@ -175,6 +176,7 @@ struct SportFrameHome: View {
         case league
         case window(Int)
         case refresh
+        case scoreboard(String)
         case match(String)
     }
 
@@ -200,6 +202,7 @@ struct SportFrameHome: View {
         let candidates: [HubFocusTarget] =
             [.league, .refresh, .window(-1), .window(0), .window(1)]
             + displayed.map { .match($0.idEvent) }
+            + displayed.map { .scoreboard($0.idEvent) }
         guard let target = nearestTarget(
             from: sidebarRowCenters[id], candidates: candidates, centers: hubContentCenters
         ) else { return }
@@ -207,6 +210,7 @@ struct SportFrameHome: View {
         case .league: focusedControl = .leagueMenu
         case .window(let window): focusedControl = .hubWindow(window)
         case .refresh: focusedControl = .refresh
+        case .scoreboard(let id): focusedControl = .fixture(id)
         case .match(let id):
             focusedMatchID = id
             focusedMatchSerial += 1
@@ -508,41 +512,109 @@ struct SportFrameHome: View {
                 onMoveRight: { id in moveFromSidebar(id, displayed: events) },
                 onRowCenterChange: { id, y in rememberSidebarCenter(id, y) }
             )
-            VStack(alignment: .leading, spacing: 17) {
-                sportsHubHero(date: selectedDate)
-                if fixtures.loading {
-                    ProgressView("Loading sports fixtures…")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let error = fixtures.error {
-                    Text(error).foregroundStyle(.orange).font(.system(size: 18))
-                }
-
-                ScrollView(.vertical) {
-                    LazyVStack(alignment: .leading, spacing: 22) {
-                        if dayOffset == 0 || !live.isEmpty {
-                            matchShelf("Happening Now", events: live, badge: "Live")
+            ScrollView(.vertical) {
+                LazyVStack(alignment: .leading, spacing: 22) {
+                    sportsHubHero(date: selectedDate)
+                        .onScrollVisibilityChange(threshold: 0.98) { heroVisible = $0 }
+                        .transformPreference(TVPlayerSlotAnchorKey.self) { anchor in
+                            if !heroVisible { anchor = nil }
                         }
-                        if dayOffset >= 0 || !upcoming.isEmpty {
-                            matchShelf("Coming Up", events: upcoming, badge: "Upcoming")
-                        }
-                        if !other.isEmpty || dayOffset < 0 {
-                            matchShelf("Results & fixtures", events: other, badge: nil)
+                    if fixtures.loading {
+                        ProgressView("Loading sports fixtures…")
+                    }
+                    if let error = fixtures.error {
+                        Text(error).foregroundStyle(.orange).font(.system(size: 18))
+                    }
+                    if dayOffset == 0 || !live.isEmpty {
+                        matchShelf("Happening Now", events: live, badge: "Live")
+                    }
+                    if dayOffset >= 0 || !upcoming.isEmpty {
+                        matchShelf("Coming Up", events: upcoming, badge: "Upcoming")
+                    }
+                    if !other.isEmpty || dayOffset < 0 {
+                        matchShelf("Results & fixtures", events: other, badge: nil)
+                    }
+                    let bySport = Dictionary(grouping: events) { fixtures.eventSports[$0.idEvent] ?? $0.strSport ?? "" }
+                    ForEach(sportsForHub, id: \.self) { sport in
+                        if let matches = bySport[sport] {
+                            scoreboardShelf(sport: sport, matches: matches)
                         }
                     }
-                    .padding(.horizontal, 6)
-                    .padding(.top, 5)
-                    .padding(.bottom, 78)
                 }
-                .scrollIndicators(.visible)
-                .focusSection()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 78)
             }
+            .focusSection()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, 35)
         .padding(.top, 14)
         .padding(.bottom, 18)
+    }
+
+    private func scoreboardShelf(sport: String, matches: [SportEvent]) -> some View {
+        let leagues = Dictionary(grouping: matches, by: \.league)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("\(sport) scoreboards").font(.system(size: 29, weight: .bold))
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 16) {
+                    ForEach(leagues.keys.sorted(), id: \.self) { league in
+                        if let games = leagues[league], let first = games.first {
+                            let badge = first.leagueBadge ?? catalog.badgeURL(for: league, sport: sport, idLeague: first.idLeague)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Button {
+                                    openedLeague = SportFrameLeagueRoute(leagueID: first.idLeague ?? catalog.leagueID(for: league, sport: sport),
+                                                                        leagueName: league, sport: sport, badgeURL: badge)
+                                } label: {
+                                    HStack(spacing: 10) {
+                                        TVFixedFocusIcon(url: badge, systemName: "trophy", size: 29)
+                                        Text(league).font(.system(size: 21, weight: .bold)).lineLimit(1)
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                                .buttonStyle(ScoreboardButtonStyle())
+                                ForEach(games.prefix(4)) { event in
+                                    let score = fixtures.score(for: event)
+                                    Button {
+                                        if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                                    } label: {
+                                        HStack(spacing: 7) {
+                                            TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 26)
+                                            TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 26)
+                                            Text(event.name).lineLimit(1)
+                                            Spacer(minLength: 2)
+                                            Group {
+                                                if let home = score.home, let away = score.away {
+                                                    Text(home + "–" + away)
+                                                } else {
+                                                    Text(event.timeLabel)
+                                                }
+                                            }
+                                            .fixedSize()
+                                            .monospacedDigit()
+                                            .foregroundStyle(fixtures.isLive(event) ? accent : Color.white)
+                                        }
+                                        .font(.system(size: 18))
+                                    }
+                                    .buttonStyle(ScoreboardButtonStyle())
+                                    .focused($focusedControl, equals: .fixture(event.idEvent))
+                                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: {
+                                        rememberContentCenter(.scoreboard(event.idEvent), $0)
+                                    }
+                                    .onDisappear { hubContentCenters.removeValue(forKey: .scoreboard(event.idEvent)) }
+                                }
+                            }
+                            .padding(8)
+                            .frame(width: 373, alignment: .leading)
+                            .background(.black.opacity(0.40), in: RoundedRectangle(cornerRadius: 18))
+                            .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(accent.opacity(0.65)) }
+                        }
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .focusSection()
+        }
     }
 
     private func matchShelf(_ title: String, events: [SportEvent], badge: String?) -> some View {
@@ -1101,6 +1173,21 @@ struct SportFrameHome: View {
     private func refresh() async {
         let selectedDay = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
         await fixtures.fetch(sports: sportsForHub, date: selectedDay)
+    }
+}
+
+private struct ScoreboardButtonStyle: ButtonStyle {
+    @Environment(\.isFocused) private var focused
+
+    func makeBody(configuration: Configuration) -> some View {
+        let accent = DreamCASTVisualSettings.theme.color
+        configuration.label
+            .padding(.horizontal, 6)
+            .frame(height: 48)
+            .background(focused ? accent.opacity(0.28) : .clear, in: RoundedRectangle(cornerRadius: 10))
+            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(focused ? accent : .clear, lineWidth: 2) }
+            .contentShape(Rectangle())
+            .focusEffectDisabled()
     }
 }
 
