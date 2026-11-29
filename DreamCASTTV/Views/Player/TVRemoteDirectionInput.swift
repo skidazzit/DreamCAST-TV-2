@@ -156,6 +156,62 @@
         }
     }
 
+    /// Listen on the window so the shortcut also works while a guide row has focus.
+    struct TVMiniPlayerDoubleSelect: UIViewRepresentable {
+        let openFullScreen: () -> Void
+
+        func makeUIView(context _: Context) -> Probe {
+            Probe()
+        }
+
+        func updateUIView(_ view: Probe, context _: Context) {
+            view.openFullScreen = openFullScreen
+        }
+
+        static func dismantleUIView(_ view: Probe, coordinator _: ()) {
+            view.detach()
+        }
+
+        final class Probe: UIView, UIGestureRecognizerDelegate {
+            var openFullScreen: (() -> Void)?
+            private lazy var doubleSelect: UITapGestureRecognizer = {
+                let tap = UITapGestureRecognizer(target: self, action: #selector(openPlayer))
+                tap.numberOfTapsRequired = 2
+                tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
+                tap.allowedTouchTypes = []
+                tap.delegate = self
+                return tap
+            }()
+
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                detach()
+                window?.addGestureRecognizer(doubleSelect)
+            }
+
+            func detach() {
+                doubleSelect.view?.removeGestureRecognizer(doubleSelect)
+            }
+
+            func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive press: UIPress) -> Bool {
+                guard let window, window.isKeyWindow, press.type == .select,
+                      window.rootViewController?.presentedViewController == nil else { return false }
+                return true
+            }
+
+            func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                                   shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+                guard let single = other as? UITapGestureRecognizer else { return false }
+                return single.numberOfTapsRequired == 1 &&
+                    single.allowedPressTypes.contains(NSNumber(value: UIPress.PressType.select.rawValue))
+            }
+
+            @objc private func openPlayer() {
+                openFullScreen?()
+            }
+        }
+    }
+
     extension RemoteDirectionGate.Direction {
         /// The gate's direction for a tvOS move command, or `nil` for a case
         /// the gate doesn't model (a future direction).

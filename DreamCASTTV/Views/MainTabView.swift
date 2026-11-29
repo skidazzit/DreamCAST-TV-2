@@ -408,6 +408,18 @@ struct MainTabView: View {
                                     liquidGlass: visualGlass
                                 )
                                     .frame(width: TVEmbeddedPlayerSlot.picture.videoWidth, height: TVEmbeddedPlayerSlot.totalHeight)
+                                    .background {
+                                        if hasVisibleSlot, sharedLivePlayback.handle.hasStarted,
+                                           sharedLivePlayback.fullScreenMedia == nil,
+                                           !sharedLivePlayback.guidePreview.isSuspended,
+                                           !blockingOverlayOwnsScreen, !router.isQuickSwitchPresented,
+                                           !showingExitConfirmation {
+                                            TVMiniPlayerDoubleSelect {
+                                                sharedLivePlayback.openFullScreen()
+                                            }
+                                            .id(sharedLivePlayback.miniMedia?.id)
+                                        }
+                                    }
                                     .position(x: slot.midX, y: slot.minY + TVEmbeddedPlayerSlot.totalHeight / 2)
                                     .opacity(hasVisibleSlot ? 1 : 0)
                                     .allowsHitTesting(hasVisibleSlot)
