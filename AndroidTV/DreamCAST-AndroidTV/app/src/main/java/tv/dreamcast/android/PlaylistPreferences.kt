@@ -1,0 +1,149 @@
+package tv.dreamcast.android
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import android.util.AtomicFile
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import java.security.KeyStore
+import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+private val Context.playlistDataStore by preferencesDataStore("playlist")
+private val sourceKey = stringPreferencesKey("source_ciphertext")
+private val sourceIdKey = stringPreferencesKey("source_id")
+private val providerIdKey = stringPreferencesKey("provider_id")
+private val nameKey = stringPreferencesKey("name")
+private val lastLiveKey = stringPreferencesKey("last_live_id")
+private const val keyAlias = "dreamcast.playlist.v1"
+private const val keyStoreProvider = "AndroidKeyStore"
+private const val ivSize = 12
+
+internal data class PlaylistSource(val name: String, val address: String, val providerId: String? = null)
+internal data class SavedPlaylist(val source: PlaylistSource, val lastLiveId: String?)
+internal data class CachedPlaylist(val m3u: String, val guideAddress: String?)
+
+internal fun playbackId(address: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(address.toByteArray(Charsets.UTF_8))
+    return buildString(digest.size * 2) {
+        val digits = "0123456789abcdef"
+        for (byte in digest) {
+            val value = byte.toInt() and 0xff
+            append(digits[value ushr 4])
+            append(digits[value and 15])
+        }
+    }
+}
+
+internal class PlaylistPreferences(private val context: Context) {
+    suspend fun read(): SavedPlaylist? = withContext(Dispatchers.IO) {
+        val preferences = context.playlistDataStore.data.first()
+        val encrypted = preferences[sourceKey] ?: return@withContext null
+        val bytes = Base64.decode(encrypted, Base64.NO_WRAP)
+        require(bytes.size > ivSize + 16)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, bytes, 0, ivSize))
+        val address = cipher.doFinal(bytes, ivSize, bytes.size - ivSize).toString(Charsets.UTF_8)
+        SavedPlaylist(PlaylistSource(preferences[nameKey].orEmpty(), address, preferences[providerIdKey]), preferences[lastLiveKey])
+    }
+
+    suspend fun save(source: PlaylistSource) = withContext(Dispatchers.IO) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        val encrypted = cipher.iv + cipher.doFinal(source.address.toByteArray(Charsets.UTF_8))
+        val id = playbackId(source.address)
+        context.playlistDataStore.edit { preferences ->
+            if (preferences[sourceIdKey] != id) preferences.remove(lastLiveKey)
+            preferences[sourceKey] = Base64.encodeToString(encrypted, Base64.NO_WRAP)
+            preferences[sourceIdKey] = id
+            preferences[nameKey] = source.name
+            if (source.providerId == null) preferences.remove(providerIdKey)
+            else preferences[providerIdKey] = source.providerId
+        }
+    }
+
+    private val catalogFile = AtomicFile(File(context.noBackupFilesDir, "playlist-catalog.v1"))
+
+    suspend fun readCatalog(source: PlaylistSource): CachedPlaylist? = withContext(Dispatchers.IO) {
+        val bytes = synchronized(catalogFile) {
+            if (catalogFile.baseFile.exists()) catalogFile.readFully() else null
+        } ?: return@withContext null
+        require(bytes.size > ivSize + 16)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, bytes, 0, ivSize))
+        cipher.updateAAD(playbackId(source.address).toByteArray(Charsets.UTF_8))
+        val compressed = cipher.doFinal(bytes, ivSize, bytes.size - ivSize)
+        DataInputStream(GZIPInputStream(compressed.inputStream())).use { input ->
+            val guide = input.readUTF().ifEmpty { null }
+            CachedPlaylist(input.bufferedReader().readText(), guide)
+        }
+    }
+
+    suspend fun saveCatalog(source: PlaylistSource, cached: CachedPlaylist) = withContext(Dispatchers.IO) {
+        val compressed = ByteArrayOutputStream()
+        DataOutputStream(GZIPOutputStream(compressed)).use { output ->
+            output.writeUTF(cached.guideAddress.orEmpty())
+            output.write(cached.m3u.toByteArray(Charsets.UTF_8))
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
+        cipher.updateAAD(playbackId(source.address).toByteArray(Charsets.UTF_8))
+        val encrypted = cipher.doFinal(compressed.toByteArray())
+        synchronized(catalogFile) {
+            val output = catalogFile.startWrite()
+            try {
+                output.write(cipher.iv)
+                output.write(encrypted)
+                catalogFile.finishWrite(output)
+            } catch (failure: java.io.IOException) {
+                catalogFile.failWrite(output)
+                throw failure
+            }
+        }
+    }
+
+    suspend fun clearCatalog(): Boolean = withContext(Dispatchers.IO) {
+        synchronized(catalogFile) {
+            catalogFile.delete()
+            !catalogFile.baseFile.exists()
+        }
+    }
+
+    suspend fun recordPlayback(sourceAddress: String, liveId: String?) {
+        val id = playbackId(sourceAddress)
+        context.playlistDataStore.edit { preferences ->
+            if (preferences[sourceIdKey] == id) {
+                if (liveId == null) preferences.remove(lastLiveKey) else preferences[lastLiveKey] = liveId
+            }
+        }
+    }
+}
+
+@Synchronized
+private fun encryptionKey(): SecretKey {
+    val keyStore = KeyStore.getInstance(keyStoreProvider).apply { load(null) }
+    (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }
+    val parameters = KeyGenParameterSpec.Builder(
+        keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+    ).setKeySize(256)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .build()
+    return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, keyStoreProvider)
+        .apply { init(parameters) }.generateKey()
+}
