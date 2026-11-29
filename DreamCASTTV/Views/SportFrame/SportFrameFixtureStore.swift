@@ -77,6 +77,8 @@ final class FixtureStore: ObservableObject {
     @Published private(set) var nextDaySports: [String: String] = [:]
     @Published private(set) var scoreUpdates: [String: SportFrameScore] = [:]
     @Published private(set) var liveScores: [String: SportFrameScore] = [:]
+    @Published private(set) var lastScheduleUpdate: Date?
+    @Published private(set) var loadedDate: Date?
     @Published private(set) var loading = false
     @Published private(set) var error: String?
 
@@ -127,6 +129,8 @@ final class FixtureStore: ObservableObject {
         var ids = Set<String>()
         let fetched = results.filter { ids.insert($0.idEvent).inserted }
         if quietly && failures == sports.count * 2 { return }
+        loadedDate = date
+        lastScheduleUpdate = failures < sports.count * 2 ? Date() : nil
         if eventFingerprint(events) != eventFingerprint(fetched) { events = fetched }
         if eventSports != sportMap { eventSports = sportMap }
         if !quietly && failures > 0 { error = failures == sports.count * 2 ? "Could not load sports schedules." : nil }

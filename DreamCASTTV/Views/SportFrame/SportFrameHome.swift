@@ -56,102 +56,77 @@ private enum SportsZoneAPIConnectionStatus: Equatable {
     }
 }
 
-/// Each match owns focus without invalidating the entire All Sports screen.
-/// Focus on one row should not re-sort every league's fixtures or rebuild
-/// the hero and tabs. The logo overlays also stay fixed-size on tvOS.
-private struct SportsHubMatchRow: View {
+/// One focusable tile in a horizontal match shelf.
+private struct SportsHubMatchCard: View {
     let event: SportEvent
     let score: SportFrameScore
-    let isLive: Bool
+    let badge: String
     let onSelect: () -> Void
-    var onCenterChange: (String, CGFloat) -> Void = { _, _ in }
-    var focusRequest = 0
-    @FocusState private var rowFocused: Bool
+    let onCenterChange: (CGFloat) -> Void
+    let focusRequest: Int
+    @FocusState private var focused: Bool
+
+    private func teamTint(_ name: String?) -> Color {
+        let hue = (name ?? "").utf8.reduce(0) { ($0 * 31 + Int($1)) % 360 }
+        return Color(hue: Double(hue) / 360, saturation: 0.60, brightness: 0.42)
+    }
 
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: 18) {
-                // Separate badge artwork from the focused Button label.
-                Color.clear.frame(width: 44, height: 44)
-                Color.clear.frame(width: 44, height: 44)
-
-                Text(event.name)
-                    .font(.system(size: 22, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                if isLive {
-                    Text("● LIVE")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(.red, in: Capsule())
-                }
-
-                Text(event.timeLabel)
-                    .font(.system(size: 19))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .lineLimit(1)
-                    .frame(width: 125, alignment: .trailing)
-
-                Group {
-                    if let home = score.home, let away = score.away {
-                        Text(home + " – " + away)
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundStyle(TVNeonTheme.iceBlue)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
-                    } else {
-                        Text("—")
-                            .font(.system(size: 20))
-                            .foregroundStyle(.white.opacity(0.55))
+            VStack(alignment: .leading, spacing: 8) {
+                ZStack {
+                    teamTint(event.strAwayTeam)
+                    GeometryReader { bounds in
+                        Path { path in
+                            let size = bounds.size
+                            path.move(to: .zero)
+                            path.addLine(to: CGPoint(x: size.width * 0.62, y: 0))
+                            path.addLine(to: CGPoint(x: size.width * 0.38, y: size.height))
+                            path.addLine(to: CGPoint(x: 0, y: size.height))
+                            path.closeSubpath()
+                        }.fill(teamTint(event.strHomeTeam))
                     }
+                    HStack {
+                        TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 55)
+                        Spacer()
+                        if let home = score.home, let away = score.away {
+                            Text(home + "–" + away)
+                        } else {
+                            Text(event.timeLabel)
+                        }
+                        Spacer()
+                        TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 55)
+                    }
+                    .font(.system(size: 23, weight: .bold))
+                    .padding(.horizontal, 16)
                 }
-                .frame(width: 125, alignment: .trailing)
-                .layoutPriority(1)
-
-                Text(Image(systemName: "chevron.right"))
-                    .font(.system(size: 21, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.78))
-                    .frame(width: 24, height: 28)
+                .frame(height: 151)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(alignment: .topTrailing) {
+                    Text(badge).font(.system(size: 15, weight: .bold))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(badge == "Live" ? Color.red : Color.black.opacity(0.7), in: Capsule())
+                        .padding(8)
+                }
+                Text(event.name).font(.system(size: 22, weight: .semibold))
+                    .lineLimit(2).frame(height: 54, alignment: .topLeading)
+                Text(event.league).font(.system(size: 18)).foregroundStyle(.secondary).lineLimit(1)
             }
-            .padding(.horizontal, 16)
-            .frame(height: 75)
-            .background {
-                RoundedRectangle(cornerRadius: 18)
-                    .fill(rowFocused ? TVNeonTheme.selection : TVNeonTheme.glass)
-            }
+            .foregroundStyle(.white)
+            .padding(7)
+            .frame(width: 300, alignment: .leading)
             .overlay {
-                RoundedRectangle(cornerRadius: 18)
-                    .strokeBorder(rowFocused ? TVNeonTheme.iceBlue
-                                  : .white.opacity(0.14), lineWidth: rowFocused ? 2.5 : 1)
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(focused ? DreamCASTVisualSettings.theme.color : .clear, lineWidth: 3)
             }
-            .shadow(color: rowFocused ? TVNeonTheme.electricBlue.opacity(0.65) : .clear,
-                    radius: rowFocused ? 12 : 0)
-            .contentShape(RoundedRectangle(cornerRadius: 18))
-            .focusEffectDisabled()
+            .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .focusEffectDisabled()
-        .focused($rowFocused)
-        .onGeometryChange(for: CGFloat.self) {
-            $0.frame(in: .global).midY
-        } action: { y in
-            onCenterChange(event.idEvent, y)
-        }
+        .focused($focused)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { onCenterChange($0) }
         .onChange(of: focusRequest) { _, value in
-            if value > 0 { rowFocused = true }
-        }
-        .overlay(alignment: .leading) {
-            HStack(spacing: 18) {
-                TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 44)
-                TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 44)
-            }
-            .padding(.leading, 16)
-            .allowsHitTesting(false)
+            if value > 0 { focused = true }
         }
     }
 }
@@ -168,11 +143,6 @@ struct SportFrameHome: View {
     @AppStorage("sportFrameLeagueSelectionsV2") private var leagueValue = "{}"
     @State private var page = 0
     @State private var dayOffset = 0
-    @State private var hubWindow: SportsHubWindow = .now
-
-    private enum SportsHubWindow: Hashable {
-        case now, upcoming, yesterday
-    }
     @State private var selectedSport = "All Sports"
     @State private var selectedLeague = "All Leagues"
     @State private var expandedLeagueSport: String?
@@ -203,7 +173,7 @@ struct SportFrameHome: View {
 
     private enum HubFocusTarget: Hashable {
         case league
-        case window(SportsHubWindow)
+        case window(Int)
         case refresh
         case match(String)
     }
@@ -228,7 +198,7 @@ struct SportFrameHome: View {
 
     private func moveFromSidebar(_ id: String, displayed: [SportEvent]) {
         let candidates: [HubFocusTarget] =
-            [.league, .window(.now), .window(.upcoming), .window(.yesterday), .refresh]
+            [.league, .refresh, .window(-1), .window(0), .window(1)]
             + displayed.map { .match($0.idEvent) }
         guard let target = nearestTarget(
             from: sidebarRowCenters[id], candidates: candidates, centers: hubContentCenters
@@ -245,7 +215,7 @@ struct SportFrameHome: View {
 
     private enum FocusControl: Hashable {
         case tab(Int)
-        case hubWindow(SportsHubWindow)
+        case hubWindow(Int)
         case date
         case refresh
         case sport(String)
@@ -447,7 +417,7 @@ struct SportFrameHome: View {
             }
         }
         .onChange(of: page) { _, newPage in
-            focusedControl = newPage == 0 ? .hubWindow(hubWindow) : .tab(newPage)
+            focusedControl = newPage == 0 ? .hubWindow(dayOffset) : .tab(newPage)
         }
         .onExitCommand {
             NotificationCenter.default.post(name: .dreamCASTReturnToTopMenu, object: nil)
@@ -460,12 +430,6 @@ struct SportFrameHome: View {
 
     /// Use real followed sports, saved league picks and live fixtures. The
     /// mockup's NFL / NBA / NHL labels are shortcuts, not hardcoded data.
-    private func hubSportTitle(_ sport: String) -> String {
-        // Show TheSportsDB's category name. NBA, NFL and similar names are
-        // leagues, not sport categories.
-        sport
-    }
-
     private func hubSportSymbol(_ sport: String) -> String {
         switch sport {
         case "American Football": "sportscourt"
@@ -484,25 +448,6 @@ struct SportFrameHome: View {
 
     /// A league shortcut only becomes a league filter when the catalog
     /// actually has that league and the viewer follows it.
-    private func hubPreferredLeague(for sport: String) -> SportsCatalogLeague? {
-        let aliases: [String]
-        switch sport {
-        case "American Football": aliases = ["NFL", "National Football League"]
-        case "Basketball": aliases = ["NBA", "National Basketball Association"]
-        case "Baseball": aliases = ["MLB", "Major League Baseball"]
-        case "Ice Hockey": aliases = ["NHL", "National Hockey League"]
-        case "Mixed Martial Arts": aliases = ["UFC", "Ultimate Fighting"]
-        default: aliases = []
-        }
-        guard !aliases.isEmpty else { return nil }
-        return catalog.leagues(for: sport).first { league in
-            let permitted = leagueSelections[sport]?.contains(league.strLeague) ?? true
-            return permitted && aliases.contains {
-                league.strLeague.localizedCaseInsensitiveContains($0)
-            }
-        }
-    }
-
     private var hubRailItems: [TVSidebarRailItem] {
         // Only the sports marked as followed appear in the sidebar.
         var items: [TVSidebarRailItem] = [
@@ -546,82 +491,25 @@ struct SportFrameHome: View {
             (selectedSport == "All Sports" ? "all" : "sport:" + selectedSport)
     }
 
-    private var hubTitle: String {
-        if selectedLeague != "All Leagues" { return selectedLeague }
-        return selectedSport == "All Sports" ? "All Sports" : hubSportTitle(selectedSport)
-    }
-
-    /// Derived once per page evaluation. Separate properties previously
-    /// filtered/sorted everything again for the list, hero and tab counts.
-    private struct SportsHubSnapshot {
-        let displayed: [SportEvent]
-        let liveCount: Int
-        let upcomingCount: Int
-        var featured: SportEvent? { displayed.first }
-    }
-
-    private func makeSportsHubSnapshot() -> SportsHubSnapshot {
-        let visible = visibleEvents
-        let now = Date()
-        let live = visible.filter { fixtures.isLive($0) }
-        let laterToday = visible.filter { ($0.startDate ?? .distantPast) > now }
-        let allowedSports = Set(sportsForHub)
-        let choices = leagueSelections.mapValues { Set($0) }
-        let tomorrow = fixtures.nextDayEvents.filter { event in
-            guard let sport = fixtures.nextDaySports[event.idEvent],
-                  allowedSports.contains(sport) else { return false }
-            guard selectedSport == "All Sports" || selectedSport == sport else { return false }
-            guard selectedLeague == "All Leagues" || selectedLeague == event.league else { return false }
-            guard choices[sport]?.contains(event.league) ?? true else { return false }
-            return (event.startDate ?? .distantPast) > now
-        }
-        let upcoming = sortedHubEvents(laterToday + tomorrow)
-        let displayed: [SportEvent]
-        switch hubWindow {
-        case .now: displayed = live
-        case .upcoming: displayed = upcoming
-        case .yesterday: displayed = sortedHubEvents(visible, newestFirst: true)
-        }
-        return SportsHubSnapshot(
-            displayed: displayed,
-            liveCount: live.count,
-            upcomingCount: upcoming.count
-        )
-    }
-
-    private func hubLeagueBadge(for featured: SportEvent?) -> URL? {
-        if let event = featured {
-            return event.leagueBadge ?? catalog.badgeURL(
-                for: event.league,
-                sport: fixtures.eventSports[event.idEvent] ?? event.strSport ?? "",
-                idLeague: event.idLeague
-            )
-        }
-        guard selectedSport != "All Sports",
-              let league = hubPreferredLeague(for: selectedSport) else { return nil }
-        return [league.strBadge, league.strLogo]
-            .compactMap { $0 }
-            .first(where: { !$0.isEmpty })
-            .flatMap(URL.init(string:))
-    }
-
     private var sportsHubPage: some View {
-        let snapshot = makeSportsHubSnapshot()
+        let selectedDate = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
+        let events = fixtures.loadedDate.map { Calendar.current.isDate($0, inSameDayAs: selectedDate) } == true
+            ? visibleEvents : []
+        let live = events.filter { fixtures.isLive($0) }
+        let remaining = events.filter { !fixtures.isLive($0) }
+        let upcoming = remaining.filter { ($0.startDate ?? .distantFuture) > .now && !SportsZoneScoreRefreshPolicy.isFinal(fixtures.score(for: $0).status) }
+        let upcomingIDs = Set(upcoming.map(\.idEvent))
+        let other = remaining.filter { !upcomingIDs.contains($0.idEvent) }
         return HStack(alignment: .top, spacing: TVSidebarRail.paneSpacing) {
             TVSidebarRail(
                 items: hubRailItems,
                 selectedID: hubSelectedRailID,
                 preserveGeometricEntry: true,
-                onMoveRight: { id in moveFromSidebar(id, displayed: snapshot.displayed) },
+                onMoveRight: { id in moveFromSidebar(id, displayed: events) },
                 onRowCenterChange: { id, y in rememberSidebarCenter(id, y) }
             )
             VStack(alignment: .leading, spacing: 17) {
-                sportsHubHero(featured: snapshot.featured)
-                sportsHubFilterBar(
-                    liveCount: snapshot.liveCount,
-                    upcomingCount: snapshot.upcomingCount
-                )
-
+                sportsHubHero(date: selectedDate)
                 if fixtures.loading {
                     ProgressView("Loading sports fixtures…")
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -631,38 +519,15 @@ struct SportFrameHome: View {
                 }
 
                 ScrollView(.vertical) {
-                    LazyVStack(spacing: 9) {
-                        if snapshot.displayed.isEmpty && !fixtures.loading {
-                            VStack(spacing: 13) {
-                                Image(systemName: "sportscourt")
-                                    .font(.system(size: 42))
-                                Text(hubWindow == .now
-                                     ? "No matches live right now"
-                                     : hubWindow == .upcoming
-                                       ? "No upcoming matches for these leagues"
-                                       : "No results found for yesterday")
-                                    .font(.system(size: 26, weight: .semibold))
-                                Text("Choose another sport or time range, or refresh the schedule.")
-                                    .font(.system(size: 18))
-                            }
-                            .foregroundStyle(.white.opacity(0.68))
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 45)
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        if dayOffset == 0 || !live.isEmpty {
+                            matchShelf("Happening Now", events: live, badge: "Live")
                         }
-
-                        ForEach(snapshot.displayed) { event in
-                            SportsHubMatchRow(
-                                event: event,
-                                score: fixtures.score(for: event),
-                                isLive: fixtures.isLive(event),
-                                onSelect: {
-                                    if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
-                                },
-                                onCenterChange: { id, y in
-                                    rememberContentCenter(.match(id), y)
-                                },
-                                focusRequest: focusedMatchID == event.idEvent ? focusedMatchSerial : 0
-                            )
+                        if dayOffset >= 0 || !upcoming.isEmpty {
+                            matchShelf("Coming Up", events: upcoming, badge: "Upcoming")
+                        }
+                        if !other.isEmpty || dayOffset < 0 {
+                            matchShelf("Results & fixtures", events: other, badge: nil)
                         }
                     }
                     .padding(.horizontal, 6)
@@ -680,68 +545,69 @@ struct SportFrameHome: View {
         .padding(.bottom, 18)
     }
 
-    private func sportsHubHero(featured: SportEvent?) -> some View {
-        HStack(alignment: .top, spacing: 23) {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 16) {
-                    hubBadge(hubLeagueBadge(for: featured), fallback: "shield", size: 58)
-                    Text(hubTitle)
-                        .font(.system(size: 40, weight: .bold))
-                        .lineLimit(1)
-                    Rectangle()
-                        .fill(TVNeonTheme.iceBlue.opacity(0.7))
-                        .frame(width: 2, height: 47)
-                        .padding(.horizontal, 7)
-                    Text(hubWindow == .now ? "Happening Now" :
-                         (hubWindow == .upcoming ? "Coming Up" : "Yesterday"))
-                        .font(.system(size: 27, weight: .bold))
-                        .foregroundStyle(TVNeonTheme.iceBlue)
-                        .lineLimit(1)
+    private func matchShelf(_ title: String, events: [SportEvent], badge: String?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 29, weight: .bold))
+            if events.isEmpty && !fixtures.loading {
+                Text("No matches").font(.system(size: 19)).foregroundStyle(.secondary)
+            } else {
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 12) {
+                        ForEach(events) { event in
+                            let score = fixtures.score(for: event)
+                            SportsHubMatchCard(event: event, score: score,
+                                badge: badge ?? score.status ?? "Scheduled",
+                                onSelect: {
+                                    if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                                }, onCenterChange: { y in
+                                    if event.idEvent == events.first?.idEvent {
+                                        rememberContentCenter(.match(event.idEvent), y)
+                                    }
+                                }, focusRequest: focusedMatchID == event.idEvent ? focusedMatchSerial : 0)
+                        }
+                    }
                 }
+                .scrollIndicators(.hidden)
+                .focusSection()
+            }
+        }
+    }
 
-                if let featured {
-                    Text(activePlayback.miniMedia?.title ?? featured.league)
-                        .font(.system(size: 19, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.83))
-                        .lineLimit(1)
-                } else {
-                    Text(hubWindow == .now
-                         ? "Live games will appear here"
-                         : "Choose a match from the schedule")
-                        .font(.system(size: 30, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.78))
-                    Text("Schedules and scores come from TheSportsDB.")
-                        .font(.system(size: 18))
-                        .foregroundStyle(.white.opacity(0.56))
+    private func sportsHubHero(date: Date) -> some View {
+        HStack(alignment: .top, spacing: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(date, format: .dateTime.month(.abbreviated).day().year())
+                    if let updated = fixtures.lastScheduleUpdate {
+                        Text("· Updated \(updated.formatted(date: .omitted, time: .shortened))")
+                    }
                 }
-
-                Spacer(minLength: 0)
-                HStack(spacing: 12) {
-                    Text("League")
-                        .font(.system(size: 17))
-                        .foregroundStyle(.white.opacity(0.7))
+                .font(.system(size: 19))
+                HStack(spacing: 6) {
                     Menu {
-                        Button("All Leagues") { selectedLeague = "All Leagues" }
+                        Button("All leagues") { selectedLeague = "All Leagues" }
                         ForEach(availableLeagues, id: \.self) { league in
                             Button(league) { selectedLeague = league }
                         }
                     } label: {
-                        HStack(spacing: 10) {
-                            Text(Image(systemName: "chevron.down"))
-                                .font(.system(size: 18, weight: .semibold))
-                                .frame(width: 23, height: 26)
-                            Text(selectedLeague)
-                        }
-                            .lineLimit(1)
+                        Text(selectedLeague).lineLimit(1).frame(maxWidth: 154)
                     }
-                    .buttonStyle(SportsZonePillStyle())
+                    .buttonStyle(HubToolbarStyle())
                     .focused($focusedControl, equals: .leagueMenu)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .global).midY
-                    } action: { y in rememberContentCenter(.league, y) }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { rememberContentCenter(.league, $0) }
+
+                    Button { Task { await refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                        .buttonStyle(HubToolbarStyle())
+                        .focused($focusedControl, equals: .refresh)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { rememberContentCenter(.refresh, $0) }
+
+                    dayButton("Yesterday", offset: -1)
+                    dayButton("Today", offset: 0)
+                    dayButton("Tomorrow", offset: 1)
                 }
+                .focusSection()
             }
-            .frame(maxWidth: .infinity, minHeight: 305, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Group {
                 if activePlayback.miniMedia != nil {
@@ -766,108 +632,11 @@ struct SportFrameHome: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
-    private func sportsHubFilterBar(liveCount: Int, upcomingCount: Int) -> some View {
-        HStack(spacing: 8) {
-            sportsHubWindowButton(
-                .now,
-                title: "Happening Now (\(liveCount))",
-                symbol: "dot.radiowaves.left.and.right"
-            )
-            sportsHubWindowButton(
-                .upcoming, title: "Coming Up (\(upcomingCount))",
-                symbol: "calendar"
-            )
-            sportsHubWindowButton(
-                .yesterday, title: "Yesterday", symbol: "clock.arrow.circlepath"
-            )
-
-            Spacer(minLength: 12)
-            Button {
-                Task { await refresh() }
-            } label: {
-                TVFixedButtonLabel(title: "Refresh", systemName: "arrow.clockwise")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 19)
-                    .frame(height: 58)
-                    .background {
-                        Capsule().fill(
-                            focusedControl == .refresh ? TVNeonTheme.selection : TVNeonTheme.glass
-                        )
-                    }
-                    .overlay {
-                        Capsule().strokeBorder(
-                            focusedControl == .refresh ? TVNeonTheme.iceBlue : .white.opacity(0.12),
-                            lineWidth: focusedControl == .refresh ? 2 : 1
-                        )
-                    }
-                    .shadow(
-                        color: focusedControl == .refresh
-                            ? TVNeonTheme.electricBlue.opacity(0.5) : .clear,
-                        radius: focusedControl == .refresh ? 10 : 0
-                    )
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.borderless)
-            .focusEffectDisabled()
-            .focused($focusedControl, equals: .refresh)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .global).midY
-            } action: { y in rememberContentCenter(.refresh, y) }
-        }
-        .focusSection()
-    }
-
-    private func sportsHubWindowButton(_ window: SportsHubWindow,
-                                       title: String, symbol: String) -> some View {
-        let selected = hubWindow == window
-        let focused = focusedControl == .hubWindow(window)
-        return Button {
-            hubWindow = window
-            dayOffset = window == .yesterday ? -1 : 0
-        } label: {
-            HStack(spacing: 12) {
-                Text(Image(systemName: symbol)).font(.system(size: 24))
-                Text(title).font(.system(size: 20, weight: .semibold)).lineLimit(1)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 23)
-            .frame(height: 58)
-            .background {
-                Capsule().fill(selected || focused ? TVNeonTheme.selection : TVNeonTheme.glass)
-            }
-            .overlay {
-                Capsule().strokeBorder(
-                    focused ? TVNeonTheme.iceBlue : .white.opacity(0.12),
-                    lineWidth: focused ? 2 : 1
-                )
-            }
-            .shadow(color: focused ? TVNeonTheme.electricBlue.opacity(0.5) : .clear,
-                    radius: focused ? 10 : 0)
-            .contentShape(Capsule())
-            .focusEffectDisabled()
-        }
-        .buttonStyle(.borderless)
-        .focusEffectDisabled()
-        .focused($focusedControl, equals: .hubWindow(window))
-        .onGeometryChange(for: CGFloat.self) {
-            $0.frame(in: .global).midY
-        } action: { y in rememberContentCenter(.window(window), y) }
-    }
-
-    private func hubBadge(_ url: URL?, fallback: String, size: CGFloat) -> some View {
-        AsyncImage(url: url) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFit()
-            } else {
-                Image(systemName: fallback)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(.white.opacity(0.55))
-            }
-        }
-        .frame(width: size, height: size)
-        .focusEffectDisabled()
+    private func dayButton(_ title: String, offset: Int) -> some View {
+        Button { dayOffset = offset } label: { Label(title, systemImage: offset < 0 ? "clock.arrow.circlepath" : "calendar") }
+            .buttonStyle(HubToolbarStyle(selected: dayOffset == offset))
+            .focused($focusedControl, equals: .hubWindow(offset))
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { rememberContentCenter(.window(offset), $0) }
     }
 
     private var header: some View {
@@ -1332,6 +1101,21 @@ struct SportFrameHome: View {
     private func refresh() async {
         let selectedDay = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
         await fixtures.fetch(sports: sportsForHub, date: selectedDay)
+    }
+}
+
+private struct HubToolbarStyle: ButtonStyle {
+    var selected = false
+    @Environment(\.isFocused) private var focused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 19, weight: .semibold))
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: 50)
+            .background(DreamCASTVisualSettings.theme.color.opacity(selected || focused ? 0.45 : 0.12), in: Capsule())
+            .overlay { Capsule().strokeBorder(DreamCASTVisualSettings.theme.color, lineWidth: focused ? 3 : 1) }
     }
 }
 
