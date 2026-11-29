@@ -76,6 +76,14 @@ private struct SportsHubMatchCard: View {
         return Color(hue: Double(hue) / 360, saturation: 0.60, brightness: 0.56)
     }
 
+    private var centerLabel: String {
+        if badge == "Upcoming" { return event.timeLabel }
+        guard let home = score.home?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let away = score.away?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !home.isEmpty, !away.isEmpty else { return "—" }
+        return home + "–" + away
+    }
+
     var body: some View {
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 8) {
@@ -93,22 +101,19 @@ private struct SportsHubMatchCard: View {
                     }
                     LinearGradient(colors: [.black.opacity(0.22), .black.opacity(0.49)],
                                    startPoint: .top, endPoint: .bottom)
-                    HStack {
-                        TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 64)
-                        Spacer()
-                        if badge != "Upcoming", let home = score.home, let away = score.away {
-                            Text(home + "–" + away)
-                        } else {
-                            Text(event.timeLabel)
-                        }
-                        Spacer()
-                        TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 64)
+                    HStack(spacing: 8) {
+                        TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 48)
+                        Text(centerLabel)
+                            .font(.system(size: 23, weight: .bold).monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                            .frame(maxWidth: .infinity)
+                        TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 48)
                     }
+                    .padding(.horizontal, 10)
                     .padding(.top, 12)
-                    .font(.system(size: 25, weight: .bold))
-                    .padding(.horizontal, 16)
                 }
-                .frame(height: 168)
+                .aspectRatio(1.93, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .topTrailing) {
                     Text(badge).font(.system(size: 17, weight: .bold))
@@ -124,7 +129,7 @@ private struct SportsHubMatchCard: View {
             }
             .foregroundStyle(.white)
             .padding(8)
-            .frame(width: 340, height: 286, alignment: .topLeading)
+            .containerRelativeFrame(.horizontal, count: 4, span: 1, spacing: 16)
             .background {
                 RoundedRectangle(cornerRadius: 19)
                     .fill(Color(red: 0.035, green: 0.10, blue: 0.13))
@@ -141,7 +146,7 @@ private struct SportsHubMatchCard: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SportsMatchButtonStyle())
         .focusEffectDisabled()
         .focused($focused)
         .task(id: crests) {
@@ -532,8 +537,6 @@ struct SportFrameHome: View {
         let live = events.filter { fixtures.isLive($0) }
         let remaining = events.filter { !fixtures.isLive($0) }
         let upcoming = remaining.filter { ($0.startDate ?? .distantFuture) > .now && !SportsZoneScoreRefreshPolicy.isFinal(fixtures.score(for: $0).status) }
-        let upcomingIDs = Set(upcoming.map(\.idEvent))
-        let other = remaining.filter { !upcomingIDs.contains($0.idEvent) }
         return HStack(alignment: .top, spacing: TVSidebarRail.paneSpacing) {
             TVSidebarRail(
                 items: hubRailItems,
@@ -561,8 +564,8 @@ struct SportFrameHome: View {
                     if dayOffset >= 0 || !upcoming.isEmpty {
                         matchShelf("Coming Up", events: upcoming, badge: "Upcoming")
                     }
-                    if !other.isEmpty || dayOffset < 0 {
-                        matchShelf("Results & fixtures", events: other, badge: nil)
+                    if dayOffset < 0 && events.isEmpty && !fixtures.loading {
+                        Text("No matches").foregroundStyle(.secondary)
                     }
                     let bySport = Dictionary(grouping: events) { fixtures.eventSports[$0.idEvent] ?? $0.strSport ?? "" }
                     ForEach(sportsForHub, id: \.self) { sport in
@@ -647,7 +650,7 @@ struct SportFrameHome: View {
         }
     }
 
-    private func matchShelf(_ title: String, events: [SportEvent], badge: String?) -> some View {
+    private func matchShelf(_ title: String, events: [SportEvent], badge: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).font(.system(size: 32, weight: .bold))
             if events.isEmpty && !fixtures.loading {
@@ -658,7 +661,7 @@ struct SportFrameHome: View {
                         ForEach(events) { event in
                             let score = fixtures.score(for: event)
                             SportsHubMatchCard(event: event, score: score,
-                                badge: badge ?? score.status ?? "Scheduled",
+                                badge: badge,
                                 onSelect: {
                                     if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
                                 }, onCenterChange: { y in
@@ -668,7 +671,9 @@ struct SportFrameHome: View {
                                 }, focusRequest: focusedMatchID == event.idEvent ? focusedMatchSerial : 0)
                         }
                     }
+                    .scrollTargetLayout()
                 }
+                .scrollTargetBehavior(.viewAligned)
                 .scrollIndicators(.hidden)
                 .focusSection()
             }
@@ -1203,6 +1208,14 @@ struct SportFrameHome: View {
     private func refresh() async {
         let selectedDay = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
         await fixtures.fetch(sports: sportsForHub, date: selectedDay)
+    }
+}
+
+private struct SportsMatchButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .clipShape(RoundedRectangle(cornerRadius: 19))
+            .focusEffectDisabled()
     }
 }
 
