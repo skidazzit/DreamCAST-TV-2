@@ -177,7 +177,6 @@ struct SportFrameHome: View {
     @AppStorage("sportFrameSportOrderV2") private var orderValue = "Soccer|Basketball|American Football|Tennis|Motorsport|Ice Hockey|Cricket"
     @AppStorage("sportFrameLeagueSelectionsV2") private var leagueValue = "{}"
     @State private var page = 0
-    @State private var heroVisible = true
     @State private var dayOffset = 0
     @State private var selectedSport = "All Sports"
     @State private var selectedLeague = "All Leagues"
@@ -545,39 +544,37 @@ struct SportFrameHome: View {
                 onMoveRight: { id in moveFromSidebar(id, displayed: events) },
                 onRowCenterChange: { id, y in rememberSidebarCenter(id, y) }
             )
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 22) {
-                    sportsHubHero(date: selectedDate)
-                        .onScrollVisibilityChange(threshold: 0.98) { heroVisible = $0 }
-                        .transformPreference(TVPlayerSlotAnchorKey.self) { anchor in
-                            if !heroVisible { anchor = nil }
+            VStack(alignment: .leading, spacing: 22) {
+                sportsHubHero(date: selectedDate)
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        if fixtures.loading {
+                            ProgressView("Loading sports fixtures…")
                         }
-                    if fixtures.loading {
-                        ProgressView("Loading sports fixtures…")
-                    }
-                    if let error = fixtures.error {
-                        Text(error).foregroundStyle(.orange).font(.system(size: 18))
-                    }
-                    if dayOffset == 0 || !live.isEmpty {
-                        matchShelf("Happening Now", events: live, badge: "Live")
-                    }
-                    if dayOffset >= 0 || !upcoming.isEmpty {
-                        matchShelf("Coming Up", events: upcoming, badge: "Upcoming")
-                    }
-                    if dayOffset < 0 && events.isEmpty && !fixtures.loading {
-                        Text("No matches").foregroundStyle(.secondary)
-                    }
-                    let bySport = Dictionary(grouping: events) { fixtures.eventSports[$0.idEvent] ?? $0.strSport ?? "" }
-                    ForEach(sportsForHub, id: \.self) { sport in
-                        if let matches = bySport[sport] {
-                            scoreboardShelf(sport: sport, matches: matches)
+                        if let error = fixtures.error {
+                            Text(error).foregroundStyle(.orange).font(.system(size: 18))
+                        }
+                        if dayOffset == 0 || !live.isEmpty {
+                            matchShelf("Happening Now", events: live, badge: "Live")
+                        }
+                        if dayOffset >= 0 || !upcoming.isEmpty {
+                            matchShelf("Coming Up", events: upcoming, badge: "Upcoming")
+                        }
+                        if dayOffset < 0 && events.isEmpty && !fixtures.loading {
+                            Text("No matches").foregroundStyle(.secondary)
+                        }
+                        let bySport = Dictionary(grouping: events) { fixtures.eventSports[$0.idEvent] ?? $0.strSport ?? "" }
+                        ForEach(sportsForHub, id: \.self) { sport in
+                            if let matches = bySport[sport] {
+                                scoreboardShelf(sport: sport, matches: matches)
+                            }
                         }
                     }
+                    .padding(.bottom, 78)
                 }
-                .padding(.horizontal, 6)
-                .padding(.bottom, 78)
+                .focusSection()
             }
-            .focusSection()
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, 35)
