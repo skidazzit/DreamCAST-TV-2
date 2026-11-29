@@ -156,6 +156,49 @@
         }
     }
 
+    /// Count physical Select releases. A held center button must remain available
+    /// to the guide's long-press menu, and an isolated click to its focused row.
+    private final class DoubleSelectPressRecognizer: UIGestureRecognizer {
+        private var waitingForSecond = false
+        private var timeout: Task<Void, Never>?
+
+        override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
+            guard presses.contains(where: { $0.type == .select }) else { return }
+            expire(after: .milliseconds(350))
+        }
+
+        override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent) {
+            guard presses.contains(where: { $0.type == .select }), state == .possible else { return }
+            if waitingForSecond {
+                timeout?.cancel()
+                state = .recognized
+            } else {
+                waitingForSecond = true
+                expire(after: .milliseconds(450))
+            }
+        }
+
+        override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent) {
+            state = .failed
+        }
+
+        private func expire(after duration: Duration) {
+            timeout?.cancel()
+            timeout = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: duration)
+                guard !Task.isCancelled, let self, self.state == .possible else { return }
+                self.state = .failed
+            }
+        }
+
+        override func reset() {
+            super.reset()
+            timeout?.cancel()
+            timeout = nil
+            waitingForSecond = false
+        }
+    }
+
     /// Listen on the window so the shortcut also works while a guide row has focus.
     struct TVMiniPlayerDoubleSelect: UIViewRepresentable {
         let openFullScreen: () -> Void
@@ -174,9 +217,8 @@
 
         final class Probe: UIView, UIGestureRecognizerDelegate {
             var openFullScreen: (() -> Void)?
-            private lazy var doubleSelect: UITapGestureRecognizer = {
-                let tap = UITapGestureRecognizer(target: self, action: #selector(openPlayer))
-                tap.numberOfTapsRequired = 2
+            private lazy var doubleSelect: DoubleSelectPressRecognizer = {
+                let tap = DoubleSelectPressRecognizer(target: self, action: #selector(openPlayer))
                 tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
                 tap.allowedTouchTypes = []
                 tap.delegate = self
@@ -199,9 +241,13 @@
 
             func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                    shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-                guard let single = other as? UITapGestureRecognizer else { return false }
-                return single.numberOfTapsRequired == 1 &&
-                    single.allowedPressTypes.contains(NSNumber(value: UIPress.PressType.select.rawValue))
+                guard other.allowedPressTypes.contains(NSNumber(value: UIPress.PressType.select.rawValue)),
+                      !(other is UILongPressGestureRecognizer) else { return false }
+                if let tap = other as? UITapGestureRecognizer {
+                    return tap.numberOfTapsRequired == 1
+                }
+                // SwiftUI buttons can use a press recognizer of their own.
+                return other.view !== window
             }
 
             @objc private func openPlayer() {
