@@ -149,7 +149,10 @@ internal fun MenuClockSettings(
         AlertDialog(
             onDismissRequest = { handleBack { choosingZone = false } },
             properties = DialogProperties(dismissOnClickOutside = false),
-            title = { Text(stringResource(R.string.clock_time_zone)) },
+            title = {
+                DialogCenterShortcut()
+                Text(stringResource(R.string.clock_time_zone))
+            },
             text = {
                 Column {
                     OutlinedTextField(

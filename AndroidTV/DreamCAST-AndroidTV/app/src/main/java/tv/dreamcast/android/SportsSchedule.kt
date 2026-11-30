@@ -7,7 +7,6 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.text.Normalizer
 import java.time.LocalDate
 import java.util.Locale
 
@@ -20,15 +19,61 @@ internal data class SportsEvent(
     val time: String,
     val status: String,
     val homeScore: String,
-    val awayScore: String
+    val awayScore: String,
+    val homeTeam: String = "",
+    val awayTeam: String = "",
+    val homeBadge: String? = null,
+    val awayBadge: String? = null,
+    val leagueBadge: String? = null
 ) {
-    val final: Boolean
-        get() = status.trim().uppercase(Locale.ROOT) in finalStatuses
+    val final: Boolean get() = phase == SportsPhase.Finished
+
+    val phase: SportsPhase
+        get() = when (status.trim().uppercase(Locale.ROOT)) {
+            in finalStatuses -> SportsPhase.Finished
+            in liveStatuses -> SportsPhase.Live
+            in scheduledStatuses -> SportsPhase.Upcoming
+            else -> SportsPhase.Other
+        }
 }
 
-private val finalStatuses = setOf("FT", "AET", "PEN", "FINAL", "FINISHED", "MATCH FINISHED", "AFTER PENALTIES", "AP")
+internal enum class SportsPhase(val label: Int) {
+    Live(R.string.sports_phase_live),
+    Upcoming(R.string.sports_phase_upcoming),
+    Finished(R.string.sports_phase_finished),
+    Other(R.string.sports_phase_other)
+}
 
-internal class SportsSchedule {
+private val finalStatuses = setOf(
+    "FT", "FULL TIME", "AET", "AOT", "AFTER EXTRA TIME", "AFTER OVERTIME", "PEN", "AP",
+    "FINAL", "FINISHED", "MATCH FINISHED", "ENDED", "COMPLETED", "AFTER PENALTIES", "FINAL/OT", "FINAL/SO"
+)
+private val liveStatuses = setOf(
+    "LIVE", "IN PLAY", "IN PROGRESS", "1H", "2H", "HT", "ET", "HALF TIME", "HALFTIME",
+    "FIRST HALF", "SECOND HALF", "Q1", "Q2", "Q3", "Q4", "OT", "P1", "P2", "P3"
+)
+private val scheduledStatuses = setOf("NS", "NOT STARTED", "SCHEDULED", "UPCOMING", "TBD", "TIME TBD")
+
+internal data class SportsBroadcaster(val name: String, val logoUrl: String?)
+
+internal class SportsSchedule(private val personalKey: String? = null) {
+    private val proxyUrl = BuildConfig.SPORTSDB_PROXY_URL
+    val hasPersonalKey: Boolean get() = personalKey != null
+    val usesPremium: Boolean get() = hasPersonalKey || proxyUrl.isNotEmpty()
+
+    suspend fun sports(): List<String> =
+        rows("all_sports.php", "sports").map { it.field("strSport") }.filter(String::isNotBlank).distinct().sorted()
+
+    suspend fun testConnection(): Boolean =
+        if (usesPremium) rows("all/sports", key = null).isNotEmpty() else sports().isNotEmpty()
+
+    suspend fun leagues(): Map<String, Set<String>> =
+        rows("all_leagues.php", "leagues")
+            .map { it.field("strSport") to it.field("strLeague") }
+            .filter { (sport, league) -> sport.isNotBlank() && league.isNotBlank() }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, names) -> names.toSortedSet() }
+
     suspend fun events(date: LocalDate): List<SportsEvent> =
         rows("eventsday.php?d=$date", "events").mapNotNull { row ->
             val id = row.field("idEvent")
@@ -43,93 +88,61 @@ internal class SportsSchedule {
                 time = row.field("strTime"),
                 status = row.field("strStatus"),
                 homeScore = row.field("intHomeScore"),
-                awayScore = row.field("intAwayScore")
+                awayScore = row.field("intAwayScore"),
+                homeTeam = row.field("strHomeTeam"),
+                awayTeam = row.field("strAwayTeam"),
+                homeBadge = row.artwork("strHomeTeamBadge"),
+                awayBadge = row.artwork("strAwayTeamBadge"),
+                leagueBadge = row.artwork("strLeagueBadge")
             )
         }.sortedWith(compareBy({ it.date }, { it.time }, { it.name }))
             .groupBy { it.id }.values.map { group -> group.firstOrNull { it.final } ?: group.first() }
 
-    suspend fun broadcasters(eventId: String): List<String> {
+    suspend fun broadcasters(eventId: String): List<SportsBroadcaster> {
         val id = URLEncoder.encode(eventId, Charsets.UTF_8.name())
-        return rows("lookuptv.php?id=$id", "tvevent")
-            .map { it.field("strChannel") }.filter(String::isNotBlank).distinctBy(::networkTokens)
+        return rows("lookuptv.php?id=$id", "tvevent").mapNotNull { row ->
+            val name = row.field("strChannel").takeIf(String::isNotBlank) ?: return@mapNotNull null
+            SportsBroadcaster(name, httpPlaylistUri(row.field("strLogo"))?.toASCIIString())
+        }.distinctBy { networkTokens(it.name) }
     }
 
-    private suspend fun rows(request: String, key: String): List<JSONObject> = withContext(Dispatchers.IO) {
-        val connection = URL("https://www.thesportsdb.com/api/v1/json/123/$request")
-            .openConnection() as HttpURLConnection
-        try {
-            connection.useCaches = false
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 8_000
-            val payload = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            val list = payload.optJSONArray(key) ?: if (payload.has(key) && payload.isNull(key)) {
-                JSONArray()
-            } else {
-                throw org.json.JSONException("Unexpected sports response")
+    private suspend fun rows(request: String, key: String?): List<JSONObject> =
+        withContext(Dispatchers.IO) {
+            val baseUrl = when {
+                personalKey != null && key == null -> "https://www.thesportsdb.com/api/v2/json"
+                personalKey != null -> "https://www.thesportsdb.com/api/v1/json/$personalKey"
+                else -> proxyUrl.ifEmpty { "https://www.thesportsdb.com/api/v1/json/123" }
             }
-            List(list.length()) { list.optJSONObject(it) }.filterNotNull()
-        } finally {
-            connection.disconnect()
+            val connection = URL("$baseUrl/$request").openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                if (personalKey != null && key == null) connection.setRequestProperty("X-API-KEY", personalKey)
+                connection.useCaches = false
+                connection.connectTimeout = 8_000
+                connection.readTimeout = 8_000
+                val status = connection.responseCode
+                if (status != HttpURLConnection.HTTP_OK) throw SportsDbHttpException(status)
+                val payload = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                // The Premium endpoint's top-level array can use a different name from v1.
+                val lists = if (key == null) {
+                    payload.keys().asSequence().mapNotNull { payload.optJSONArray(it) }.toList()
+                } else {
+                    listOf(payload.optJSONArray(key) ?: if (payload.has(key) && payload.isNull(key)) {
+                        JSONArray()
+                    } else {
+                        throw org.json.JSONException("Unexpected sports response")
+                    })
+                }
+                lists.flatMap { list -> List(list.length()) { list.optJSONObject(it) }.filterNotNull() }
+            } finally {
+                connection.disconnect()
+            }
         }
-    }
 }
+
+internal class SportsDbHttpException(val status: Int) : java.io.IOException()
+
+private fun JSONObject.artwork(key: String): String? =
+    field(key).takeIf(String::isNotEmpty)?.let(::httpPlaylistUri)?.toASCIIString()
 
 private fun JSONObject.field(key: String) = if (isNull(key)) "" else optString(key).trim()
-
-private val feedLabels = """
-    sd hd fhd fullhd uhd 4k 8k hdr hdr10 480p 576p 720p 1080p 2160p 720 1080 2160
-    avc hevc h264 h265 50fps 60fps backup bkp alt raw uhd50 hd50 hdrip mpeg4 mpeg2 hfr 1080i 50hz 60hz
-""".trim().split(Regex("""\s+""")).toSet()
-private val regionLabels = """
-    us usa uk gb ca au de fr it es pt br nl mx eu latam at ch ro lv bg hr rs
-    germany deutschland romania bulgaria latvia croatia serbia
-""".trim().split(Regex("""\s+""")).toSet()
-private val diacritics = Regex("""\p{M}+""")
-private val separators = Regex("""[^\p{L}\p{N}]+""")
-private val networkNumber = Regex("""^(\p{L}{2,})(\d{1,2})$""")
-
-private fun networkTokens(value: String): List<String> =
-    Normalizer.normalize(value, Normalizer.Form.NFKD).lowercase(Locale.ROOT)
-        .replace(diacritics, "").replace("+", " plus ")
-        .replace("h.264", "h264").replace("h.265", "h265")
-        .replace("50 fps", "50fps").replace("60 fps", "60fps")
-        .split(separators).filter(String::isNotEmpty).flatMap { word ->
-            val match = if (word in feedLabels) null else networkNumber.matchEntire(word)
-            match?.groupValues?.drop(1) ?: listOf(word)
-        }
-
-private fun networkName(tokens: List<String>) = tokens
-    .dropWhile { it in feedLabels || it in regionLabels }
-    .dropLastWhile { it in feedLabels || it in regionLabels }
-    .map { if (it == "sports") "sport" else it }
-
-private fun oneLetterEdit(first: String, second: String): Boolean {
-    if (minOf(first.length, second.length) < 5 || !first.all(Char::isLetter) || !second.all(Char::isLetter)) return false
-    if (first.length == second.length) return first.zip(second).count { (a, b) -> a != b } == 1
-    val (shorter, longer) = if (first.length < second.length) first to second else second to first
-    if (longer.length != shorter.length + 1) return false
-    val prefix = shorter.zip(longer).takeWhile { (a, b) -> a == b }.size
-    return shorter.drop(prefix) == longer.drop(prefix + 1)
-}
-
-internal fun matchingBroadcastChannels(broadcasters: List<String>, channels: List<Channel>): List<Channel> {
-    val networks = broadcasters.map { networkTokens(it) }.map { it to networkName(it) }
-        .filter { (_, name) -> name.isNotEmpty() }
-    return channels.mapNotNull { channel ->
-        val tokens = networkTokens(channel.name)
-        val candidate = networkName(tokens)
-        val score = networks.maxOfOrNull { (expectedTokens, expected) ->
-            when {
-                tokens == expectedTokens -> 100
-                candidate == expected -> 75
-                candidate.joinToString("") == expected.joinToString("") -> 55
-                candidate.size == expected.size &&
-                    candidate.zip(expected).filter { (a, b) -> a != b }.singleOrNull()
-                        ?.let { (a, b) -> oneLetterEdit(a, b) } == true -> 55
-                else -> 0
-            }
-        } ?: 0
-        if (score > 0) channel to score else null
-    }.sortedWith(compareByDescending<Pair<Channel, Int>> { it.second }.thenBy { it.first.name })
-        .map { it.first }
-}

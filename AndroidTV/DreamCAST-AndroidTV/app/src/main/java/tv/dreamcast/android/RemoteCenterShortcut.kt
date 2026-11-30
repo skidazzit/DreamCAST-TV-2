@@ -3,6 +3,15 @@ package tv.dreamcast.android
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.Window
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 
 /** Gives a double press priority over the focused control's single click. */
 internal class RemoteCenterShortcut(private val forward: (KeyEvent) -> Boolean) {
@@ -16,10 +25,7 @@ internal class RemoteCenterShortcut(private val forward: (KeyEvent) -> Boolean) 
     private val deliverPending = Runnable { flush() }
 
     fun dispatch(event: KeyEvent): Boolean {
-        val center = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
-            event.keyCode == KeyEvent.KEYCODE_ENTER ||
-            event.keyCode == KeyEvent.KEYCODE_BUTTON_A
-        if (!center) {
+        if (!event.isCenterPress()) {
             if (event.action == KeyEvent.ACTION_DOWN) flush()
             return forward(event)
         }
@@ -83,3 +89,68 @@ internal class RemoteCenterShortcut(private val forward: (KeyEvent) -> Boolean) 
         const val doublePressMillis = 350L
     }
 }
+
+internal val LocalRemoteCenterShortcut = staticCompositionLocalOf<RemoteCenterShortcut?> { null }
+
+/** Dialogs receive key events through their own window, independently of the Activity. */
+@Composable
+internal fun DialogCenterShortcut() {
+    val activityShortcut = LocalRemoteCenterShortcut.current ?: return
+    val view = LocalView.current
+    val window = remember(view) {
+        (view as? DialogWindowProvider)?.window
+            ?: generateSequence(view.parent) { it.parent }
+                .filterIsInstance<DialogWindowProvider>().firstOrNull()?.window
+    } ?: return
+
+    DisposableEffect(window, activityShortcut) {
+        val original = window.callback
+        val shortcut = RemoteCenterShortcut(original::dispatchKeyEvent).apply {
+            available = { activityShortcut.available() }
+            openFullScreen = { activityShortcut.openFullScreen() }
+        }
+        val callback = object : Window.Callback by original {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean = shortcut.dispatch(event)
+
+            override fun onWindowFocusChanged(hasFocus: Boolean) {
+                if (!hasFocus) shortcut.reset()
+                original.onWindowFocusChanged(hasFocus)
+            }
+        }
+        window.callback = callback
+        onDispose {
+            shortcut.reset()
+            if (window.callback === callback) window.callback = original
+        }
+    }
+}
+
+@Composable
+internal fun Modifier.popupCenterShortcut(): Modifier {
+    val activityShortcut = LocalRemoteCenterShortcut.current ?: return this
+    val view = LocalView.current
+    val bridge = remember(view, activityShortcut) {
+        object {
+            var replaying = false
+            val shortcut = RemoteCenterShortcut { event ->
+                if (!event.isCenterPress()) return@RemoteCenterShortcut false
+                replaying = true
+                try {
+                    view.dispatchKeyEvent(event)
+                } finally {
+                    replaying = false
+                }
+            }.apply {
+                available = { activityShortcut.available() }
+                openFullScreen = { activityShortcut.openFullScreen() }
+            }
+        }
+    }
+    DisposableEffect(bridge) { onDispose { bridge.shortcut.reset() } }
+    return onPreviewKeyEvent { event ->
+        !bridge.replaying && bridge.shortcut.dispatch(event.nativeKeyEvent)
+    }
+}
+
+private fun KeyEvent.isCenterPress(): Boolean = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+    keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_BUTTON_A

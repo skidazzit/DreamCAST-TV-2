@@ -24,7 +24,10 @@ internal fun AppBackHandler(enabled: Boolean = true, onBack: () -> Unit) {
 internal fun ExitConfirmation(onCancel: () -> Unit, onExit: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.exit_app_title)) },
+        title = {
+            DialogCenterShortcut()
+            Text(stringResource(R.string.exit_app_title))
+        },
         text = { Text(stringResource(R.string.exit_app_message)) },
         dismissButton = {
             val cancelFocus = remember { FocusRequester() }

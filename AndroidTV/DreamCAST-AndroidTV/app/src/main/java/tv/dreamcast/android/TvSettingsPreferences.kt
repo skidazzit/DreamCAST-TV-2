@@ -1,7 +1,17 @@
 package tv.dreamcast.android
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.AtomicFile
+import androidx.annotation.RequiresApi
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.Reader
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -33,6 +43,12 @@ internal enum class GuideRefresh(val hours: Long, val label: Int) {
     Manual(0, R.string.settings_manual)
 }
 
+internal enum class VideoFit(val label: Int) {
+    Fit(R.string.player_video_fit),
+    Fill(R.string.player_video_fill),
+    Zoom(R.string.player_video_zoom)
+}
+
 internal data class TvSettings(
     val startup: StartupPage = StartupPage.Live,
     val autoResume: Boolean = true,
@@ -40,7 +56,11 @@ internal data class TvSettings(
     val guideRefresh: GuideRefresh = GuideRefresh.Daily,
     val subtitles: Boolean = true,
     val audioLanguage: String = "",
-    val hiddenTabs: Set<StartupPage> = emptySet()
+    val hiddenTabs: Set<StartupPage> = emptySet(),
+    val autoReconnect: Boolean = true,
+    val videoFit: VideoFit = VideoFit.Fit,
+    val bufferSize: PlayerBufferSize = PlayerBufferSize.Medium,
+    val playbackEngine: PlaybackEngine = PlaybackEngine.ExoPlayer
 )
 
 private val Context.tvSettingsStore by preferencesDataStore("tv_settings")
@@ -50,6 +70,10 @@ private val confirmExitKey = booleanPreferencesKey("confirm_exit")
 private val guideRefreshKey = stringPreferencesKey("guide_refresh")
 private val subtitlesKey = booleanPreferencesKey("subtitles")
 private val audioLanguageKey = stringPreferencesKey("audio_language")
+private val autoReconnectKey = booleanPreferencesKey("auto_reconnect")
+private val videoFitKey = stringPreferencesKey("video_fit")
+private val bufferSizeKey = stringPreferencesKey("player_buffer_size")
+private val playbackEngineKey = stringPreferencesKey("playback_engine")
 private val hiddenTabsKey = stringSetPreferencesKey("hidden_tabs")
 private fun contentKey(playlistId: String) = stringPreferencesKey("guide_content_${playlistId}")
 
@@ -92,6 +116,8 @@ private fun decodeContent(raw: String?): GuideContentSettings {
 
 private fun hiddenPages(values: Iterable<String>): Set<StartupPage> =
     StartupPage.entries.filter { it != StartupPage.Settings && it.name in values }.toSet()
+private const val downloadsBackupName = "dreamcast-tv-settings.json"
+private val downloadsBackupPath = "${Environment.DIRECTORY_DOWNLOADS}/DreamCAST TV/"
 private val languageTag = Regex("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
 
 internal class TvSettingsPreferences(private val context: Context) {
@@ -126,12 +152,77 @@ internal class TvSettingsPreferences(private val context: Context) {
             preferences[subtitlesKey] = next.subtitles
             preferences[audioLanguageKey] = next.audioLanguage
             preferences[hiddenTabsKey] = next.hiddenTabs.map { it.name }.toSet()
+            preferences[autoReconnectKey] = next.autoReconnect
+            preferences[videoFitKey] = next.videoFit.name
+            preferences[bufferSizeKey] = next.bufferSize.name
+            preferences[playbackEngineKey] = next.playbackEngine.name
         }
     }
 
+    private val localBackup = AtomicFile(File(context.noBackupFilesDir, "dreamcast-tv-settings.json"))
+
     suspend fun backup(uri: Uri) = withContext(Dispatchers.IO) {
+        val json = backupJson()
+        val output = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException()
+        output.bufferedWriter().use { it.write(json) }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    suspend fun exportToDownloads() = withContext(Dispatchers.IO) {
+        val json = backupJson()
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, downloadsBackupName)
+            put(MediaStore.Downloads.MIME_TYPE, "application/json")
+            put(MediaStore.Downloads.RELATIVE_PATH, downloadsBackupPath)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(downloadsCollection(), values) ?: throw IOException()
+        var published = false
+        try {
+            val output = resolver.openOutputStream(uri, "wt") ?: throw IOException()
+            output.bufferedWriter().use { it.write(json) }
+            val ready = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            if (resolver.update(uri, ready, null, null) != 1) throw IOException()
+            published = true
+        } finally {
+            if (!published) runCatching { resolver.delete(uri, null, null) }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    suspend fun importFromDownloads() = withContext(Dispatchers.IO) {
+        val collection = downloadsCollection()
+        val idColumn = MediaStore.Downloads._ID
+        val selection = "${MediaStore.Downloads.RELATIVE_PATH} = ? AND ${MediaStore.Downloads.DISPLAY_NAME} LIKE ? AND ${MediaStore.Downloads.IS_PENDING} = 0"
+        val cursor = context.contentResolver.query(
+            collection, arrayOf(idColumn), selection, arrayOf(downloadsBackupPath, "dreamcast-tv-settings%.json"),
+            "${MediaStore.Downloads.DATE_ADDED} DESC, $idColumn DESC"
+        ) ?: throw IOException()
+        val id = cursor.use { if (it.moveToFirst()) it.getLong(0) else throw FileNotFoundException() }
+        restore(ContentUris.withAppendedId(collection, id))
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun downloadsCollection(): Uri = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+
+    suspend fun backupOnDevice() = withContext(Dispatchers.IO) {
+        val bytes = backupJson().toByteArray()
+        synchronized(localBackup) {
+            val output = localBackup.startWrite()
+            try {
+                output.write(bytes)
+                localBackup.finishWrite(output)
+            } catch (failure: IOException) {
+                localBackup.failWrite(output)
+                throw failure
+            }
+        }
+    }
+
+    private suspend fun backupJson(): String {
         val value = settings.first()
-        val json = JSONObject()
+        return JSONObject()
             .put("format", "dreamcast-android-tv-settings")
             .put("version", 1)
             .put("startup", value.startup.name)
@@ -141,23 +232,37 @@ internal class TvSettingsPreferences(private val context: Context) {
             .put("subtitles", value.subtitles)
             .put("audioLanguage", value.audioLanguage)
             .put("hiddenTabs", JSONArray(value.hiddenTabs.map { it.name }))
-        val output = context.contentResolver.openOutputStream(uri) ?: throw IOException()
-        output.bufferedWriter().use { it.write(json.toString(2)) }
+            .put("autoReconnect", value.autoReconnect)
+            .put("videoFit", value.videoFit.name)
+            .put("bufferSize", value.bufferSize.name)
+            .put("playbackEngine", value.playbackEngine.name)
+            .toString(2)
     }
 
     suspend fun restore(uri: Uri) = withContext(Dispatchers.IO) {
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException()
-        val text = input.bufferedReader().use { reader ->
-            val buffer = CharArray(2_048)
-            val result = StringBuilder()
-            while (true) {
-                val count = reader.read(buffer)
-                if (count == -1) break
-                if (result.length + count > 16_384) throw IOException()
-                result.append(buffer, 0, count)
-            }
-            result.toString()
+        restoreJson(input.bufferedReader().use(::readBackup))
+    }
+
+    suspend fun restoreOnDevice() = withContext(Dispatchers.IO) {
+        val text = synchronized(localBackup) {
+            localBackup.openRead().bufferedReader().use(::readBackup)
         }
+        restoreJson(text)
+    }
+
+    private fun readBackup(reader: Reader): String {
+        val buffer = CharArray(2_048)
+        val result = StringBuilder()
+        while (true) {
+            val count = reader.read(buffer)
+            if (count == -1) return result.toString()
+            if (result.length + count > 16_384) throw IOException()
+            result.append(buffer, 0, count)
+        }
+    }
+
+    private suspend fun restoreJson(text: String) {
         val json = JSONObject(text)
         require(json.getString("format") == "dreamcast-android-tv-settings" && json.getInt("version") == 1)
         val language = json.getString("audioLanguage")
@@ -171,7 +276,11 @@ internal class TvSettingsPreferences(private val context: Context) {
             audioLanguage = language,
             hiddenTabs = json.optJSONArray("hiddenTabs")?.let { array ->
                 hiddenPages(List(array.length()) { array.getString(it) })
-            }.orEmpty()
+            }.orEmpty(),
+            autoReconnect = json.optBoolean("autoReconnect", true),
+            videoFit = VideoFit.entries.firstOrNull { it.name == json.optString("videoFit") } ?: VideoFit.Fit,
+            bufferSize = PlayerBufferSize.fromName(json.optString("bufferSize")),
+            playbackEngine = PlaybackEngine.fromName(json.optString("playbackEngine"))
         )
         update { next }
     }
@@ -183,6 +292,10 @@ internal class TvSettingsPreferences(private val context: Context) {
         guideRefresh = GuideRefresh.entries.firstOrNull { it.name == preferences[guideRefreshKey] } ?: GuideRefresh.Daily,
         subtitles = preferences[subtitlesKey] ?: true,
         audioLanguage = preferences[audioLanguageKey].orEmpty(),
-        hiddenTabs = hiddenPages(preferences[hiddenTabsKey].orEmpty())
+        hiddenTabs = hiddenPages(preferences[hiddenTabsKey].orEmpty()),
+        autoReconnect = preferences[autoReconnectKey] ?: true,
+        videoFit = VideoFit.entries.firstOrNull { it.name == preferences[videoFitKey] } ?: VideoFit.Fit,
+        bufferSize = PlayerBufferSize.fromName(preferences[bufferSizeKey]),
+        playbackEngine = PlaybackEngine.fromName(preferences[playbackEngineKey])
     )
 }

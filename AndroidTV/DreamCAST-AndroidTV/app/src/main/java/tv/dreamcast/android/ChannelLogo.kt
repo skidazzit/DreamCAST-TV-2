@@ -2,6 +2,7 @@ package tv.dreamcast.android
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color as AndroidColor
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -13,11 +14,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import java.io.ByteArrayOutputStream
@@ -34,7 +39,13 @@ private val channelLogos = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
 internal fun clearChannelLogoCache() = channelLogos.evictAll()
 
 @Composable
-internal fun ChannelLogo(url: String?, modifier: Modifier = Modifier) {
+internal fun ChannelLogo(
+    url: String?,
+    modifier: Modifier = Modifier,
+    showBackground: Boolean = true,
+    fallbackIcon: ImageVector = Icons.Default.LiveTv,
+    onSwatch: ((Color?) -> Unit)? = null
+) {
     val bitmap by produceState<Bitmap?>(url?.let(channelLogos::get), url) {
         value = if (url == null) null else channelLogos.get(url) ?: withContext(Dispatchers.IO) {
             try {
@@ -46,17 +57,61 @@ internal fun ChannelLogo(url: String?, modifier: Modifier = Modifier) {
             }
         }
     }
+    val reportSwatch by rememberUpdatedState(onSwatch)
+    LaunchedEffect(bitmap, onSwatch != null) {
+        if (reportSwatch != null) {
+            val swatch = bitmap?.let { withContext(Dispatchers.Default) { badgeSwatch(it) } }
+            reportSwatch?.invoke(swatch)
+        }
+    }
     Box(
-        modifier.background(LocalTvPalette.current.midnight.copy(alpha = .72f), RoundedCornerShape(7.dp)).padding(3.dp),
+        if (showBackground) {
+            modifier.background(LocalTvPalette.current.midnight.copy(alpha = .72f), RoundedCornerShape(7.dp)).padding(3.dp)
+        } else modifier,
         contentAlignment = Alignment.Center
     ) {
         val logo = bitmap
         if (logo != null) {
             Image(logo.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } else {
-            Icon(Icons.Default.LiveTv, contentDescription = null, tint = TextGrey, modifier = Modifier.fillMaxSize().padding(2.dp))
+            Icon(fallbackIcon, contentDescription = null, tint = TextGrey, modifier = Modifier.fillMaxSize().padding(2.dp))
         }
     }
+}
+
+private fun badgeSwatch(bitmap: Bitmap): Color? {
+    val hueWeights = FloatArray(12)
+    val reds = FloatArray(12)
+    val greens = FloatArray(12)
+    val blues = FloatArray(12)
+    val hsv = FloatArray(3)
+    var opacity = 0
+    var brightness = 0f
+    for (y in 0 until bitmap.height step (bitmap.height / 24).coerceAtLeast(1)) {
+        for (x in 0 until bitmap.width step (bitmap.width / 24).coerceAtLeast(1)) {
+            val pixel = bitmap.getPixel(x, y)
+            if (AndroidColor.alpha(pixel) < 190) continue
+            AndroidColor.colorToHSV(pixel, hsv)
+            opacity++
+            brightness += hsv[2]
+            // Transparent edges, highlights and outlines should not drown out the team hue.
+            if (hsv[1] < .24f || hsv[2] < .20f) continue
+            val bucket = ((hsv[0] + 15f).toInt() / 30) % 12
+            val weight = hsv[1] * hsv[2]
+            hueWeights[bucket] += weight
+            reds[bucket] += AndroidColor.red(pixel) * weight
+            greens[bucket] += AndroidColor.green(pixel) * weight
+            blues[bucket] += AndroidColor.blue(pixel) * weight
+        }
+    }
+    if (opacity == 0) return null
+    val bucket = hueWeights.indices.maxBy { hueWeights[it] }
+    val weight = hueWeights[bucket]
+    if (weight < opacity * .025f) {
+        val gray = (brightness / opacity).coerceIn(.17f, .65f)
+        return Color(gray, gray, gray)
+    }
+    return Color(reds[bucket] / (weight * 255f), greens[bucket] / (weight * 255f), blues[bucket] / (weight * 255f))
 }
 
 private fun loadLogo(address: String): Bitmap? {

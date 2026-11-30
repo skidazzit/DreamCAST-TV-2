@@ -218,18 +218,20 @@ private fun ProviderPicker(
                 onDismissRequest = { handleBack { expanded = false } },
                 properties = PopupProperties(focusable = true, dismissOnClickOutside = false)
             ) {
-                for (provider in choices) {
+                Column(Modifier.popupCenterShortcut()) {
+                    for (provider in choices) {
+                        TvNavigationItem(
+                            onClick = { expanded = false; onSelect(provider) },
+                            selected = selected?.id == provider.id,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+                        ) { Text(provider.name) }
+                    }
                     TvNavigationItem(
-                        onClick = { expanded = false; onSelect(provider) },
-                        selected = selected?.id == provider.id,
+                        onClick = { expanded = false; onSelect(null) },
+                        selected = custom,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                    ) { Text(provider.name) }
+                    ) { Text(stringResource(R.string.setup_custom_provider)) }
                 }
-                TvNavigationItem(
-                    onClick = { expanded = false; onSelect(null) },
-                    selected = custom,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-                ) { Text(stringResource(R.string.setup_custom_provider)) }
             }
         }
     }

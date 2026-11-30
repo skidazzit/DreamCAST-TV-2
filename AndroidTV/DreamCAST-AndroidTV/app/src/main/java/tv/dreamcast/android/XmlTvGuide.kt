@@ -14,7 +14,13 @@ import java.time.temporal.ChronoUnit
 import java.util.zip.GZIPInputStream
 import org.xmlpull.v1.XmlPullParser
 
-internal data class Programme(val title: String, val start: Instant, val end: Instant)
+internal data class Programme(
+    val title: String,
+    val start: Instant,
+    val end: Instant,
+    val subtitle: String = "",
+    val description: String = ""
+)
 
 internal fun readProgrammeGuide(url: URL, channelIds: Set<String>): Map<String, List<Programme>> {
     if (channelIds.isEmpty() || url.protocol !in setOf("http", "https")) return emptyMap()
@@ -65,14 +71,22 @@ private fun parseGuide(input: InputStream, channelIds: Set<String>): Map<String,
         if (end <= earliest || start >= end || start >= horizon) continue
         val depth = parser.depth
         var title = ""
+        var subtitle = ""
+        var description = ""
         var event = parser.next()
         while (event != XmlPullParser.END_DOCUMENT && parser.depth > depth) {
-            if (event == XmlPullParser.START_TAG && parser.depth == depth + 1 && parser.name == "title" && title.isBlank()) {
-                title = parser.nextText().trim()
+            if (event == XmlPullParser.START_TAG && parser.depth == depth + 1) {
+                when (parser.name) {
+                    "title" -> if (title.isBlank()) title = parser.nextText().trim()
+                    "sub-title" -> if (subtitle.isBlank()) subtitle = parser.nextText().trim()
+                    "desc" -> if (description.isBlank()) description = parser.nextText().trim()
+                }
             }
             event = parser.next()
         }
-        if (title.isNotEmpty()) result.getOrPut(id) { mutableListOf() }.add(Programme(title, start, end))
+        if (title.isNotEmpty()) {
+            result.getOrPut(id) { mutableListOf() }.add(Programme(title, start, end, subtitle, description))
+        }
     }
     return result.mapValues { (_, entries) -> entries.distinct().sortedBy(Programme::start) }
 }

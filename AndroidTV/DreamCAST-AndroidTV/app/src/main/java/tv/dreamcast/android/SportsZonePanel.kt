@@ -1,163 +1,206 @@
 package tv.dreamcast.android
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SportsBasketball
+import androidx.compose.material.icons.filled.SportsFootball
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
 import org.json.JSONException
 import java.io.IOException
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import java.time.Instant
+import androidx.compose.runtime.mutableStateMapOf
 
 @Composable
 internal fun SportsZonePanel(
     lifecycle: Lifecycle,
     channels: List<Channel>,
+    programmes: Map<String, List<Programme>>,
     playingUrl: String?,
+    preview: @Composable () -> Unit,
     onPlay: (Channel) -> Unit
 ) {
-    val api = remember { SportsSchedule() }
+    val feedState = rememberSaveableStateHolder()
     var date by remember { mutableStateOf(LocalDate.now()) }
-    var events by remember(date) { mutableStateOf<List<SportsEvent>?>(null) }
+    val feeds = remember { mutableStateMapOf<LocalDate, SportsFeedSnapshot>() }
+    val feed = feeds[date]
+    val events = feed?.events
     var feedFailed by remember(date) { mutableStateOf(false) }
+    var refreshing by remember(date) { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
-    var sport by remember(date) { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val preferences = remember(context) { SportsZonePreferences(context) }
+    val personalApiKey by preferences.personalApiKey.collectAsState(initial = null)
+    val api = remember(personalApiKey) { SportsSchedule(personalApiKey) }
+    val settings by preferences.settings.collectAsState(initial = SportsZoneSettings())
+    var settingsOpen by remember { mutableStateOf(false) }
+    var catalogSports by remember { mutableStateOf(emptyList<String>()) }
+    var sport by remember { mutableStateOf<String?>(null) }
     var selected by remember(date) { mutableStateOf<SportsEvent?>(null) }
     val event = selected?.let { selection -> events?.firstOrNull { it.id == selection.id } ?: selection }
-    val categories = remember(events) { events.orEmpty().map { it.sport }.filter(String::isNotBlank).distinct().sorted() }
+    val sports = (defaultSports + catalogSports + events.orEmpty().map { it.sport } + settings.followed.sorted())
+        .filter(String::isNotBlank).distinct()
+    LaunchedEffect(settings.followed) {
+        if (sport !in settings.followed) sport = null
+    }
 
-    LaunchedEffect(lifecycle, date, retry) {
+    LaunchedEffect(lifecycle, api, date, retry) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
+                refreshing = true
                 try {
                     val fetched = api.events(date)
-                    val previous = events.orEmpty().associateBy { it.id }
-                    events = fetched.map { fresh ->
+                    val previous = feeds[date]?.events.orEmpty().associateBy { it.id }
+                    val updated = fetched.map { fresh ->
                         previous[fresh.id]?.takeIf { it.final && !fresh.final } ?: fresh
                     }
+                    feeds[date] = SportsFeedSnapshot(updated, Instant.now())
                     feedFailed = false
                 } catch (_: IOException) {
                     feedFailed = true
                 } catch (_: JSONException) {
                     feedFailed = true
+                } finally {
+                    refreshing = false
                 }
-                delay(300_000L)
+                delay(if (!feedFailed && date == LocalDate.now()) 60_000L else 300_000L)
             }
         }
     }
-    AppBackHandler(enabled = event != null) { selected = null }
+    AppBackHandler(enabled = settingsOpen) { settingsOpen = false }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(event?.name ?: stringResource(R.string.sports_zone), color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 26.sp)
-        if (event != null) {
-            TvActionButton(onClick = { selected = null }) { Text(stringResource(R.string.sports_back_to_events)) }
-            BroadcastChannels(api, event, channels, playingUrl, onPlay)
-        } else {
-            val locale = LocalConfiguration.current.locales[0]
-            val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
-            val today = LocalDate.now()
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf(today.minusDays(1), today, today.plusDays(1))) { day ->
-                    TvFilterChip(selected = date == day, onClick = { date = day }, label = { Text(formatter.format(day)) })
+    val palette = LocalTvPalette.current
+    val sidebarShape = RoundedCornerShape(16.dp)
+    val previewPane: @Composable () -> Unit = {
+        Box(Modifier.width(sportsPreviewWidth)) {
+            if (event == null) preview()
+        }
+    }
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyColumn(
+            Modifier.width(174.dp).fillMaxHeight()
+                .background(palette.midnight.copy(alpha = .56f), sidebarShape)
+                .border(1.dp, palette.outline, sidebarShape),
+            contentPadding = PaddingValues(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            item {
+                Text(
+                    stringResource(R.string.sports_categories), color = TextGrey, fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 9.dp, top = 5.dp)
+                )
+            }
+            item {
+                SportsSidebarItem(Icons.Default.Dashboard, stringResource(R.string.sports_all), !settingsOpen && sport == null) {
+                    sport = null
+                    settingsOpen = false
+                    selected = null
                 }
             }
-            if (categories.isNotEmpty()) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    item {
-                        TvFilterChip(selected = sport == null, onClick = { sport = null }, label = { Text(stringResource(R.string.sports_all)) })
-                    }
-                    items(categories, key = { it }) { category ->
-                        TvFilterChip(selected = sport == category, onClick = { sport = category }, label = { Text(category) })
-                    }
+            items(sports.filter { it in settings.followed }, key = { it }) { category ->
+                val icon = when (category) {
+                    "Soccer" -> Icons.Default.SportsSoccer
+                    "Basketball" -> Icons.Default.SportsBasketball
+                    "American Football" -> Icons.Default.SportsFootball
+                    else -> Icons.Default.EmojiEvents
+                }
+                SportsSidebarItem(icon, category, !settingsOpen && sport == category) {
+                    sport = category
+                    selected = null
+                    settingsOpen = false
                 }
             }
-            if (feedFailed) {
-                Row(Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.sports_unavailable), Modifier.weight(1f), color = TextGrey)
-                    TvActionButton(onClick = { retry++ }) { Text(stringResource(R.string.sports_retry), maxLines = 1) }
-                }
-            }
-            val visible = events.orEmpty().filter { sport == null || it.sport == sport }
-            if (events == null && !feedFailed) {
-                Text(stringResource(R.string.sports_loading), color = TextGrey)
-            } else if (visible.isEmpty() && !feedFailed) {
-                Text(stringResource(R.string.sports_empty), color = TextGrey)
-            }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                items(visible, key = { it.id }) { fixture ->
-                    val score = if (fixture.homeScore.isNotBlank() && fixture.awayScore.isNotBlank()) {
-                        stringResource(R.string.sports_score, fixture.homeScore, fixture.awayScore)
-                    } else ""
-                    CatalogRow(fixture.name, listOf(fixture.league, score, fixture.status)
-                        .filter(String::isNotBlank).joinToString(" · "), false) { selected = fixture }
+            item {
+                SportsSidebarItem(Icons.Default.Settings, stringResource(R.string.sports_settings), settingsOpen) {
+                    selected = null
+                    settingsOpen = true
                 }
             }
         }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (settingsOpen) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.sports_settings), color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+                        SportsZoneSettingsPanel(api, preferences, settings, sports) { if (it.isNotEmpty()) catalogSports = it }
+                    }
+                    previewPane()
+                }
+            } else {
+                feedState.SaveableStateProvider("events") {
+                    SportsEventFeed(
+                        date = date,
+                        feed = feed,
+                        events = events.orEmpty().filter { settings.includes(it) && (sport == null || it.sport == sport) },
+                        sport = sport,
+                        refreshing = refreshing,
+                        failed = feedFailed,
+                        onDate = { date = it },
+                        onRefresh = { if (!refreshing) retry++ },
+                        preview = previewPane,
+                        onEvent = { selected = it }
+                    )
+                }
+            }
+        }
+    }
+
+    if (event != null) {
+        SportsBroadcastChannels(
+            api, event, channels, programmes, playingUrl,
+            preview = preview,
+            onBack = { selected = null },
+            onPlay = onPlay
+        )
     }
 }
 
 @Composable
-private fun BroadcastChannels(
-    api: SportsSchedule,
-    event: SportsEvent,
-    channels: List<Channel>,
-    playingUrl: String?,
-    onPlay: (Channel) -> Unit
-) {
-    var broadcasters by remember(event.id) { mutableStateOf<List<String>?>(null) }
-    var failed by remember(event.id) { mutableStateOf(false) }
-    var matches by remember(event.id, channels) { mutableStateOf<List<Channel>?>(null) }
-    LaunchedEffect(event.id) {
-        try {
-            broadcasters = api.broadcasters(event.id)
-        } catch (_: IOException) {
-            failed = true
-        } catch (_: JSONException) {
-            failed = true
-        }
-    }
-    LaunchedEffect(broadcasters, channels) {
-        val networks = broadcasters ?: return@LaunchedEffect
-        matches = withContext(Dispatchers.Default) { matchingBroadcastChannels(networks, channels) }
-    }
-
-    val names = broadcasters
-    val entries = matches
-    when {
-        failed -> Text(stringResource(R.string.sports_broadcast_unavailable), color = TextGrey)
-        names == null || entries == null -> Text(stringResource(R.string.sports_broadcast_loading), color = TextGrey)
-        names.isEmpty() -> Text(stringResource(R.string.sports_broadcast_empty), color = TextGrey)
-        else -> {
-            Text(names.joinToString(" · "), color = TextGrey, maxLines = 2)
-            if (entries.isEmpty()) Text(stringResource(R.string.sports_no_channel_match), color = TextGrey)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(entries, key = { it.url }) { channel ->
-                    CatalogRow(channel.name, channel.group, channel.url == playingUrl) { onPlay(channel) }
-                }
-            }
-        }
+private fun SportsSidebarItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    TvNavigationItem(
+        onClick = onClick,
+        selected = selected,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 39.dp),
+        padding = PaddingValues(horizontal = 9.dp, vertical = 4.dp)
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+        Text(
+            label,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
     }
 }

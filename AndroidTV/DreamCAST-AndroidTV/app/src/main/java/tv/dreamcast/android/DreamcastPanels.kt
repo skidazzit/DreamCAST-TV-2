@@ -1,6 +1,7 @@
 package tv.dreamcast.android
 
 import android.content.ActivityNotFoundException
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -26,10 +27,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.Locale
 import kotlinx.coroutines.launch
@@ -53,11 +58,10 @@ internal fun DreamcastSettings(
     playlistCount: Int,
     playlistName: String?,
     busy: Boolean,
-    playing: Boolean,
     onPlaylistSetup: () -> Unit,
     onRefresh: () -> Unit,
     onClearCache: suspend () -> Boolean,
-    video: @Composable (Modifier) -> Unit,
+    preview: @Composable () -> Unit,
     appearanceSettings: @Composable () -> Unit,
     clockSettings: @Composable () -> Unit
 ) {
@@ -68,28 +72,64 @@ internal fun DreamcastSettings(
     var clearing by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf<SettingPicker?>(null) }
-    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch {
-            notice = fileResult(R.string.settings_saved) { preferences.backup(uri) }
+    var transferringSettings by remember { mutableStateOf(false) }
+
+    fun transferSettings(progress: Int, success: Int, missing: Int = R.string.settings_file_error, operation: suspend () -> Unit) {
+        if (transferringSettings) return
+        transferringSettings = true
+        notice = progress
+        scope.launch {
+            try {
+                notice = fileResult(success, missing, operation)
+            } finally {
+                transferringSettings = false
+            }
         }
+    }
+
+    val saveFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) notice = R.string.settings_export_cancelled
+        else transferSettings(R.string.settings_backup_progress, R.string.settings_saved) { preferences.backup(uri) }
     }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            notice = fileResult(R.string.settings_restored) { preferences.restore(uri) }
+        if (uri == null) notice = R.string.settings_import_cancelled
+        else transferSettings(R.string.settings_restore_progress, R.string.settings_restored) { preferences.restore(uri) }
+    }
+    fun backupDevice() {
+        transferSettings(R.string.settings_backup_progress, R.string.settings_saved_device) { preferences.backupOnDevice() }
+    }
+    fun restoreDevice() {
+        transferSettings(R.string.settings_restore_progress, R.string.settings_restored_device, R.string.settings_no_backup) {
+            preferences.restoreOnDevice()
         }
     }
-    val backup = {
-        try {
-            saveFile.launch("dreamcast-tv-settings.json")
-        } catch (_: ActivityNotFoundException) {
-            notice = R.string.settings_file_error
+    val exportBackup = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            transferSettings(R.string.settings_backup_progress, R.string.settings_exported_downloads) {
+                preferences.exportToDownloads()
+            }
+        } else {
+            try {
+                saveFile.launch("dreamcast-tv-settings.json")
+            } catch (_: ActivityNotFoundException) {
+                notice = R.string.settings_no_file_picker
+            }
         }
     }
-    val restore = {
+    fun restoreLatestExport() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            transferSettings(R.string.settings_restore_progress, R.string.settings_imported_downloads, R.string.settings_no_download_backup) {
+                preferences.importFromDownloads()
+            }
+        } else {
+            notice = R.string.settings_no_file_picker
+        }
+    }
+    val importBackup = {
         try {
             openFile.launch(arrayOf("application/json", "text/plain"))
         } catch (_: ActivityNotFoundException) {
-            notice = R.string.settings_file_error
+            restoreLatestExport()
         }
     }
     fun update(transform: (TvSettings) -> TvSettings) {
@@ -106,7 +146,10 @@ internal fun DreamcastSettings(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { handleBack { confirmClear = false } },
-            title = { Text(stringResource(R.string.settings_cache_confirm)) },
+            title = {
+                DialogCenterShortcut()
+                Text(stringResource(R.string.settings_cache_confirm))
+            },
             text = { Text(stringResource(R.string.settings_cache_confirm_detail)) },
             dismissButton = {
                 TvActionButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.clock_cancel)) }
@@ -131,7 +174,10 @@ internal fun DreamcastSettings(
     picker?.let { choice ->
         AlertDialog(
             onDismissRequest = { handleBack { picker = null } },
-            title = { Text(stringResource(choice.title)) },
+            title = {
+                DialogCenterShortcut()
+                Text(stringResource(choice.title))
+            },
             text = {
                 LazyColumn(Modifier.heightIn(max = 232.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(choice.options, key = { it.label }) { option ->
@@ -229,6 +275,33 @@ internal fun DreamcastSettings(
                             SettingsRow(R.string.settings_about, Icons.Default.Info) { selected = SettingsSection.About }
                         }
                         SettingsSection.Playback -> {
+                            val engineLabels = PlaybackEngine.entries.associateWith { stringResource(it.label) }
+                            SettingsRow(R.string.player_engine, Icons.Default.PlayArrow, engineLabels.getValue(settings.playbackEngine)) {
+                                picker = SettingPicker(R.string.player_engine, PlaybackEngine.entries.map { engine ->
+                                    SettingOption(engineLabels.getValue(engine), engine == settings.playbackEngine) {
+                                        update { value -> value.copy(playbackEngine = engine) }
+                                    }
+                                })
+                            }
+                            SettingsToggle(R.string.player_auto_reconnect, Icons.Default.Sync, settings.autoReconnect) {
+                                update { value -> value.copy(autoReconnect = it) }
+                            }
+                            val bufferLabels = PlayerBufferSize.entries.associateWith { stringResource(it.label) }
+                            SettingsRow(R.string.player_buffer_size, Icons.Default.Sync, bufferLabels.getValue(settings.bufferSize)) {
+                                picker = SettingPicker(R.string.player_buffer_size, PlayerBufferSize.entries.map { size ->
+                                    SettingOption(bufferLabels.getValue(size), size == settings.bufferSize) {
+                                        update { value -> value.copy(bufferSize = size) }
+                                    }
+                                })
+                            }
+                            val sizingLabels = VideoFit.entries.associateWith { stringResource(it.label) }
+                            SettingsRow(R.string.player_video_size, Icons.Default.AspectRatio, sizingLabels.getValue(settings.videoFit)) {
+                                picker = SettingPicker(R.string.player_video_size, VideoFit.entries.map { fit ->
+                                    SettingOption(sizingLabels.getValue(fit), fit == settings.videoFit) {
+                                        update { value -> value.copy(videoFit = fit) }
+                                    }
+                                })
+                            }
                             SettingsToggle(R.string.settings_subtitles, Icons.Default.Subtitles, settings.subtitles) { update { value -> value.copy(subtitles = it) } }
                             SettingsRow(R.string.settings_audio, Icons.Default.Language, audioLabel, action = ::chooseAudio)
                         }
@@ -238,8 +311,14 @@ internal fun DreamcastSettings(
                             SettingsRow(R.string.settings_refresh_action, Icons.Default.Refresh, enabled = !busy && !clearing, action = onRefresh)
                         }
                         SettingsSection.Backup -> {
-                            SettingsRow(R.string.settings_backup_action, Icons.Default.Save, action = backup)
-                            SettingsRow(R.string.settings_restore_action, Icons.Default.Restore, action = restore)
+                            notice?.let { SettingsNotice(it) }
+                            SettingsRow(R.string.settings_backup_device, Icons.Default.Save, enabled = !transferringSettings, action = ::backupDevice)
+                            SettingsRow(R.string.settings_restore_device, Icons.Default.Restore, enabled = !transferringSettings, action = ::restoreDevice)
+                            SettingsRow(R.string.settings_export_backup, Icons.Default.UploadFile, enabled = !transferringSettings, action = exportBackup)
+                            SettingsRow(R.string.settings_import_backup, Icons.Default.FileOpen, enabled = !transferringSettings, action = importBackup)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                SettingsRow(R.string.settings_import_downloads, Icons.Default.Download, enabled = !transferringSettings, action = ::restoreLatestExport)
+                            }
                             SettingsRow(R.string.settings_clear_cache, Icons.Default.CleaningServices, enabled = !busy && !clearing) { confirmClear = true }
                         }
                         SettingsSection.Appearance -> appearanceSettings()
@@ -251,7 +330,7 @@ internal fun DreamcastSettings(
                         }
                         SettingsSection.About -> {
                             SettingsHeading(R.string.app_name)
-                            SettingsValue(R.string.settings_android_version, "0.1.0")
+                            SettingsValue(R.string.settings_android_version, BuildConfig.VERSION_NAME)
                         }
                     }
                 }
@@ -262,25 +341,12 @@ internal fun DreamcastSettings(
             Modifier.weight(1.6f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1.62f).clip(RoundedCornerShape(1.dp))
-                    .background(palette.raised.copy(alpha = .65f))
-                    .border(1.dp, palette.outline),
-                contentAlignment = Alignment.Center
-            ) {
-                if (playing) {
-                    video(Modifier.fillMaxSize())
-                } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Default.LiveTv, contentDescription = null, tint = TextGrey, modifier = Modifier.size(32.dp))
-                        SettingsText(stringResource(R.string.settings_preview_empty), color = TextGrey)
-                    }
-                }
-            }
+            preview()
             SettingsHeading(R.string.settings_quick)
+            if (selected != SettingsSection.Backup) notice?.let { SettingsNotice(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                QuickAction(R.string.settings_backup_action, R.string.settings_backup_detail, Icons.Default.Save, Modifier.weight(1f), action = backup)
-                QuickAction(R.string.settings_restore_action, R.string.settings_restore_detail, Icons.Default.Restore, Modifier.weight(1f), action = restore)
+                QuickAction(R.string.settings_backup_action, R.string.settings_backup_detail, Icons.Default.Save, Modifier.weight(1f), enabled = !transferringSettings, action = ::backupDevice)
+                QuickAction(R.string.settings_restore_action, R.string.settings_restore_detail, Icons.Default.Restore, Modifier.weight(1f), enabled = !transferringSettings, action = ::restoreDevice)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 QuickAction(R.string.settings_refresh_action, R.string.settings_refresh_detail, Icons.Default.Refresh,
@@ -291,7 +357,6 @@ internal fun DreamcastSettings(
                 QuickAction(R.string.settings_clear_cache, R.string.settings_cache_detail, Icons.Default.CleaningServices,
                     Modifier.weight(1f), enabled = !busy && !clearing) { confirmClear = true }
             }
-            notice?.let { Text(stringResource(it), color = TextGrey, fontSize = 11.sp) }
         }
     }
 }
@@ -299,9 +364,11 @@ internal fun DreamcastSettings(
 private data class SettingPicker(val title: Int, val options: List<SettingOption>)
 private data class SettingOption(val label: String, val selected: Boolean, val select: () -> Unit)
 
-private suspend fun fileResult(success: Int, operation: suspend () -> Unit): Int = try {
+private suspend fun fileResult(success: Int, missing: Int, operation: suspend () -> Unit): Int = try {
     operation()
     success
+} catch (_: FileNotFoundException) {
+    missing
 } catch (_: IOException) {
     R.string.settings_file_error
 } catch (_: JSONException) {
@@ -310,6 +377,20 @@ private suspend fun fileResult(success: Int, operation: suspend () -> Unit): Int
     R.string.settings_file_error
 } catch (_: SecurityException) {
     R.string.settings_file_error
+}
+
+@Composable
+private fun SettingsNotice(message: Int) {
+    val palette = LocalTvPalette.current
+    val shape = RoundedCornerShape(8.dp)
+    Text(
+        stringResource(message),
+        modifier = Modifier.fillMaxWidth().background(palette.raised, shape).border(1.dp, palette.outline, shape)
+            .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 9.dp, vertical = 6.dp),
+        color = TextWhite,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    )
 }
 
 @Composable

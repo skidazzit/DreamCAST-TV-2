@@ -3,6 +3,8 @@ package tv.dreamcast.android
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.Window
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -48,11 +50,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -64,11 +69,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
+import androidx.media3.ui.AspectRatioFrameLayout
+import java.util.concurrent.atomic.AtomicLong
 import androidx.media3.exoplayer.ExoPlayer
+import org.videolan.libvlc.util.VLCVideoLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -88,17 +99,25 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
     private val centerShortcut = RemoteCenterShortcut { super.dispatchKeyEvent(it) }
     private var openMiniGuide: () -> Boolean = { false }
+    private var playbackDiagnosticsShortcut: (Boolean) -> Boolean = { false }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            DreamcastApp(lifecycle, centerShortcut, onExit = ::finish, setMiniGuideShortcut = { openMiniGuide = it })
+            DreamcastApp(
+                lifecycle, window, centerShortcut, onExit = ::finish,
+                setMiniGuideShortcut = { openMiniGuide = it },
+                setDiagnosticsShortcut = { playbackDiagnosticsShortcut = it }
+            )
         }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.action == KeyEvent.ACTION_UP &&
             !event.isCanceled && openMiniGuide()
+        ) return true
+        if ((event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_INFO) &&
+            playbackDiagnosticsShortcut(event.action == KeyEvent.ACTION_UP && !event.isCanceled)
         ) return true
         return centerShortcut.dispatch(event)
     }
@@ -116,9 +135,11 @@ private fun isPlaylistStorageFailure(failure: Exception): Boolean =
 @Composable
 private fun DreamcastApp(
     lifecycle: Lifecycle,
+    window: Window,
     centerShortcut: RemoteCenterShortcut,
     onExit: () -> Unit,
-    setMiniGuideShortcut: (() -> Boolean) -> Unit
+    setMiniGuideShortcut: (() -> Boolean) -> Unit,
+    setDiagnosticsShortcut: ((Boolean) -> Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -129,10 +150,21 @@ private fun DreamcastApp(
     val tvSettings by settingsPreferences.settings.collectAsState(initial = TvSettings())
     val appearance = remember(context) { AppearancePreferences(context.applicationContext) }
     val visualSettings by appearance.appearance.collectAsState(initial = TvAppearance())
-    val player = remember { ExoPlayer.Builder(context).build() }
-    DisposableEffect(player) { onDispose { player.release() } }
+    val loadControl = remember(context) { PlaybackBufferControl(tvSettings.bufferSize) }
+    androidx.compose.runtime.SideEffect { loadControl.bufferSize = tvSettings.bufferSize }
+    val player = remember(context, loadControl) {
+        ExoPlayer.Builder(context).setLoadControl(loadControl).build()
+    }
+    val vlc = remember(context) { VlcPlayback(context.applicationContext) }
+    DisposableEffect(vlc) { onDispose { vlc.release() } }
+    var engine by remember { mutableStateOf(tvSettings.playbackEngine) }
+    val lastVideoFrame = remember(player) { AtomicLong() }
+    DisposableEffect(player) {
+        val frames = VideoFrameMetadataListener { _, _, _, _ -> lastVideoFrame.set(SystemClock.elapsedRealtime()) }
+        player.setVideoFrameMetadataListener(frames)
+        onDispose { player.release() }
+    }
     var tab by remember { mutableStateOf("Live TV") }
-    var startupTab by remember { mutableStateOf(StartupPage.Live) }
     LaunchedEffect(tvSettings.hiddenTabs, tab) {
         if (tvSettings.hiddenTabs.any { it.tab == tab }) {
             tab = StartupPage.entries.first { it !in tvSettings.hiddenTabs }.tab
@@ -179,13 +211,20 @@ private fun DreamcastApp(
     }
     var highlighted by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf<Channel?>(null) }
+    var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    var lastLiveChannel by remember { mutableStateOf<Channel?>(null) }
+    var videoGeneration by remember { mutableIntStateOf(0) }
+    val autoResume by rememberUpdatedState(tvSettings.autoResume)
     var recentlyWatched by remember { mutableStateOf(emptyList<String>()) }
     var fullScreen by remember { mutableStateOf(false) }
     var showMiniGuide by remember { mutableStateOf(false) }
+    var showPlaybackDiagnostics by remember { mutableStateOf(false) }
+    var showExitConfirmation by remember { mutableStateOf(false) }
     DisposableEffect(centerShortcut) {
         centerShortcut.available = { playing != null && !fullScreen }
         centerShortcut.openFullScreen = {
             playlistSetupOpen = false
+            showExitConfirmation = false
             fullScreen = true
         }
         onDispose {
@@ -197,7 +236,6 @@ private fun DreamcastApp(
     val doubleBackWindow = 500L
     var lastBackAt by remember { mutableStateOf<Long?>(null) }
     var pendingMinimize by remember { mutableStateOf<Job?>(null) }
-    var showExitConfirmation by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         setMiniGuideShortcut {
             if (!fullScreen || showMiniGuide || showExitConfirmation) {
@@ -206,11 +244,28 @@ private fun DreamcastApp(
                 pendingMinimize?.cancel()
                 pendingMinimize = null
                 lastBackAt = null
+                showPlaybackDiagnostics = false
                 showMiniGuide = true
                 true
             }
         }
-        onDispose { setMiniGuideShortcut { false } }
+        setDiagnosticsShortcut { toggle ->
+            if (!fullScreen || playing == null || showMiniGuide || showExitConfirmation) {
+                false
+            } else {
+                if (toggle) {
+                    pendingMinimize?.cancel()
+                    pendingMinimize = null
+                    lastBackAt = null
+                    showPlaybackDiagnostics = !showPlaybackDiagnostics
+                }
+                true
+            }
+        }
+        onDispose {
+            setMiniGuideShortcut { false }
+            setDiagnosticsShortcut { false }
+        }
     }
     val handleBack: (() -> Unit) -> Unit = { navigateBack ->
         val now = SystemClock.elapsedRealtime()
@@ -230,6 +285,8 @@ private fun DreamcastApp(
         else handleBack {
             if (showMiniGuide) {
                 showMiniGuide = false
+            } else if (showPlaybackDiagnostics) {
+                showPlaybackDiagnostics = false
             } else if (fullScreen) {
                 // Keep the video surface in place while a second Back press can still arrive.
                 pendingMinimize?.cancel()
@@ -254,21 +311,131 @@ private fun DreamcastApp(
         }
     }
 
-    fun tune(channel: Channel, record: Boolean = true) {
-        if (playing?.url == channel.url) return
+    fun stopPlayback() {
+        if (engine == PlaybackEngine.Vlc) {
+            vlc.stop()
+        } else {
+            player.stop()
+            player.clearMediaItems()
+        }
+    }
+
+    fun playbackPosition(): Long =
+        if (engine == PlaybackEngine.Vlc) vlc.position else player.currentPosition
+
+    fun startPlayback(channel: Channel, position: Long = 0) {
+        lastVideoFrame.set(0)
+        if (engine == PlaybackEngine.Vlc) {
+            vlc.play(channel, position, tvSettings)
+            return
+        }
         val builder = MediaItem.Builder().setUri(channel.url)
         if (channel.url.substringBefore("?").endsWith(".m3u8", ignoreCase = true)) {
             builder.setMimeType(MimeTypes.APPLICATION_M3U8)
         }
-        player.setMediaItem(builder.build())
+        player.stop()
+        player.setMediaItem(builder.build(), if (position > 0) position else C.TIME_UNSET)
         player.prepare()
         player.play()
+    }
+
+    fun tune(channel: Channel, record: Boolean = true) {
+        if (playing?.url == channel.url) return
+        if (channel.kind == MediaKind.Live) lastLiveChannel = channel
+        if (!foreground) return
+        startPlayback(channel)
         playing = channel
         val live = channel.kind == MediaKind.Live
         if (live) {
             recentlyWatched = (listOf(channel.url) + recentlyWatched.filterNot { it == channel.url }).take(50)
         }
-        if (record) recordLivePlayback(if (live) playbackId(channel.url) else null)
+        if (record && live) recordLivePlayback(playbackId(channel.url))
+    }
+
+    fun restartPlayback() {
+        val channel = playing ?: return
+        val position = if (channel.kind == MediaKind.Live) 0 else playbackPosition()
+        videoGeneration++
+        startPlayback(channel, position)
+    }
+
+    LaunchedEffect(tvSettings.playbackEngine) {
+        if (engine != tvSettings.playbackEngine) {
+            val channel = playing
+            val position = if (channel?.kind == MediaKind.Live) 0 else playbackPosition()
+            stopPlayback()
+            engine = tvSettings.playbackEngine
+            if (foreground && channel != null) startPlayback(channel, position)
+        }
+    }
+
+    DisposableEffect(lifecycle, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    foreground = true
+                    if (autoResume && playing == null) {
+                        lastLiveChannel?.let { tune(it, record = false) }
+                    }
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    foreground = false
+                    stopPlayback()
+                    playing = null
+                    pendingMinimize?.cancel()
+                    pendingMinimize = null
+                    lastBackAt = null
+                    showMiniGuide = false
+                    showPlaybackDiagnostics = false
+                    fullScreen = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(player, engine, playing?.url, foreground, tvSettings.autoReconnect) {
+        if (!foreground || !tvSettings.autoReconnect || playing?.kind != MediaKind.Live) return@LaunchedEffect
+        var position = playbackPosition()
+        var lastProgress = SystemClock.elapsedRealtime()
+        var stableSince = lastProgress
+        var retries = 0
+        while (isActive) {
+            delay(2_000)
+            val now = SystemClock.elapsedRealtime()
+            val nextPosition = playbackPosition()
+            val usingVlc = engine == PlaybackEngine.Vlc
+            val frame = lastVideoFrame.get()
+            val progressing = nextPosition != position && if (usingVlc) {
+                vlc.isPlaying
+            } else {
+                player.isPlaying &&
+                    (!player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) || (frame > 0 && now - frame < 12_000))
+            }
+            position = nextPosition
+            if (!usingVlc && !player.playWhenReady && player.playerError == null) {
+                lastProgress = now
+                stableSince = now
+            } else if (progressing) {
+                lastProgress = now
+                if (now - stableSince >= 30_000) retries = 0
+            } else {
+                stableSince = now
+                val failed = if (usingVlc) {
+                    vlc.state == R.string.player_diagnostics_error || vlc.state == R.string.player_diagnostics_ended
+                } else {
+                    player.playerError != null || player.playbackState == Player.STATE_ENDED
+                }
+                val timeout = if (failed) 4_000L else 16_000L
+                if (retries < 3 && now - lastProgress >= timeout) {
+                    retries++
+                    lastProgress = now
+                    restartPlayback()
+                }
+            }
+        }
     }
 
     fun applyCatalog(entries: List<Channel>, advertisedGuide: URL?, preserveSelection: Boolean) {
@@ -287,7 +454,6 @@ private fun DreamcastApp(
         }
         if (match != null && pendingLiveId == id && playing == null) {
             pendingLiveId = null
-            if (tab == startupTab.tab) tab = StartupPage.Live.tab
             group = match.group
             highlighted = match.url
             tune(match, record = false)
@@ -326,11 +492,11 @@ private fun DreamcastApp(
             if (entries.isEmpty()) throw IOException()
             applyCatalog(entries, snapshot.guideAddress?.let(::URL), preserveSelection = refresh)
             if (save && loadedPlaylist?.address != source.address) {
-                player.stop()
-                player.clearMediaItems()
+                stopPlayback()
                 playing = null
                 recentlyWatched = emptyList()
                 pendingLiveId = null
+                lastLiveChannel = null
             }
             loadedPlaylist = source
             nextRefreshAt = SystemClock.elapsedRealtime() + TimeUnit.HOURS.toMillis(6)
@@ -383,8 +549,7 @@ private fun DreamcastApp(
 
     LaunchedEffect(playlistPreferences) {
         val startup = settingsPreferences.settings.first()
-        startupTab = startup.startup
-        tab = startupTab.tab
+        tab = startup.startup.tab
         val saved = try {
             playlistPreferences.read()
         } catch (failure: Exception) {
@@ -398,7 +563,7 @@ private fun DreamcastApp(
         }
 
         // Route from the saved configuration before waiting for the provider.
-        pendingLiveId = saved.lastLiveId.takeIf { startup.autoResume && StartupPage.Live !in startup.hiddenTabs }
+        pendingLiveId = saved.lastLiveId.takeIf { startup.autoResume }
         nextRefreshAt = Long.MAX_VALUE
         loadedPlaylist = saved.source
         status = context.getString(R.string.playlist_startup_loading)
@@ -433,11 +598,33 @@ private fun DreamcastApp(
         }
     }
 
-    val videoSurface = remember(player) {
-        movableContentOf<Modifier> { modifier -> PlayerArea(player, modifier) }
+    val videoFit by rememberUpdatedState(tvSettings.videoFit)
+    val keepScreenOn = fullScreen && foreground && playing != null
+    DisposableEffect(window, keepScreenOn) {
+        if (keepScreenOn) window.addFlags(FLAG_KEEP_SCREEN_ON)
+        onDispose { if (keepScreenOn) window.clearFlags(FLAG_KEEP_SCREEN_ON) }
+    }
+    val movableVideo = remember(player) {
+        movableContentOf<Modifier, String?, Int> { modifier, stream, generation ->
+            // A new stream gets a fresh texture. Moving the same stream between
+            // layouts keeps its current surface.
+            key(stream, generation) { PlayerArea(player, videoFit, modifier) }
+        }
+    }
+    val videoSurface: @Composable (Modifier) -> Unit = { modifier ->
+        if (engine == PlaybackEngine.Vlc) {
+            AndroidView(
+                factory = ::VLCVideoLayout,
+                update = { vlc.attach(it, tvSettings) },
+                onRelease = vlc::detach,
+                modifier = modifier
+            )
+        } else {
+            movableVideo(modifier, playing?.url, videoGeneration)
+        }
     }
 
-    CompositionLocalProvider(LocalAppBack provides handleBack) {
+    CompositionLocalProvider(LocalAppBack provides handleBack, LocalRemoteCenterShortcut provides centerShortcut) {
     DreamcastTvTheme(visualSettings) {
         if (showExitConfirmation) {
             ExitConfirmation(onCancel = { showExitConfirmation = false }, onExit = onExit)
@@ -448,16 +635,10 @@ private fun DreamcastApp(
                 playing = playing != null,
                 video = videoSurface,
                 onFullScreen = { fullScreen = true },
-                onRestart = {
-                    player.seekToDefaultPosition()
-                    player.prepare()
-                    player.play()
-                },
+                onRestart = ::restartPlayback,
                 onStop = {
-                    player.stop()
-                    player.clearMediaItems()
+                    stopPlayback()
                     playing = null
-                    recordLivePlayback(null)
                 }
             )
         }
@@ -484,6 +665,12 @@ private fun DreamcastApp(
         ) {
             if (fullScreen) {
                 videoSurface(Modifier.fillMaxSize())
+                if (showPlaybackDiagnostics && !showMiniGuide) {
+                    PlaybackDiagnostics(
+                        player, lastVideoFrame, Modifier.align(Alignment.TopEnd).padding(24.dp),
+                        vlc = vlc.takeIf { engine == PlaybackEngine.Vlc }
+                    )
+                }
                 if (showMiniGuide) {
                     FullScreenMiniGuide(
                         channels = channels,
@@ -568,7 +755,8 @@ private fun DreamcastApp(
                             playingChannel = playing,
                             onGroup = { group = it },
                             onChannel = {
-                                if (highlighted == it.url) tune(it) else highlighted = it.url
+                                highlighted = it.url
+                                tune(it)
                             },
                             preview = preview
                         )
@@ -579,7 +767,6 @@ private fun DreamcastApp(
                             playlistCount = catalog.size,
                             playlistName = loadedPlaylist?.name,
                             busy = loading || restoring,
-                            playing = playing != null,
                             onPlaylistSetup = { playlistSetupOpen = true },
                             onRefresh = {
                                 loadedPlaylist?.let { source ->
@@ -597,7 +784,7 @@ private fun DreamcastApp(
                                 }
                                 cleared
                             },
-                            video = videoSurface,
+                            preview = preview,
                             appearanceSettings = {
                                 AppearanceDashboard(
                                     settings = tvSettings,
@@ -636,6 +823,8 @@ private fun DreamcastApp(
                                 )
                             }
                         )
+                    } else if (tab == "SportsZone") {
+                        SportsZonePanel(lifecycle, channels, programmes, playing?.url, preview) { tune(it) }
                     } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Column(
                             Modifier.weight(1f).fillMaxHeight().then(
@@ -643,22 +832,18 @@ private fun DreamcastApp(
                                     .padding(12.dp) else Modifier
                             )
                         ) {
-                            if (tab == "SportsZone") {
-                                SportsZonePanel(lifecycle, channels, playing?.url) { tune(it) }
-                            } else {
-                                val title = when (tab) {
-                                    "Movies" -> R.string.catalog_movies
-                                    "Series" -> R.string.catalog_series
-                                    else -> R.string.catalog_search
-                                }
-                                val entries = when (tab) {
-                                    "Movies" -> availableMedia[MediaKind.Movie].orEmpty()
-                                    "Series" -> availableMedia[MediaKind.Series].orEmpty()
-                                    else -> searchableCatalog
-                                }
-                                catalogState.SaveableStateProvider(title) {
-                                    CatalogPanel(title, entries, playing?.url) { tune(it) }
-                                }
+                            val title = when (tab) {
+                                "Movies" -> R.string.catalog_movies
+                                "Series" -> R.string.catalog_series
+                                else -> R.string.catalog_search
+                            }
+                            val entries = when (tab) {
+                                "Movies" -> availableMedia[MediaKind.Movie].orEmpty()
+                                "Series" -> availableMedia[MediaKind.Series].orEmpty()
+                                else -> searchableCatalog
+                            }
+                            catalogState.SaveableStateProvider(title) {
+                                CatalogPanel(title, entries, playing?.url) { tune(it) }
                             }
                         }
                         Box(Modifier.width(290.dp)) { preview() }
@@ -734,15 +919,23 @@ private fun SharedPreview(
 }
 
 @Composable
-private fun PlayerArea(player: ExoPlayer, modifier: Modifier = Modifier) {
+private fun PlayerArea(player: ExoPlayer, videoFit: VideoFit, modifier: Modifier = Modifier) {
     AndroidView(
         factory = { context ->
             (android.view.LayoutInflater.from(context)
                 .inflate(R.layout.dreamcast_video_player, null) as PlayerView).apply {
+                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                 this.player = player
             }
         },
-        update = { view -> view.player = player },
+        update = { view ->
+            view.player = player
+            view.resizeMode = when (videoFit) {
+                VideoFit.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                VideoFit.Fill -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                VideoFit.Zoom -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            }
+        },
         onRelease = { view -> view.player = null },
         modifier = modifier
     )

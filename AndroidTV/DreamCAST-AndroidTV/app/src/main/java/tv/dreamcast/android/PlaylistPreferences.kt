@@ -135,11 +135,11 @@ internal class PlaylistPreferences(private val context: Context) {
 }
 
 @Synchronized
-private fun encryptionKey(): SecretKey {
+internal fun encryptionKey(alias: String = keyAlias): SecretKey {
     val keyStore = KeyStore.getInstance(keyStoreProvider).apply { load(null) }
-    (keyStore.getKey(keyAlias, null) as? SecretKey)?.let { return it }
+    (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
     val parameters = KeyGenParameterSpec.Builder(
-        keyAlias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
     ).setKeySize(256)
         .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
         .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)

@@ -1,4 +1,5 @@
 import java.awt.RenderingHints
+import java.net.URI
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import org.gradle.api.tasks.PathSensitivity
@@ -42,6 +43,16 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val sportsDbProxyUrl = providers.gradleProperty("sportsDbProxyUrl")
+    .orElse(providers.environmentVariable("SPORTSDB_PROXY_URL"))
+    .map { value ->
+        if (value.isBlank()) return@map ""
+        val url = URI(value.trim())
+        require(url.scheme == "https" && url.host != null && url.userInfo == null &&
+            url.query == null && url.fragment == null) { "The SportsZone proxy must be an HTTPS URL without credentials, a query, or a fragment." }
+        url.toASCIIString().trimEnd('/')
+    }.orElse("https://dreamcast-sports-proxy.onrender.com")
+
 android {
     namespace = "tv.dreamcast.android"
     compileSdk = 35
@@ -49,8 +60,9 @@ android {
         applicationId = "tv.dreamcast.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 6
+        versionName = "0.1.5"
+        buildConfigField("String", "SPORTSDB_PROXY_URL", "\"${sportsDbProxyUrl.get()}\"")
     }
     buildTypes {
         release { isMinifyEnabled = false }
@@ -59,7 +71,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 androidComponents {
     onVariants { variant ->
@@ -84,5 +99,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("org.videolan.android:libvlc-all:3.6.5")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
