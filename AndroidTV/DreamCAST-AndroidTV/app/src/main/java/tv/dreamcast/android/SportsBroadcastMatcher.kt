@@ -4,6 +4,8 @@ import java.text.Normalizer
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.LocalTime
 import java.time.OffsetTime
 import java.time.ZoneOffset
@@ -72,7 +74,20 @@ internal fun matchingBroadcastChannels(broadcasters: List<String>, channels: Lis
 }
 
 internal fun SportsEvent.kickoffInstant(): Instant? {
-    if (time.isBlank() || status.equals("TBD", ignoreCase = true)) return null
+    if (status.equals("TBD", ignoreCase = true)) return null
+    if (timestamp.isNotBlank()) {
+        val dateTime = timestamp.replace(' ', 'T')
+        try {
+            return OffsetDateTime.parse(dateTime).toInstant()
+        } catch (_: DateTimeParseException) {
+            try {
+                return LocalDateTime.parse(dateTime).toInstant(ZoneOffset.UTC)
+            } catch (_: DateTimeParseException) {
+                // Fall back to the split UTC date and time fields.
+            }
+        }
+    }
+    if (time.isBlank()) return null
     return try {
         val kickoff = try {
             OffsetTime.parse(time)

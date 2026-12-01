@@ -10,8 +10,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Slider
@@ -20,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +38,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -283,16 +297,6 @@ internal fun AppearanceSettings(
     onGlass: (Boolean) -> Unit,
     onTransparency: (Float) -> Unit
 ) {
-    Text(stringResource(R.string.appearance_accent), color = TextWhite)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(TvAccent.entries, key = { it.name }) { choice ->
-            TvFilterChip(
-                selected = appearance.accent == choice,
-                onClick = { onAccent(choice) },
-                label = { Text(stringResource(choice.label), maxLines = 1) }
-            )
-        }
-    }
     Text(stringResource(R.string.appearance_display_mode), color = TextWhite)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (mode in TvDisplayMode.entries) {
@@ -302,6 +306,47 @@ internal fun AppearanceSettings(
                 label = { Text(stringResource(mode.label), maxLines = 1) },
                 modifier = Modifier.weight(1f)
             )
+        }
+    }
+    var accentMenuOpen by remember { mutableStateOf(false) }
+    var accentMenuWidth by remember { mutableStateOf(0) }
+    val accentFocus = remember { FocusRequester() }
+    Box {
+        TvActionButton(
+            onClick = { accentMenuOpen = true },
+            modifier = Modifier.fillMaxWidth().onSizeChanged { accentMenuWidth = it.width },
+            contentPadding = PaddingValues(horizontal = 12.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.appearance_accent), Modifier.weight(1f))
+                Box(Modifier.size(12.dp).background(appearance.accent.color, CircleShape))
+                Text(stringResource(appearance.accent.label), maxLines = 1)
+                Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        }
+        DropdownMenu(
+            expanded = accentMenuOpen,
+            onDismissRequest = { accentMenuOpen = false },
+            modifier = Modifier.width(with(LocalDensity.current) { accentMenuWidth.toDp() })
+        ) {
+            for (choice in TvAccent.entries) {
+                val selected = choice == appearance.accent
+                DropdownMenuItem(
+                    text = { Text(stringResource(choice.label)) },
+                    leadingIcon = { Box(Modifier.size(14.dp).background(choice.color, CircleShape)) },
+                    trailingIcon = { if (selected) Icon(Icons.Default.Check, contentDescription = null) },
+                    modifier = (if (selected) Modifier.focusRequester(accentFocus) else Modifier).tvControlFocus(),
+                    onClick = {
+                        accentMenuOpen = false
+                        onAccent(choice)
+                    }
+                )
+                if (selected) LaunchedEffect(Unit) { accentFocus.requestFocus() }
+            }
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

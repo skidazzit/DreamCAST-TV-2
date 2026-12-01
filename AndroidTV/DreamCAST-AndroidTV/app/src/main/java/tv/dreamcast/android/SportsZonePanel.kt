@@ -1,5 +1,10 @@
 package tv.dreamcast.android
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -51,7 +56,9 @@ internal fun SportsZonePanel(
     onPlay: (Channel) -> Unit
 ) {
     val feedState = rememberSaveableStateHolder()
-    var date by remember { mutableStateOf(LocalDate.now()) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    var chosenDate by remember { mutableStateOf<LocalDate?>(null) }
+    val date = chosenDate ?: today
     val feeds = remember { mutableStateMapOf<LocalDate, SportsFeedSnapshot>() }
     val feed = feeds[date]
     val events = feed?.events
@@ -62,6 +69,7 @@ internal fun SportsZonePanel(
     val preferences = remember(context) { SportsZonePreferences(context) }
     val personalApiKey by preferences.personalApiKey.collectAsState(initial = null)
     val api = remember(personalApiKey) { SportsSchedule(personalApiKey) }
+    var manualRefreshPending by remember(date, api) { mutableStateOf(false) }
     val settings by preferences.settings.collectAsState(initial = SportsZoneSettings())
     var settingsOpen by remember { mutableStateOf(false) }
     var catalogSports by remember { mutableStateOf(emptyList<String>()) }
@@ -74,12 +82,24 @@ internal fun SportsZonePanel(
         if (sport !in settings.followed) sport = null
     }
 
+    val requestRefresh = {
+        if (!refreshing && !manualRefreshPending) {
+            manualRefreshPending = true
+            retry++
+        }
+    }
+    val refreshStatus = sportsFeedStatus(feed, refreshing, feedFailed)
+
     LaunchedEffect(lifecycle, api, date, retry) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (isActive) {
+                today = LocalDate.now()
+                if (chosenDate == null && date != today) break
                 refreshing = true
+                val forceLiveRefresh = manualRefreshPending
+                manualRefreshPending = false
                 try {
-                    val fetched = api.events(date)
+                    val fetched = api.events(date, forceLiveRefresh = forceLiveRefresh)
                     val previous = feeds[date]?.events.orEmpty().associateBy { it.id }
                     val updated = fetched.map { fresh ->
                         previous[fresh.id]?.takeIf { it.final && !fresh.final } ?: fresh
@@ -152,7 +172,14 @@ internal fun SportsZonePanel(
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.sports_settings), color = TextWhite, fontWeight = FontWeight.Bold, fontSize = 26.sp)
-                        SportsZoneSettingsPanel(api, preferences, settings, sports) { if (it.isNotEmpty()) catalogSports = it }
+                        SportsZoneSettingsPanel(
+                            api, preferences, settings, sports,
+                            date = date,
+                            refreshStatus = refreshStatus,
+                            refreshing = refreshing,
+                            onRefresh = requestRefresh,
+                            onSportsLoaded = { if (it.isNotEmpty()) catalogSports = it }
+                        )
                     }
                     previewPane()
                 }
@@ -165,10 +192,13 @@ internal fun SportsZonePanel(
                         sport = sport,
                         refreshing = refreshing,
                         failed = feedFailed,
-                        onDate = { date = it },
-                        onRefresh = { if (!refreshing) retry++ },
+                        onDate = { chosenDate = it.takeUnless { it == today } },
+                        onRefresh = requestRefresh,
                         preview = previewPane,
-                        onEvent = { selected = it }
+                        onEvent = { fixture ->
+                            if (fixture.final) openSportsHighlights(context, fixture, date)
+                            else selected = fixture
+                        }
                     )
                 }
             }
@@ -183,6 +213,23 @@ internal fun SportsZonePanel(
             onPlay = onPlay
         )
     }
+}
+
+private fun openSportsHighlights(context: Context, event: SportsEvent, date: LocalDate) {
+    val query = listOf(event.name, event.league, date.toString(), "highlights")
+        .filter(String::isNotBlank).joinToString(" ")
+    val uri = Uri.parse("https://www.youtube.com/results").buildUpon()
+        .appendQueryParameter("search_query", query)
+        .build()
+    for (packageName in listOf("com.google.android.youtube.tv", "com.google.android.youtube", null)) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(packageName))
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Try the next YouTube app or the device's browser.
+        }
+    }
+    Toast.makeText(context, R.string.sports_highlights_unavailable, Toast.LENGTH_LONG).show()
 }
 
 @Composable

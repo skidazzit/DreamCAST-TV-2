@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -58,6 +59,19 @@ import java.time.format.FormatStyle
 internal val sportsPreviewWidth = 290.dp
 
 internal data class SportsFeedSnapshot(val events: List<SportsEvent>, val updated: Instant)
+
+@Composable
+internal fun sportsFeedStatus(feed: SportsFeedSnapshot?, refreshing: Boolean, failed: Boolean): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val timeFormat = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).withLocale(locale) }
+    return when {
+        refreshing -> stringResource(R.string.sports_feed_refreshing)
+        failed && feed != null -> stringResource(R.string.sports_feed_stale)
+        failed -> stringResource(R.string.sports_unavailable)
+        feed != null -> stringResource(R.string.sports_feed_updated, timeFormat.format(feed.updated.atZone(ZoneId.systemDefault())))
+        else -> stringResource(R.string.sports_loading)
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,7 +91,15 @@ internal fun SportsEventFeed(
     var league by rememberSaveable(date, sport) { mutableStateOf<String?>(null) }
     var choosingLeague by remember { mutableStateOf(false) }
     val leagues = events.map { it.league }.filter(String::isNotBlank).distinct().sorted()
-    val leagueEvents = events.filter { league == null || it.league == league }
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(15_000)
+            value = Instant.now()
+        }
+    }
+    val leagueEvents = remember(events, league, now) {
+        events.filter { league == null || it.league == league }.map { it.withKickoffStatus(now) }
+    }
     val groups = leagueEvents.groupBy { it.phase }
     val locale = LocalConfiguration.current.locales[0]
     val timeFormat = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
@@ -109,14 +131,7 @@ internal fun SportsEventFeed(
         )
     }
 
-    val status = when {
-        refreshing && feed == null -> stringResource(R.string.sports_loading)
-        refreshing -> stringResource(R.string.sports_feed_refreshing)
-        failed && feed != null -> stringResource(R.string.sports_feed_stale)
-        failed -> stringResource(R.string.sports_unavailable)
-        feed != null -> stringResource(R.string.sports_feed_updated, timeFormat.format(feed.updated.atZone(ZoneId.systemDefault())))
-        else -> stringResource(R.string.sports_loading)
-    }
+    val status = sportsFeedStatus(feed, refreshing, failed)
     val orderedPhases = SportsPhase.entries.filter { !groups[it].isNullOrEmpty() }
     val scoreboards = remember(leagueEvents) {
         leagueEvents.filter { it.league.isNotBlank() }
@@ -127,7 +142,7 @@ internal fun SportsEventFeed(
             .groupBy { it.key.first }
     }
 
-    val topShelves = orderedPhases.filter { it == SportsPhase.Live || it == SportsPhase.Upcoming }
+    val topShelves = orderedPhases.filter { it == SportsPhase.Live || it == SportsPhase.AwaitingUpdate || it == SportsPhase.Upcoming }
     val bottomShelves = orderedPhases.filter { it == SportsPhase.Finished || it == SportsPhase.Other }
     val sections = listOf("dashboard") + topShelves.map { it.name } +
         scoreboards.keys.map { "scoreboards:$it" } + bottomShelves.map { it.name }
@@ -187,7 +202,8 @@ internal fun SportsEventFeed(
                             ) {
                                 SportsFeedPill(league ?: stringResource(R.string.sports_all_leagues), Icons.Default.ExpandMore,
                                     enabled = leagues.isNotEmpty() || league != null) { choosingLeague = true }
-                                SportsFeedPill(stringResource(R.string.sports_feed_refresh), Icons.Default.Refresh, onClick = onRefresh)
+                                SportsFeedPill(stringResource(R.string.sports_feed_refresh), Icons.Default.Refresh,
+                                    enabled = !refreshing, onClick = onRefresh)
                                 listOf(
                                     today.minusDays(1) to R.string.sports_yesterday,
                                     today to R.string.sports_today,
@@ -509,7 +525,7 @@ private fun SportsTeamBadge(url: String?, size: Int, onSwatch: ((Color?) -> Unit
 
 @Composable
 private fun sportsScore(event: SportsEvent): String? =
-    if (event.phase != SportsPhase.Upcoming && event.homeScore.isNotBlank() && event.awayScore.isNotBlank()) {
+    if ((event.phase == SportsPhase.Live || event.final) && event.homeScore.isNotBlank() && event.awayScore.isNotBlank()) {
         stringResource(R.string.sports_score, event.homeScore, event.awayScore)
     } else null
 

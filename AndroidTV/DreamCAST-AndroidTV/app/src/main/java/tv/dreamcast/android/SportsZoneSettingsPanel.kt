@@ -28,6 +28,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.IOException
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
 import org.json.JSONException
 
@@ -37,6 +44,10 @@ internal fun SportsZoneSettingsPanel(
     preferences: SportsZonePreferences,
     settings: SportsZoneSettings,
     sports: List<String>,
+    date: LocalDate,
+    refreshStatus: String,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
     onSportsLoaded: (List<String>) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -167,7 +178,7 @@ internal fun SportsZoneSettingsPanel(
                 api.usesPremium -> R.string.sports_api_premium
                 else -> R.string.sports_api_free
             }
-            SportsConnectionCard(tier, connection) { check++ }
+            SportsConnectionCard(tier, connection, date, refreshStatus, refreshing, onRefresh) { check++ }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TvActionButton(onClick = {
                     saveFailed = false
@@ -250,7 +261,15 @@ internal fun SportsZoneSettingsPanel(
 }
 
 @Composable
-private fun SportsConnectionCard(tier: Int, connection: Int, onTest: () -> Unit) {
+private fun SportsConnectionCard(
+    tier: Int,
+    connection: Int,
+    date: LocalDate,
+    refreshStatus: String,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onTest: () -> Unit
+) {
     val palette = LocalTvPalette.current
     val shape = RoundedCornerShape(14.dp)
     val checking = connection == R.string.sports_api_checking
@@ -280,6 +299,18 @@ private fun SportsConnectionCard(tier: Int, connection: Int, onTest: () -> Unit)
             TvActionButton(onClick = onTest, enabled = !checking) {
                 Text(stringResource(R.string.sports_test_connection), fontSize = 12.sp, maxLines = 1)
             }
+        }
+        val locale = LocalConfiguration.current.locales[0]
+        val dateFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+        Text(
+            stringResource(R.string.sports_feed_date_status, dateFormat.format(date), refreshStatus),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = TextGrey, fontSize = 12.sp, lineHeight = 16.sp
+        )
+        TvActionButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.sports_refresh_api), fontSize = 12.sp)
         }
     }
 }

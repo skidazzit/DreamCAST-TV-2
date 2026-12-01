@@ -78,6 +78,7 @@
     <string name="sports_yesterday">Yesterday</string>
     <string name="sports_tomorrow">Tomorrow</string>
     <string name="sports_phase_live">Live</string>
+    <string name="sports_pending_live_status">Awaiting live update</string>
     <string name="sports_happening_now">Happening Now</string>
     <string name="sports_coming_up">Coming Up</string>
     <string name="sports_scoreboards">%1$s scoreboards</string>
@@ -89,6 +90,8 @@
     <string name="sports_all_leagues">All leagues</string>
     <string name="sports_filter_league">Filter by league</string>
     <string name="sports_feed_refresh">Refresh</string>
+    <string name="sports_highlights_unavailable">Install YouTube or a browser to search for match highlights.</string>
+    <string name="sports_refresh_api">Refresh events from TheSportsDB</string>
     <string name="sports_feed_refreshing">Refreshing…</string>
     <string name="sports_feed_updated">Updated %1$s</string>
     <string name="sports_feed_date_status">%1$s · %2$s</string>
