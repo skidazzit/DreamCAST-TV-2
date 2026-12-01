@@ -475,12 +475,10 @@ struct LumeApp: App {
                     // syncs, iCloud imports and browsing like the indexer.
                     AddedDateNormalization.runIfNeeded(container: catalogContainer)
 
-                    // Refresh the TV guide on its own schedule. No-ops when no
-                    // guide is due yet, and stands aside while a playlist sync
-                    // is queued or running — the deferred refresh runs once
-                    // nothing is pending (see `EPGRefreshGate`).
+                    #if !os(iOS)
                     EPGSyncService.shared.configure(container: catalogContainer)
                     EPGSyncService.shared.syncIfDue()
+                    #endif
 
                     // Seed the widget / Top Shelf snapshot once services are up
                     // (after profile bootstrap, so the catalog is profile-scoped).
