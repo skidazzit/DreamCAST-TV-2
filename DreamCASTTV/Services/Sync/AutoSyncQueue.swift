@@ -45,6 +45,15 @@ final class AutoSyncQueue {
         coverPlaylist != nil || backgroundPlaylist != nil || !pending.isEmpty
     }
 
+    /// Record launch attempts in the same retry window as scheduled refreshes.
+    func refreshForLaunch(_ members: [Playlist], container: ModelContainer) async {
+        for playlist in members where playlist.syncEnabled {
+            guard !Task.isCancelled else { return }
+            await AutoSync.syncInBackground(playlist, container: container)
+            attemptedAt[playlist.id] = Date()
+        }
+    }
+
     /// Enqueues every due playlist and starts the first one — the playlists on
     /// screen, plus any the viewer just added (see `AutoSync.shouldSync`).
     /// Covers the never-synced first launch (where `lastSyncDate == nil` makes a

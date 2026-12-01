@@ -96,6 +96,14 @@ final class EPGSyncService {
         self.container = container
     }
 
+    /// Consume the refresh owed by all launch imports, including an offline attempt.
+    func finishLaunchRefresh() async {
+        didRefreshForSubtitles = true
+        gate.owe()
+        setAutoSyncQueued(false)
+        while let current = task { await current.value }
+    }
+
     /// Manual trigger (settings "Sync Now"): refreshes now regardless of the
     /// schedule or any in-flight content sync.
     func syncNow() {
