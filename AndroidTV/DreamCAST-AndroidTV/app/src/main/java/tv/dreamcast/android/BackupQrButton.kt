@@ -4,20 +4,29 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -56,6 +65,8 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
     val handleBack = LocalAppBack.current
     var transfer by remember { mutableStateOf<BackupLanTransfer?>(null) }
     var password by remember { mutableStateOf("") }
+    var editingPassword by remember { mutableStateOf(false) }
+    val finishPasswordEntry = { editingPassword = false }
     var pending by remember { mutableStateOf<ByteArray?>(null) }
     var options by remember { mutableStateOf<List<PortableRestore>>(emptyList()) }
     var selected by remember { mutableStateOf<PortableRestore?>(null) }
@@ -72,6 +83,7 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
     }
 
     fun runTransferAction(action: suspend () -> Unit) {
+        finishPasswordEntry()
         busy = true
         notice = null
         scope.launch {
@@ -118,8 +130,11 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
         }
     }
 
+    val passwordField: @Composable () -> Unit = {
+        BackupPassword(password, editingPassword, !busy, { editingPassword = true }, finishPasswordEntry) { password = it }
+    }
     AlertDialog(
-        onDismissRequest = { handleBack(close) },
+        onDismissRequest = { if (editingPassword) finishPasswordEntry() else handleBack(close) },
         title = {
             DialogCenterShortcut()
             Text(stringResource(R.string.backup_qr_title))
@@ -148,7 +163,7 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                     }
                     pending != null -> {
                         Text(stringResource(R.string.backup_qr_received))
-                        BackupPassword(password) { password = it }
+                        passwordField()
                     }
                     session != null -> {
                         val image = remember(session.url) { backupQr(session.url) }
@@ -158,7 +173,7 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                     }
                     else -> {
                         Text(stringResource(if (allowDownload) R.string.backup_qr_start_detail else R.string.backup_qr_restore_detail))
-                        if (allowDownload) BackupPassword(password) { password = it }
+                        if (allowDownload) passwordField()
                     }
                 }
                 notice?.let { SettingsNotice(it) }
@@ -168,10 +183,17 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
             TvActionButton(onClick = close, enabled = !busy) { Text(stringResource(R.string.clock_cancel)) }
         },
         confirmButton = {
+            val keyboard = LocalSoftwareKeyboardController.current
+            val focus = LocalFocusManager.current
+            fun submit(action: suspend () -> Unit) {
+                keyboard?.hide()
+                focus.clearFocus(force = true)
+                runTransferAction(action)
+            }
             when {
                 selected != null -> TvActionButton(enabled = !busy, onClick = {
                     val choice = selected ?: return@TvActionButton
-                    runTransferAction {
+                    submit {
                         val restoredPlaylist = preferences.restoreJson(choice.json, choice.appleFavorites)
                         val message = if (!restoredPlaylist && !allowDownload) R.string.backup_restored_settings_only
                             else R.string.settings_restored
@@ -181,7 +203,7 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                 }) { Text(stringResource(R.string.settings_restore_action)) }
                 pending != null && options.isEmpty() -> TvActionButton(enabled = !busy, onClick = {
                     val data = pending ?: return@TvActionButton
-                    runTransferAction {
+                    submit {
                         val current = preferences.backupJson(includeSportsKey = true)
                         val decoded = withContext(Dispatchers.Default) { PortableBackup.decrypt(data, password, current) }
                         password = ""
@@ -193,7 +215,7 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                 session == null -> TvActionButton(
                     enabled = !busy && (!allowDownload || password.codePointCount(0, password.length) >= 8),
                     onClick = {
-                        runTransferAction {
+                        submit {
                             val settings = if (allowDownload) preferences.backupJson(includeSportsKey = true) else null
                             val secret = password
                             var created: BackupLanTransfer? = null
@@ -218,16 +240,64 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
 }
 
 @Composable
-private fun BackupPassword(password: String, change: (String) -> Unit) {
-    OutlinedTextField(
-        value = password,
-        onValueChange = change,
-        singleLine = true,
-        label = { Text(stringResource(R.string.backup_qr_password)) },
-        modifier = Modifier.fillMaxWidth().tvControlFocus(),
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-    )
+private fun BackupPassword(
+    password: String,
+    editing: Boolean,
+    enabled: Boolean,
+    onEdit: () -> Unit,
+    onDone: () -> Unit,
+    change: (String) -> Unit
+) {
+    val fieldFocus = remember { FocusRequester() }
+    val buttonFocus = remember { FocusRequester() }
+    var restoreButtonFocus by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val finishEditing = {
+        keyboard?.hide()
+        focus.clearFocus(force = true)
+        onDone()
+    }
+
+    if (editing) {
+        OutlinedTextField(
+            value = password,
+            onValueChange = change,
+            singleLine = true,
+            label = { Text(stringResource(R.string.backup_qr_password)) },
+            modifier = Modifier.fillMaxWidth().focusRequester(fieldFocus).tvControlFocus(),
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { finishEditing() })
+        )
+        val density = LocalDensity.current
+        val ime = WindowInsets.ime
+        LaunchedEffect(fieldFocus) {
+            restoreButtonFocus = true
+            fieldFocus.requestFocus()
+            keyboard?.show()
+            var wasVisible = false
+            snapshotFlow { ime.getBottom(density) > 0 }.collect { visible ->
+                if (wasVisible && !visible) finishEditing()
+                wasVisible = visible
+            }
+        }
+    } else {
+        TvActionButton(
+            onClick = onEdit,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().focusRequester(buttonFocus)
+        ) {
+            Text(stringResource(R.string.backup_qr_password))
+            if (password.isNotEmpty()) Text("  ••••••••")
+        }
+        LaunchedEffect(enabled) {
+            if (enabled && restoreButtonFocus) {
+                restoreButtonFocus = false
+                buttonFocus.requestFocus()
+            }
+        }
+    }
 }
 
 private fun backupQr(url: String): androidx.compose.ui.graphics.ImageBitmap {
