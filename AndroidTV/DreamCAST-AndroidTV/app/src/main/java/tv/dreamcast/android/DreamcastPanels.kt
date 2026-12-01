@@ -364,7 +364,7 @@ internal fun DreamcastSettings(
 private data class SettingPicker(val title: Int, val options: List<SettingOption>)
 private data class SettingOption(val label: String, val selected: Boolean, val select: () -> Unit)
 
-private suspend fun fileResult(success: Int, missing: Int, operation: suspend () -> Unit): Int = try {
+internal suspend fun fileResult(success: Int, missing: Int, operation: suspend () -> Unit): Int = try {
     operation()
     success
 } catch (_: FileNotFoundException) {
@@ -380,7 +380,7 @@ private suspend fun fileResult(success: Int, missing: Int, operation: suspend ()
 }
 
 @Composable
-private fun SettingsNotice(message: Int) {
+internal fun SettingsNotice(message: Int) {
     val palette = LocalTvPalette.current
     val shape = RoundedCornerShape(8.dp)
     Text(

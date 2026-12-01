@@ -40,6 +40,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -611,14 +621,16 @@ private fun DreamcastApp(
             key(stream, generation) { PlayerArea(player, videoFit, modifier) }
         }
     }
+    var vlcAnchor by remember { mutableStateOf<Pair<Any, Rect>?>(null) }
     val videoSurface: @Composable (Modifier) -> Unit = { modifier ->
         if (engine == PlaybackEngine.Vlc) {
-            AndroidView(
-                factory = ::VLCVideoLayout,
-                update = { vlc.attach(it, tvSettings) },
-                onRelease = vlc::detach,
-                modifier = modifier
-            )
+            val anchor = remember { Any() }
+            DisposableEffect(anchor) {
+                onDispose { if (vlcAnchor?.first === anchor) vlcAnchor = null }
+            }
+            Box(modifier.onGloballyPositioned { coordinates ->
+                vlcAnchor = anchor to coordinates.boundsInRoot()
+            })
         } else {
             movableVideo(modifier, playing?.url, videoGeneration)
         }
@@ -654,6 +666,8 @@ private fun DreamcastApp(
                 restoring = false,
                 loading = loading,
                 status = status,
+                backupPreferences = settingsPreferences.takeIf { loadedPlaylist == null },
+                onSettingsRestored = { tab = it.startup.tab },
                 onDismiss = if (loadedPlaylist != null) ({ playlistSetupOpen = false }) else null,
                 onLoad = { source -> scope.launch { loadPlaylist(source, refresh = false, save = true) } }
             )
@@ -663,28 +677,54 @@ private fun DreamcastApp(
             modifier = Modifier.fillMaxSize()
                 .then(if (fullScreen) Modifier.background(Color.Black) else Modifier.tvWallpaper(palette))
         ) {
-            if (fullScreen) {
-                videoSurface(Modifier.fillMaxSize())
-                if (showPlaybackDiagnostics && !showMiniGuide) {
-                    PlaybackDiagnostics(
-                        player, lastVideoFrame, Modifier.align(Alignment.TopEnd).padding(24.dp),
-                        vlc = vlc.takeIf { engine == PlaybackEngine.Vlc }
+            if (engine == PlaybackEngine.Vlc) {
+                val bounds = vlcAnchor?.second
+                val density = LocalDensity.current
+                // Keep the TextureView attached while tab content is laid out or scrolled away.
+                val placement = if (fullScreen) {
+                    Modifier.fillMaxSize()
+                } else if (bounds != null && bounds.width > 0 && bounds.height > 0) {
+                    val inset = with(density) { 1.dp.toPx() }
+                    Modifier.offset {
+                        IntOffset((bounds.left + inset).roundToInt(), (bounds.top + inset).roundToInt())
+                    }.requiredSize(
+                        with(density) { (bounds.width - 2 * inset).coerceAtLeast(1f).toDp() },
+                        with(density) { (bounds.height - 2 * inset).coerceAtLeast(1f).toDp() }
                     )
+                } else {
+                    Modifier.size(width = 160.dp, height = 90.dp).alpha(0f)
                 }
-                if (showMiniGuide) {
-                    FullScreenMiniGuide(
-                        channels = channels,
-                        programmes = programmes,
-                        recentlyWatched = recentlyWatched,
-                        playing = playing,
-                        initialGroup = playing?.takeIf { it.kind == MediaKind.Live }?.group ?: group,
-                        onTune = { channel ->
-                            group = channel.group
-                            highlighted = channel.url
-                            tune(channel)
-                            showMiniGuide = false
-                        }
-                    )
+                AndroidView(
+                    factory = ::VLCVideoLayout,
+                    update = { vlc.attach(it, tvSettings) },
+                    onRelease = vlc::detach,
+                    modifier = placement.zIndex(1f).alpha(if (playing != null) 1f else 0f)
+                )
+            }
+            if (fullScreen) {
+                if (engine != PlaybackEngine.Vlc) videoSurface(Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().zIndex(2f)) {
+                    if (showPlaybackDiagnostics && !showMiniGuide) {
+                        PlaybackDiagnostics(
+                            player, lastVideoFrame, Modifier.align(Alignment.TopEnd).padding(24.dp),
+                            vlc = vlc.takeIf { engine == PlaybackEngine.Vlc }
+                        )
+                    }
+                    if (showMiniGuide) {
+                        FullScreenMiniGuide(
+                            channels = channels,
+                            programmes = programmes,
+                            recentlyWatched = recentlyWatched,
+                            playing = playing,
+                            initialGroup = playing?.takeIf { it.kind == MediaKind.Live }?.group ?: group,
+                            onTune = { channel ->
+                                group = channel.group
+                                highlighted = channel.url
+                                tune(channel)
+                                showMiniGuide = false
+                            }
+                        )
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(20.dp)) {

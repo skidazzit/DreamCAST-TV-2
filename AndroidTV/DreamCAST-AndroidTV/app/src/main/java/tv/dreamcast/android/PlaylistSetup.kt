@@ -1,5 +1,9 @@
 package tv.dreamcast.android
 
+import android.content.ActivityNotFoundException
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -39,6 +45,8 @@ import androidx.compose.ui.window.PopupProperties
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLEncoder
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 internal fun httpPlaylistUri(address: String): URI? {
     val uri = try { URI(address.trim()) } catch (_: URISyntaxException) { return null }
@@ -69,11 +77,105 @@ internal fun xtreamGuideAddress(address: String): String? {
 }
 
 @Composable
+private fun SetupBackupRestore(
+    preferences: TvSettingsPreferences,
+    enabled: Boolean,
+    onRestored: (TvSettings) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val handleBack = LocalAppBack.current
+    var choosingBackup by remember { mutableStateOf(false) }
+    var restoringBackup by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<Int?>(null) }
+
+    fun restore(success: Int, missing: Int = R.string.settings_file_error, operation: suspend () -> Unit) {
+        if (restoringBackup) return
+        choosingBackup = false
+        restoringBackup = true
+        notice = R.string.settings_restore_progress
+        scope.launch {
+            try {
+                val result = fileResult(success, missing, operation)
+                notice = result
+                if (result == success) onRestored(preferences.settings.first())
+            } finally {
+                restoringBackup = false
+            }
+        }
+    }
+
+    fun restoreDownloads() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            restore(R.string.settings_imported_downloads, R.string.settings_no_download_backup) {
+                preferences.importFromDownloads()
+            }
+        } else {
+            notice = R.string.settings_no_file_picker
+        }
+    }
+
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) notice = R.string.settings_import_cancelled
+        else restore(R.string.settings_restored) { preferences.restore(uri) }
+    }
+
+    TvActionButton(onClick = { choosingBackup = true }, enabled = enabled && !restoringBackup) {
+        Text(stringResource(R.string.setup_restore_backup))
+    }
+    notice?.let { SettingsNotice(it) }
+
+    if (choosingBackup) {
+        val dismiss = { choosingBackup = false }
+        AlertDialog(
+            onDismissRequest = { handleBack(dismiss) },
+            title = {
+                DialogCenterShortcut()
+                Text(stringResource(R.string.setup_restore_backup))
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.setup_restore_backup_detail))
+                    TvActionButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            dismiss()
+                            try {
+                                openBackup.launch(arrayOf("application/json", "text/plain"))
+                            } catch (_: ActivityNotFoundException) {
+                                restoreDownloads()
+                            }
+                        }
+                    ) { Text(stringResource(R.string.settings_import_backup)) }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        TvActionButton(onClick = ::restoreDownloads, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.settings_import_downloads))
+                        }
+                    }
+                    TvActionButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            restore(R.string.settings_restored_device, R.string.settings_no_backup) {
+                                preferences.restoreOnDevice()
+                            }
+                        }
+                    ) { Text(stringResource(R.string.settings_restore_device)) }
+                }
+            },
+            confirmButton = {
+                TvActionButton(onClick = dismiss) { Text(stringResource(R.string.clock_cancel)) }
+            }
+        )
+    }
+}
+
+@Composable
 internal fun PlaylistSetup(
     directory: XtreamProviders,
     restoring: Boolean,
     loading: Boolean,
     status: String,
+    backupPreferences: TvSettingsPreferences?,
+    onSettingsRestored: (TvSettings) -> Unit,
     onDismiss: (() -> Unit)?,
     onLoad: (PlaylistSource) -> Unit
 ) {
@@ -122,6 +224,9 @@ internal fun PlaylistSetup(
             Text(stringResource(R.string.setup_add_playlist), style = MaterialTheme.typography.headlineLarge)
             Text(stringResource(R.string.setup_connect), color = TextGrey)
             Text(if (restoring) stringResource(R.string.setup_restoring) else status, color = TextGrey)
+            if (!restoring && backupPreferences != null) {
+                SetupBackupRestore(backupPreferences, enabled = !loading, onRestored = onSettingsRestored)
+            }
         }
         if (restoring) {
             Box(Modifier.weight(1.15f).fillMaxSize(), contentAlignment = Alignment.Center) {

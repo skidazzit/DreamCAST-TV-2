@@ -118,12 +118,21 @@ internal fun SportsZonePanel(
         }
     }
     AppBackHandler(enabled = settingsOpen) { settingsOpen = false }
+    if (event != null) {
+        SportsBroadcastChannels(
+            api, event, channels, programmes, playingUrl,
+            preview = preview,
+            onBack = { selected = null },
+            onPlay = onPlay
+        )
+        return
+    }
 
     val palette = LocalTvPalette.current
     val sidebarShape = RoundedCornerShape(16.dp)
     val previewPane: @Composable () -> Unit = {
         Box(Modifier.width(sportsPreviewWidth)) {
-            if (event == null) preview()
+            preview()
         }
     }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -203,15 +212,6 @@ internal fun SportsZonePanel(
                 }
             }
         }
-    }
-
-    if (event != null) {
-        SportsBroadcastChannels(
-            api, event, channels, programmes, playingUrl,
-            preview = preview,
-            onBack = { selected = null },
-            onPlay = onPlay
-        )
     }
 }
 
