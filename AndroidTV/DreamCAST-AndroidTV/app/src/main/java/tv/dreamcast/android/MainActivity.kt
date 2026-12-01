@@ -191,6 +191,7 @@ private fun DreamcastApp(
     val providerDirectory = remember(context) { XtreamProviders(context.applicationContext) }
     var playlistSetupOpen by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(true) }
+    var startupPlaylistReady by remember { mutableStateOf(false) }
     var pendingLiveId by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var loadedPlaylist by remember { mutableStateOf<PlaylistSource?>(null) }
@@ -534,7 +535,7 @@ private fun DreamcastApp(
             } catch (_: IOException) {
                 // The pending favorite IDs can be matched on the next refresh.
             }
-            resumeSavedLive(entries)
+            if (!restoring) resumeSavedLive(entries)
             if (canCache) {
                 try {
                     playlistPreferences.saveCatalog(source, snapshot)
@@ -550,8 +551,13 @@ private fun DreamcastApp(
         }
     }
 
-    LaunchedEffect(guideUrl?.toExternalForm(), guideVersion, tvSettings.guideRefresh) {
-        val source = guideUrl ?: return@LaunchedEffect
+    LaunchedEffect(startupPlaylistReady, guideUrl?.toExternalForm(), guideVersion, tvSettings.guideRefresh) {
+        if (!startupPlaylistReady) return@LaunchedEffect
+        val source = guideUrl
+        if (source == null) {
+            restoring = false
+            return@LaunchedEffect
+        }
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             do {
                 val ids = catalog.asSequence().filter { it.kind == MediaKind.Live }.mapNotNull { it.guideId }.toSet()
@@ -562,6 +568,7 @@ private fun DreamcastApp(
                 } catch (_: org.xmlpull.v1.XmlPullParserException) {
                     // Keep the last available schedule.
                 }
+                restoring = false
                 val interval = tvSettings.guideRefresh.hours
                 if (interval == 0L) break
                 delay(TimeUnit.HOURS.toMillis(interval))
@@ -599,17 +606,17 @@ private fun DreamcastApp(
             null
         }
         if (saved == null) {
+            startupPlaylistReady = true
             restoring = false
             return@LaunchedEffect
         }
 
-        // Route from the saved configuration before waiting for the provider.
+        // Keep a saved catalog available if the provider refresh fails.
         pendingLiveId = saved.lastLiveId.takeIf { startup.autoResume }
         nextRefreshAt = Long.MAX_VALUE
         loadedPlaylist = saved.source
         status = context.getString(R.string.playlist_startup_loading)
         loading = true
-        restoring = false
         val cached = try {
             playlistPreferences.readCatalog(saved.source)
         } catch (failure: Exception) {
@@ -621,11 +628,15 @@ private fun DreamcastApp(
             if (entries.isNotEmpty()) {
                 val guide = try { cached.guideAddress?.let(::URL) } catch (_: IOException) { null }
                 applyCatalog(entries, guide, preserveSelection = false)
-                resumeSavedLive(entries)
             }
         }
         loading = false
         loadPlaylist(saved.source, refresh = true)
+        startupPlaylistReady = true
+    }
+
+    LaunchedEffect(restoring) {
+        if (!restoring) resumeSavedLive(catalog)
     }
 
     LaunchedEffect(lifecycle, loadedPlaylist) {
@@ -687,7 +698,18 @@ private fun DreamcastApp(
         }
         if (restoring) {
             Box(Modifier.fillMaxSize().tvWallpaper(palette), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Image(
+                        painterResource(R.drawable.dreamcast_header_logo),
+                        contentDescription = stringResource(R.string.app_name),
+                        modifier = Modifier.width(180.dp).height(90.dp)
+                    )
+                    CircularProgressIndicator()
+                    Text(stringResource(if (startupPlaylistReady) R.string.guide_startup_loading else R.string.playlist_startup_loading))
+                }
             }
             return@DreamcastTvTheme
         }
