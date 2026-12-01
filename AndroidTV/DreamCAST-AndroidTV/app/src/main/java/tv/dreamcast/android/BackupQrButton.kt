@@ -1,0 +1,235 @@
+package tv.dreamcast.android
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+import java.io.IOException
+import java.security.GeneralSecurityException
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+
+@Composable
+internal fun BackupQrButton(
+    preferences: TvSettingsPreferences,
+    allowDownload: Boolean,
+    enabled: Boolean = true
+) {
+    var open by remember { mutableStateOf(false) }
+    TvActionButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth(), enabled = enabled) {
+        Text(stringResource(R.string.backup_qr_title))
+    }
+    if (open) BackupQrDialog(preferences, allowDownload) { open = false }
+}
+
+@Composable
+private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Boolean, close: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val handleBack = LocalAppBack.current
+    var transfer by remember { mutableStateOf<BackupLanTransfer?>(null) }
+    var password by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf<ByteArray?>(null) }
+    var options by remember { mutableStateOf<List<PortableRestore>>(emptyList()) }
+    var selected by remember { mutableStateOf<PortableRestore?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<Int?>(null) }
+    val staged = remember { AtomicReference<ByteArray?>() }
+
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) close()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    fun runTransferAction(action: suspend () -> Unit) {
+        busy = true
+        notice = null
+        scope.launch {
+            try {
+                action()
+            } catch (_: GeneralSecurityException) {
+                notice = R.string.backup_qr_password_error
+            } catch (_: JSONException) {
+                notice = R.string.settings_file_error
+            } catch (_: IllegalArgumentException) {
+                notice = R.string.settings_file_error
+            } catch (_: IOException) {
+                notice = R.string.settings_file_error
+            } catch (_: java.security.ProviderException) {
+                notice = R.string.settings_file_error
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val session = transfer
+    if (session != null) {
+        DisposableEffect(session) {
+            onDispose { session.close() }
+        }
+        LaunchedEffect(session) {
+            try {
+                session.serve()
+            } catch (_: IOException) {
+                notice = R.string.settings_file_error
+                transfer = null
+            }
+        }
+        LaunchedEffect(session) {
+            delay(600_000)
+            close()
+        }
+        LaunchedEffect(session, pending) {
+            while (pending == null) {
+                val upload = staged.get()
+                if (upload != null) pending = upload else delay(200)
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { handleBack(close) },
+        title = {
+            DialogCenterShortcut()
+            Text(stringResource(R.string.backup_qr_title))
+        },
+        text = {
+            Column(Modifier.heightIn(max = 370.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when {
+                    selected != null -> {
+                        Text(stringResource(R.string.backup_qr_confirm))
+                        selected?.playlistName?.let { Text(it) }
+                        if (selected?.skippedAppleFavorites == true) {
+                            Text(stringResource(R.string.backup_qr_unmatched_favorites))
+                        }
+                    }
+                    options.isNotEmpty() -> {
+                        Text(stringResource(R.string.backup_qr_choose_playlist))
+                        options.forEach { choice ->
+                            TvActionButton(onClick = { selected = choice }, modifier = Modifier.fillMaxWidth()) {
+                                Text(choice.playlistName.orEmpty())
+                            }
+                        }
+                    }
+                    pending != null -> {
+                        Text(stringResource(R.string.backup_qr_received))
+                        BackupPassword(password) { password = it }
+                    }
+                    session != null -> {
+                        val image = remember(session.url) { backupQr(session.url) }
+                        Image(image, contentDescription = stringResource(R.string.backup_qr_title), modifier = Modifier.size(150.dp))
+                        Text(session.url)
+                        Text(stringResource(R.string.backup_qr_scan))
+                    }
+                    else -> {
+                        Text(stringResource(if (allowDownload) R.string.backup_qr_start_detail else R.string.backup_qr_restore_detail))
+                        if (allowDownload) BackupPassword(password) { password = it }
+                    }
+                }
+                notice?.let { SettingsNotice(it) }
+            }
+        },
+        dismissButton = {
+            TvActionButton(onClick = close, enabled = !busy) { Text(stringResource(R.string.clock_cancel)) }
+        },
+        confirmButton = {
+            when {
+                selected != null -> TvActionButton(enabled = !busy, onClick = {
+                    val choice = selected ?: return@TvActionButton
+                    runTransferAction {
+                        preferences.restoreJson(choice.json, choice.appleFavorites)
+                        android.widget.Toast.makeText(context, R.string.settings_restored, android.widget.Toast.LENGTH_SHORT).show()
+                        close()
+                    }
+                }) { Text(stringResource(R.string.settings_restore_action)) }
+                pending != null && options.isEmpty() -> TvActionButton(enabled = !busy, onClick = {
+                    val data = pending ?: return@TvActionButton
+                    runTransferAction {
+                        val current = preferences.backupJson(includeSportsKey = true)
+                        val decoded = withContext(Dispatchers.Default) { PortableBackup.decrypt(data, password, current) }
+                        password = ""
+                        if (decoded.isEmpty()) notice = R.string.backup_qr_no_playlist
+                        else if (decoded.size == 1) selected = decoded.single()
+                        else options = decoded
+                    }
+                }) { Text(stringResource(R.string.backup_qr_unlock)) }
+                session == null -> TvActionButton(
+                    enabled = !busy && (!allowDownload || password.codePointCount(0, password.length) >= 8),
+                    onClick = {
+                        runTransferAction {
+                            val settings = if (allowDownload) preferences.backupJson(includeSportsKey = true) else null
+                            val secret = password
+                            var created: BackupLanTransfer? = null
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    val address = privateBackupAddress() ?: return@withContext
+                                    val encrypted = settings?.let { PortableBackup.encrypt(it, secret) }
+                                    created = BackupLanTransfer(address, encrypted) { staged.compareAndSet(null, it) }
+                                }
+                                password = ""
+                                transfer = created
+                                if (created == null) notice = R.string.backup_qr_no_network
+                            } finally {
+                                if (transfer !== created) created?.close()
+                            }
+                        }
+                    }
+                ) { Text(stringResource(R.string.backup_qr_start)) }
+            }
+        }
+    )
+}
+
+@Composable
+private fun BackupPassword(password: String, change: (String) -> Unit) {
+    OutlinedTextField(
+        value = password,
+        onValueChange = change,
+        singleLine = true,
+        label = { Text(stringResource(R.string.backup_qr_password)) },
+        modifier = Modifier.fillMaxWidth().tvControlFocus(),
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+    )
+}
+
+private fun backupQr(url: String): androidx.compose.ui.graphics.ImageBitmap {
+    val side = 256
+    val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, side, side)
+    val pixels = IntArray(side * side) {
+        if (matrix[it % side, it / side]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+    return Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888).asImageBitmap()
+}

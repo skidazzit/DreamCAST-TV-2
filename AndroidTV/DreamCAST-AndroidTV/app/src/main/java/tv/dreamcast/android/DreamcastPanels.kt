@@ -314,6 +314,7 @@ internal fun DreamcastSettings(
                         }
                         SettingsSection.Backup -> {
                             notice?.let { SettingsNotice(it) }
+                            BackupQrButton(preferences, allowDownload = true, enabled = !transferringSettings)
                             SettingsRow(R.string.settings_backup_device, Icons.Default.Save, enabled = !transferringSettings, action = ::backupDevice)
                             SettingsRow(R.string.settings_restore_device, Icons.Default.Restore, enabled = !transferringSettings, action = ::restoreDevice)
                             SettingsRow(R.string.settings_export_backup, Icons.Default.UploadFile, enabled = !transferringSettings, action = exportBackup)

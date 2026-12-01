@@ -152,6 +152,7 @@ private fun SetupBackupRestore(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.setup_restore_backup_detail))
+                    BackupQrButton(preferences, allowDownload = false)
                     TvActionButton(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {

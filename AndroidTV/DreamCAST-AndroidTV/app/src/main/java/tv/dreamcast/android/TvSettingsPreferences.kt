@@ -221,7 +221,7 @@ internal class TvSettingsPreferences(private val context: Context) {
     suspend fun backupOnDevice() = withContext(Dispatchers.IO) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, encryptionKey(backupKeyAlias))
-        val bytes = cipher.iv + cipher.doFinal(backupJson().toByteArray(Charsets.UTF_8))
+        val bytes = cipher.iv + cipher.doFinal(backupJson(includeSportsKey = true).toByteArray(Charsets.UTF_8))
         synchronized(localBackup) {
             val output = localBackup.startWrite()
             try {
@@ -234,7 +234,7 @@ internal class TvSettingsPreferences(private val context: Context) {
         }
     }
 
-    private suspend fun backupJson(): String {
+    suspend fun backupJson(includeSportsKey: Boolean = false): String {
         val value = settings.first()
         val backup = JSONObject()
             .put("format", "dreamcast-android-tv-settings")
@@ -257,6 +257,25 @@ internal class TvSettingsPreferences(private val context: Context) {
                 .put("providerId", saved.source.providerId)
                 .put("favoriteChannelIds", JSONArray(saved.favoriteIds.sorted())))
         }
+        val appearance = AppearancePreferences(context).appearance.first()
+        val clock = ClockPreferences(context).settings.first()
+        val sportsPreferences = SportsZonePreferences(context)
+        val sports = sportsPreferences.settings.first()
+        backup.put("appearance", JSONObject().put("accent", appearance.accent.name)
+            .put("displayMode", appearance.displayMode.name).put("glass", appearance.glass)
+            .put("transparency", appearance.transparency.toDouble()))
+        backup.put("clock", JSONObject().put("visible", clock.visible).put("format", clock.format.name)
+            .put("zone", clock.zone).put("seconds", clock.seconds))
+        backup.put("sportsZone", JSONObject().put("followed", JSONArray(sports.followed))
+            .put("leagues", JSONObject(sports.leagues.mapValues { JSONArray(it.value) }))
+            .apply {
+                if (includeSportsKey) put("apiKey", sportsPreferences.personalApiKey.first() ?: JSONObject.NULL)
+            })
+        backup.put("guideContent", JSONObject().apply {
+            context.tvSettingsStore.data.first().asMap().forEach { (key, stored) ->
+                if (key.name.startsWith("guide_content_") && stored is String) put(key.name, JSONObject(stored))
+            }
+        })
         return backup.toString(2).also { if (it.length > maxBackupChars) throw IOException() }
     }
 
@@ -298,7 +317,7 @@ internal class TvSettingsPreferences(private val context: Context) {
         }
     }
 
-    private suspend fun restoreJson(text: String) {
+    suspend fun restoreJson(text: String, appleFavorites: Set<String> = emptySet()) {
         val json = JSONObject(text)
         require(json.getString("format") == "dreamcast-android-tv-settings" && json.getInt("version") in 1..2)
         val playlist = if (json.has("playlist")) json.getJSONObject("playlist") else null
@@ -330,8 +349,60 @@ internal class TvSettingsPreferences(private val context: Context) {
             bufferSize = PlayerBufferSize.fromName(json.optString("bufferSize")),
             playbackEngine = PlaybackEngine.fromName(json.optString("playbackEngine"))
         )
-        if (source != null) playlists.save(source, restoredFavorites = favoriteIds)
+        val appearance = json.optJSONObject("appearance")?.let {
+            TvAppearance(TvAccent.valueOf(it.getString("accent")), TvDisplayMode.valueOf(it.getString("displayMode")),
+                it.getBoolean("glass"), it.getDouble("transparency").toFloat().also { value -> require(value in 0f..0.85f) })
+        }
+        val clock = json.optJSONObject("clock")?.let {
+            ClockSettings(it.getBoolean("visible"), ClockFormat.valueOf(it.getString("format")),
+                it.getString("zone").also { zone ->
+                    require(zone.isEmpty() || runCatching { java.time.ZoneId.of(zone) }.isSuccess)
+                }, it.getBoolean("seconds"))
+        }
+        val sportsJson = json.optJSONObject("sportsZone")
+        val sports = sportsJson?.let {
+            fun names(array: JSONArray): Set<String> = List(array.length()) { index -> array.getString(index) }.toSet()
+            val leagues = it.getJSONObject("leagues")
+            SportsZoneSettings(names(it.getJSONArray("followed")), leagues.keys().asSequence()
+                .associateWith { sport -> names(leagues.getJSONArray(sport)) })
+        }
+        val personalKey = sportsJson?.optString("apiKey").orEmpty().takeUnless { it.isBlank() || it == "null" }
+        require(personalKey == null || validSportsApiKey(personalKey))
+        val guide = json.optJSONObject("guideContent")?.let { values ->
+            values.keys().asSequence().associateWith { key ->
+                require(key.startsWith("guide_content_") && favoriteIdPattern.matches(key.removePrefix("guide_content_")))
+                values.getJSONObject(key).toString()
+            }
+        }
+        if (source != null) playlists.save(source, restoredFavorites = favoriteIds, appleFavorites = appleFavorites)
         update { next }
+        appearance?.let { value ->
+            AppearancePreferences(context).apply {
+                setAccent(value.accent)
+                setDisplayMode(value.displayMode)
+                setGlass(value.glass)
+                setTransparency(value.transparency)
+            }
+        }
+        clock?.let { value ->
+            ClockPreferences(context).apply {
+                setVisible(value.visible)
+                setFormat(value.format)
+                setZone(value.zone)
+                setSeconds(value.seconds)
+            }
+        }
+        sports?.let { value ->
+            SportsZonePreferences(context).apply {
+                restoreSettings(value)
+                if (sportsJson.has("apiKey")) savePersonalApiKey(personalKey)
+            }
+        }
+        if (guide != null) context.tvSettingsStore.edit { values ->
+            values.asMap().keys.map { it.name }.filter { it.startsWith("guide_content_") }
+                .forEach { values.remove(stringPreferencesKey(it)) }
+            guide.forEach { (key, value) -> values[stringPreferencesKey(key)] = value }
+        }
         if (source != null) restoredPlaylistEvents.emit(source)
     }
 

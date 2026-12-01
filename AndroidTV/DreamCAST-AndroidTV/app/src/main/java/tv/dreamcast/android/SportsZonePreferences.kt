@@ -81,6 +81,16 @@ internal class SportsZonePreferences(context: Context) {
         }
     }
 
+    suspend fun restoreSettings(settings: SportsZoneSettings) {
+        store.edit { values ->
+            values[sportsKey] = settings.followed
+            values.asMap().keys.map { it.name }.filter { it.startsWith("leagues:") }.forEach {
+                values.remove(leagueKey(it.removePrefix("leagues:")))
+            }
+            settings.leagues.forEach { (sport, leagues) -> values[leagueKey(sport)] = leagues }
+        }
+    }
+
     suspend fun updateSports(change: (Set<String>) -> Set<String>) {
         store.edit { it[sportsKey] = change(it[sportsKey] ?: initiallyFollowed) }
     }

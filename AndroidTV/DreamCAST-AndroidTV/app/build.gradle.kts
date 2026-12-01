@@ -60,8 +60,8 @@ android {
         applicationId = "tv.dreamcast.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.1.8"
+        versionCode = 10
+        versionName = "0.1.9"
         buildConfigField("String", "SPORTSDB_PROXY_URL", "\"${sportsDbProxyUrl.get()}\"")
     }
     buildTypes {
@@ -88,6 +88,7 @@ androidComponents {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     implementation("androidx.datastore:datastore-preferences:1.2.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.9.3")
@@ -100,5 +101,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("org.videolan.android:libvlc-all:3.6.5")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.googlecode.plist:dd-plist:1.28")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

@@ -35,6 +35,7 @@ private val providerIdKey = stringPreferencesKey("provider_id")
 private val nameKey = stringPreferencesKey("name")
 private val lastLiveKey = stringPreferencesKey("last_live_id")
 private val favoritesKey = stringSetPreferencesKey("favorite_live_ids")
+private val appleFavoritesKey = stringSetPreferencesKey("pending_apple_live_ids")
 internal const val maxChannelFavorites = 2_048
 private const val keyAlias = "dreamcast.playlist.v1"
 private const val keyStoreProvider = "AndroidKeyStore"
@@ -68,7 +69,11 @@ internal class PlaylistPreferences(private val context: Context) {
         SavedPlaylist(PlaylistSource(preferences[nameKey].orEmpty(), address, preferences[providerIdKey]), preferences[lastLiveKey], preferences[favoritesKey].orEmpty())
     }
 
-    suspend fun save(source: PlaylistSource, restoredFavorites: Set<String>? = null) = withContext(Dispatchers.IO) {
+    suspend fun save(
+        source: PlaylistSource,
+        restoredFavorites: Set<String>? = null,
+        appleFavorites: Set<String> = emptySet()
+    ) = withContext(Dispatchers.IO) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
         val encrypted = cipher.iv + cipher.doFinal(source.address.toByteArray(Charsets.UTF_8))
@@ -77,8 +82,12 @@ internal class PlaylistPreferences(private val context: Context) {
             if (preferences[sourceIdKey] != id) {
                 preferences.remove(lastLiveKey)
                 preferences.remove(favoritesKey)
+                preferences.remove(appleFavoritesKey)
             }
-            if (restoredFavorites != null) preferences[favoritesKey] = restoredFavorites
+            if (restoredFavorites != null) {
+                preferences[favoritesKey] = restoredFavorites
+                preferences[appleFavoritesKey] = appleFavorites
+            }
             preferences[sourceKey] = Base64.encodeToString(encrypted, Base64.NO_WRAP)
             preferences[sourceIdKey] = id
             preferences[nameKey] = source.name
@@ -143,6 +152,32 @@ internal class PlaylistPreferences(private val context: Context) {
             }
     }
 
+    suspend fun matchAppleFavorites(source: PlaylistSource, channels: List<Channel>) = withContext(Dispatchers.Default) {
+        val sourceId = playbackId(source.address)
+        val snapshot = context.playlistDataStore.data.first()
+        val pending = snapshot[appleFavoritesKey].orEmpty()
+        if (snapshot[sourceIdKey] != sourceId || pending.isEmpty()) return@withContext
+        val xtream = xtreamGuideAddress(source.address) != null
+        val matches = channels.asSequence().filter { it.kind == MediaKind.Live }.mapNotNull { channel ->
+            val identity = if (xtream) {
+                httpPlaylistUri(channel.url)?.path?.substringAfterLast('/')?.substringBefore('.')
+            } else {
+                appleM3uChannelIdentity(channel.url)
+            }
+            identity?.takeIf { it in pending }?.let { it to playbackId(channel.url) }
+        }.toList()
+        if (matches.isEmpty()) return@withContext
+        context.playlistDataStore.edit { values ->
+            if (values[sourceIdKey] == sourceId) {
+                val current = values[appleFavoritesKey].orEmpty()
+                val accepted = matches.filter { it.first in current }
+                values[favoritesKey] = (values[favoritesKey].orEmpty() + accepted.map { it.second })
+                    .take(maxChannelFavorites).toSet()
+                values[appleFavoritesKey] = current - accepted.map { it.first }.toSet()
+            }
+        }
+    }
+
     suspend fun toggleFavorite(sourceAddress: String, channelId: String) {
         val sourceId = playbackId(sourceAddress)
         context.playlistDataStore.edit { preferences ->
@@ -162,6 +197,14 @@ internal class PlaylistPreferences(private val context: Context) {
             }
         }
     }
+}
+
+internal fun appleM3uChannelIdentity(url: String): String {
+    var hash = 0xcbf29ce484222325uL
+    for (byte in url.toByteArray(Charsets.UTF_8)) {
+        hash = (hash xor byte.toUByte().toULong()) * 0x100000001b3uL
+    }
+    return hash.toString(36)
 }
 
 @Synchronized

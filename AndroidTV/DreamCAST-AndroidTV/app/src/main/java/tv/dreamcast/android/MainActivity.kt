@@ -529,6 +529,11 @@ private fun DreamcastApp(
                 }
                 playlistSetupOpen = false
             }
+            try {
+                playlistPreferences.matchAppleFavorites(source, entries)
+            } catch (_: IOException) {
+                // The pending favorite IDs can be matched on the next refresh.
+            }
             resumeSavedLive(entries)
             if (canCache) {
                 try {
