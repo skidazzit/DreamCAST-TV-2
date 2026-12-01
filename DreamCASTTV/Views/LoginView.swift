@@ -233,13 +233,25 @@ struct LoginView: View {
         private var tvBody: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 25) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Add Playlist")
-                            .font(.system(size: 40, weight: .bold))
-                            .foregroundStyle(.white)
-                        Text("Connect to your IPTV provider")
-                            .font(.system(size: TVSettingsMetrics.secondaryFontSize))
-                            .foregroundStyle(.white.opacity(0.80))
+                    HStack(spacing: 24) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Add Playlist")
+                                .font(.system(size: 40, weight: .bold))
+                                .foregroundStyle(.white)
+                            Text("Connect to your IPTV provider")
+                                .font(.system(size: TVSettingsMetrics.secondaryFontSize))
+                                .foregroundStyle(.white.opacity(0.80))
+                        }
+                        if !isModal {
+                            Spacer(minLength: 0)
+                            Image("DreamCASTHeaderLogo")
+                                .renderingMode(.original)
+                                .resizable()
+                                .interpolation(.high)
+                                .scaledToFit()
+                                .frame(width: 156, height: 80)
+                                .accessibilityLabel("DreamCAST TV")
+                        }
                     }
                     .padding(.horizontal, TVSettingsMetrics.rowHPadding)
 
