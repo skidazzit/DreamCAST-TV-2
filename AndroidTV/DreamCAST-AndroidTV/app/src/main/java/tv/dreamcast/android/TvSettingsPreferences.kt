@@ -22,8 +22,8 @@ import org.json.JSONArray
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel as EventChannel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -130,8 +130,8 @@ private val languageTag = Regex("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
 
 internal class TvSettingsPreferences(private val context: Context) {
     private val playlists = PlaylistPreferences(context)
-    private val restoredPlaylistEvents = MutableSharedFlow<PlaylistSource>(extraBufferCapacity = 1)
-    val restoredPlaylists = restoredPlaylistEvents.asSharedFlow()
+    private val restoredPlaylistEvents = EventChannel<PlaylistSource>(EventChannel.BUFFERED)
+    val restoredPlaylists = restoredPlaylistEvents.receiveAsFlow()
     val settings = context.tvSettingsStore.data.catch { error ->
         if (error is IOException) emit(emptyPreferences()) else throw error
     }.map(::decode)
@@ -317,7 +317,7 @@ internal class TvSettingsPreferences(private val context: Context) {
         }
     }
 
-    suspend fun restoreJson(text: String, appleFavorites: Set<String> = emptySet()) {
+    suspend fun restoreJson(text: String, appleFavorites: Set<String> = emptySet()): Boolean {
         val json = JSONObject(text)
         require(json.getString("format") == "dreamcast-android-tv-settings" && json.getInt("version") in 1..2)
         val playlist = if (json.has("playlist")) json.getJSONObject("playlist") else null
@@ -403,7 +403,8 @@ internal class TvSettingsPreferences(private val context: Context) {
                 .forEach { values.remove(stringPreferencesKey(it)) }
             guide.forEach { (key, value) -> values[stringPreferencesKey(key)] = value }
         }
-        if (source != null) restoredPlaylistEvents.emit(source)
+        if (source != null) restoredPlaylistEvents.send(source)
+        return source != null
     }
 
     private fun decode(preferences: Preferences) = TvSettings(

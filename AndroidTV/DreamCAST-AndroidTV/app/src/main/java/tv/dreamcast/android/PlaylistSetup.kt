@@ -103,15 +103,16 @@ private fun SetupBackupRestore(
     var restoringBackup by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Int?>(null) }
 
-    fun restore(success: Int, missing: Int = R.string.settings_file_error, operation: suspend () -> Unit) {
+    fun restore(success: Int, missing: Int = R.string.settings_file_error, operation: suspend () -> Boolean) {
         if (restoringBackup) return
         choosingBackup = false
         restoringBackup = true
         notice = R.string.settings_restore_progress
         scope.launch {
             try {
-                val result = fileResult(success, missing, operation)
-                notice = result
+                var hasPlaylist = false
+                val result = fileResult(success, missing) { hasPlaylist = operation() }
+                notice = if (result == success && !hasPlaylist) R.string.backup_restored_settings_only else result
                 if (result == success) onRestored(preferences.settings.first())
             } finally {
                 restoringBackup = false

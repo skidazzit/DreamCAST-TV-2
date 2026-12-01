@@ -129,7 +129,10 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     selected != null -> {
-                        Text(stringResource(R.string.backup_qr_confirm))
+                        Text(stringResource(
+                            if (selected?.playlistName == null) R.string.backup_confirm_settings_only
+                            else R.string.backup_qr_confirm
+                        ))
                         selected?.playlistName?.let { Text(it) }
                         if (selected?.skippedAppleFavorites == true) {
                             Text(stringResource(R.string.backup_qr_unmatched_favorites))
@@ -169,8 +172,10 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                 selected != null -> TvActionButton(enabled = !busy, onClick = {
                     val choice = selected ?: return@TvActionButton
                     runTransferAction {
-                        preferences.restoreJson(choice.json, choice.appleFavorites)
-                        android.widget.Toast.makeText(context, R.string.settings_restored, android.widget.Toast.LENGTH_SHORT).show()
+                        val restoredPlaylist = preferences.restoreJson(choice.json, choice.appleFavorites)
+                        val message = if (!restoredPlaylist && !allowDownload) R.string.backup_restored_settings_only
+                            else R.string.settings_restored
+                        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
                         close()
                     }
                 }) { Text(stringResource(R.string.settings_restore_action)) }

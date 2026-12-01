@@ -196,7 +196,9 @@
     <string name="backup_qr_password">Backup password</string>
     <string name="backup_qr_unlock">Unlock backup</string>
     <string name="backup_qr_choose_playlist">Choose one playlist to restore on Android TV.</string>
-    <string name="backup_qr_confirm">Apply this backup on this TV? If it contains a playlist, it will replace the current playlist.</string>
+    <string name="backup_qr_confirm">Restore this backup and replace the current playlist?</string>
+    <string name="backup_confirm_settings_only">This backup contains settings only. Restore the settings?</string>
+    <string name="backup_restored_settings_only">Settings restored. This backup did not contain a playlist. Add a playlist to finish setup.</string>
     <string name="backup_qr_no_network">Connect the TV to a private local network and try again.</string>
     <string name="backup_qr_no_playlist">This Apple backup contains no supported Xtream or M3U playlists.</string>
     <string name="backup_qr_password_error">The password is incorrect or the encrypted backup is damaged.</string>
