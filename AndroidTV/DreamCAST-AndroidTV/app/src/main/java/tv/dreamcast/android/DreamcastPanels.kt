@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.util.Locale
 import kotlinx.coroutines.launch
 import org.json.JSONException
@@ -315,6 +317,7 @@ internal fun DreamcastSettings(
                             SettingsRow(R.string.settings_backup_device, Icons.Default.Save, enabled = !transferringSettings, action = ::backupDevice)
                             SettingsRow(R.string.settings_restore_device, Icons.Default.Restore, enabled = !transferringSettings, action = ::restoreDevice)
                             SettingsRow(R.string.settings_export_backup, Icons.Default.UploadFile, enabled = !transferringSettings, action = exportBackup)
+                            Text(stringResource(R.string.settings_backup_credentials), color = TextGrey, fontSize = 11.sp)
                             SettingsRow(R.string.settings_import_backup, Icons.Default.FileOpen, enabled = !transferringSettings, action = importBackup)
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                 SettingsRow(R.string.settings_import_downloads, Icons.Default.Download, enabled = !transferringSettings, action = ::restoreLatestExport)
@@ -376,6 +379,10 @@ internal suspend fun fileResult(success: Int, missing: Int, operation: suspend (
 } catch (_: IllegalArgumentException) {
     R.string.settings_file_error
 } catch (_: SecurityException) {
+    R.string.settings_file_error
+} catch (_: GeneralSecurityException) {
+    R.string.settings_file_error
+} catch (_: ProviderException) {
     R.string.settings_file_error
 }
 

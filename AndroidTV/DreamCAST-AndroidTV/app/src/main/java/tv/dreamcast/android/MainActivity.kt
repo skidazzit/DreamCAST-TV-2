@@ -69,6 +69,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -206,6 +207,10 @@ private fun DreamcastApp(
         playlistContentId?.let(settingsPreferences::guideContent) ?: flowOf(GuideContentSettings())
     }
     val guideContent by guideContentFlow.collectAsState(initial = GuideContentSettings())
+    val favoriteFlow = remember(loadedPlaylist?.address) {
+        loadedPlaylist?.address?.let(playlistPreferences::favorites) ?: flowOf(emptySet())
+    }
+    val favoriteIds by favoriteFlow.collectAsState(initial = emptySet())
     val filteredLiveChannels by produceState(allLiveChannels, allLiveChannels, guideContent) {
         value = withContext(Dispatchers.Default) { applyGuideContent(allLiveChannels, guideContent) }
     }
@@ -454,7 +459,9 @@ private fun DreamcastApp(
         guideUrl = advertisedGuide
 
         if (!preserveSelection || entries.none { it.kind == MediaKind.Live && it.url == highlighted }) highlighted = null
-        if (!preserveSelection || entries.none { it.kind == MediaKind.Live && it.group == group }) group = defaultGroup
+        if (!preserveSelection ||
+            (group != favoritesGroup && entries.none { it.kind == MediaKind.Live && it.group == group })
+        ) group = defaultGroup
     }
 
     suspend fun resumeSavedLive(entries: List<Channel>) {
@@ -554,6 +561,25 @@ private fun DreamcastApp(
                 if (interval == 0L) break
                 delay(TimeUnit.HOURS.toMillis(interval))
             } while (isActive)
+        }
+    }
+
+    LaunchedEffect(settingsPreferences) {
+        settingsPreferences.restoredPlaylists.collect { source ->
+            snapshotFlow { loading }.first { !it }
+            if (loadedPlaylist == null) tab = settingsPreferences.settings.first().startup.tab
+            val changed = loadedPlaylist?.address != source.address
+            if (changed) {
+                stopPlayback()
+                playing = null
+                recentlyWatched = emptyList()
+                pendingLiveId = null
+                lastLiveChannel = null
+                applyCatalog(emptyList(), null, preserveSelection = false)
+            }
+            loadedPlaylist = source
+            playlistSetupOpen = false
+            loadPlaylist(source, refresh = !changed)
         }
     }
 
@@ -666,8 +692,8 @@ private fun DreamcastApp(
                 restoring = false,
                 loading = loading,
                 status = status,
-                backupPreferences = settingsPreferences.takeIf { loadedPlaylist == null },
-                onSettingsRestored = { tab = it.startup.tab },
+                backupPreferences = settingsPreferences,
+                onSettingsRestored = { if (loadedPlaylist == null) tab = it.startup.tab },
                 onDismiss = if (loadedPlaylist != null) ({ playlistSetupOpen = false }) else null,
                 onLoad = { source -> scope.launch { loadPlaylist(source, refresh = false, save = true) } }
             )
@@ -790,6 +816,18 @@ private fun DreamcastApp(
                             channels = channels,
                             programmes = programmes,
                             recentlyWatched = recentlyWatched,
+                            favoriteIds = favoriteIds,
+                            onToggleFavorite = { channel ->
+                                loadedPlaylist?.let { source ->
+                                    scope.launch {
+                                        try {
+                                            playlistPreferences.toggleFavorite(source.address, playbackId(channel.url))
+                                        } catch (_: IOException) {
+                                            android.widget.Toast.makeText(context, R.string.settings_file_error, android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
                             selectedGroup = group,
                             selectedChannel = highlighted,
                             playingChannel = playing,

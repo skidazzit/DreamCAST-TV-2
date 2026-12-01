@@ -4,7 +4,22 @@ import android.content.ActivityNotFoundException
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,6 +135,8 @@ private fun SetupBackupRestore(
     }
 
     TvActionButton(onClick = { choosingBackup = true }, enabled = enabled && !restoringBackup) {
+        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.size(6.dp))
         Text(stringResource(R.string.setup_restore_backup))
     }
     notice?.let { SettingsNotice(it) }
@@ -174,7 +191,7 @@ internal fun PlaylistSetup(
     restoring: Boolean,
     loading: Boolean,
     status: String,
-    backupPreferences: TvSettingsPreferences?,
+    backupPreferences: TvSettingsPreferences,
     onSettingsRestored: (TvSettings) -> Unit,
     onDismiss: (() -> Unit)?,
     onLoad: (PlaylistSource) -> Unit
@@ -207,48 +224,59 @@ internal fun PlaylistSetup(
     }
     AppBackHandler(enabled = onDismiss != null && !loading) { onDismiss?.invoke() }
 
-    Row(
-        Modifier.fillMaxSize().tvWallpaper(palette, ambient = false).padding(horizontal = 48.dp, vertical = 28.dp),
-        horizontalArrangement = Arrangement.spacedBy(48.dp)
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(listOf(Color(0xFF0A1B34), Color(0xFF06355A), Color(0xFF06172F)))
+        ).padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            Modifier.weight(0.85f).tvSurface(palette, RoundedCornerShape(20.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Image(
-                painterResource(R.drawable.dreamcast_header_logo),
-                contentDescription = stringResource(R.string.app_name),
-                modifier = Modifier.size(width = 146.dp, height = 86.dp),
-                alignment = Alignment.CenterStart
-            )
-            Text(stringResource(R.string.setup_add_playlist), style = MaterialTheme.typography.headlineLarge)
-            Text(stringResource(R.string.setup_connect), color = TextGrey)
-            Text(if (restoring) stringResource(R.string.setup_restoring) else status, color = TextGrey)
-            if (!restoring && backupPreferences != null) {
-                SetupBackupRestore(backupPreferences, enabled = !loading, onRestored = onSettingsRestored)
-            }
-        }
         if (restoring) {
-            Box(Modifier.weight(1.15f).fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            CircularProgressIndicator()
         } else {
             Column(
-                Modifier.weight(1.15f).tvSurface(palette, RoundedCornerShape(20.dp))
-                    .verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.widthIn(max = 446.dp).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            stringResource(R.string.setup_add_playlist),
+                            fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Bold, color = TextWhite
+                        )
+                        Text(stringResource(R.string.setup_connect), color = TextGrey, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                    Image(
+                        painterResource(R.drawable.dreamcast_header_logo),
+                        contentDescription = stringResource(R.string.app_name),
+                        modifier = Modifier.size(width = 100.dp, height = 48.dp)
+                    )
+                }
+                SetupBackupRestore(backupPreferences, enabled = !loading, onRestored = onSettingsRestored)
+                Row(
+                    Modifier.fillMaxWidth().tvSurface(palette, CircleShape).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     TvFilterChip(
                         selected = xtream,
                         onClick = { xtream = true; invalid = false },
                         label = { Text(stringResource(R.string.playlist_xtream)) },
                         enabled = !loading,
-                        modifier = Modifier.focusRequester(initialFocus)
+                        modifier = Modifier.weight(1f).focusRequester(initialFocus)
                     )
-                    TvFilterChip(!xtream, { xtream = false; invalid = false }, { Text(stringResource(R.string.playlist_m3u)) }, enabled = !loading)
+                    TvFilterChip(
+                        selected = !xtream,
+                        onClick = { xtream = false; invalid = false },
+                        label = { Text(stringResource(R.string.playlist_m3u)) },
+                        enabled = !loading,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                PlaylistField(name, { name = it }, R.string.playlist_name, enabled = !loading)
+                PlaylistField(name, { name = it }, R.string.playlist_name, enabled = !loading, placeholder = R.string.setup_name_example)
                 if (xtream) {
                     ProviderPicker(
                         choices = choices,
@@ -262,11 +290,11 @@ internal fun PlaylistSetup(
                         }
                     )
                     when {
-                        loadingProviders -> Text(stringResource(R.string.setup_loading_providers), color = TextGrey)
+                        loadingProviders -> Text(stringResource(R.string.setup_loading_providers), color = TextGrey, fontSize = 11.sp)
                         choices.isEmpty() -> {
                             Text(
                                 stringResource(if (providers?.available == true) R.string.setup_provider_empty else R.string.setup_provider_unavailable),
-                                color = TextGrey
+                                color = TextGrey, fontSize = 11.sp
                             )
                             TvActionButton(enabled = !loading, onClick = { retry++ }) {
                                 Text(stringResource(R.string.setup_retry_providers))
@@ -279,9 +307,13 @@ internal fun PlaylistSetup(
                 } else {
                     PlaylistField(m3u, { m3u = it }, R.string.playlist_m3u, KeyboardType.Uri, masked = true, enabled = !loading)
                 }
-                if (invalid) Text(stringResource(R.string.playlist_invalid), color = MaterialTheme.colorScheme.error)
+                if (invalid) Text(stringResource(R.string.playlist_invalid), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                Text(stringResource(R.string.setup_credentials_local), color = TextGrey, fontSize = 11.sp, lineHeight = 15.sp)
+                if (status.isNotBlank() && status != stringResource(R.string.playlist_add_prompt)) {
+                    Text(status, color = TextGrey, fontSize = 11.sp)
+                }
                 val fallback = stringResource(R.string.playlist_m3u)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvActionButton(
                         enabled = !loading && (!xtream || custom || provider != null),
                         onClick = {
@@ -290,7 +322,11 @@ internal fun PlaylistSetup(
                             if (address == null || (xtream && name.isBlank())) invalid = true
                             else onLoad(PlaylistSource(name.trim().ifEmpty { fallback }, address, provider?.id?.takeIf { xtream }))
                         }
-                    ) { Text(stringResource(R.string.playlist_save), maxLines = 1) }
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.setup_add_playlist), maxLines = 1)
+                    }
                     if (onDismiss != null) {
                         TvActionButton(enabled = !loading, onClick = onDismiss) {
                             Text(stringResource(R.string.clock_cancel), maxLines = 1)
@@ -312,11 +348,22 @@ private fun ProviderPicker(
 ) {
     val handleBack = LocalAppBack.current
     var expanded by remember { mutableStateOf(false) }
-    Column {
-        Text(stringResource(R.string.setup_provider), color = TextGrey)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SetupFieldLabel(R.string.setup_provider)
         Box {
-            TvActionButton(enabled = enabled, onClick = { expanded = true }) {
-                Text(selected?.name ?: stringResource(if (custom) R.string.setup_custom_provider else R.string.setup_choose_provider))
+            TvNavigationItem(
+                enabled = enabled,
+                onClick = { expanded = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                restingFill = Color(0xFF103B5E),
+                arrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Default.Dns, contentDescription = null, modifier = Modifier.size(17.dp))
+                Text(
+                    selected?.name ?: stringResource(if (custom) R.string.setup_custom_provider else R.string.setup_choose_provider),
+                    Modifier.weight(1f), maxLines = 1
+                )
+                Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(17.dp))
             }
             DropdownMenu(
                 expanded = expanded,
@@ -343,22 +390,40 @@ private fun ProviderPicker(
 }
 
 @Composable
+private fun SetupFieldLabel(label: Int) {
+    Text(
+        stringResource(label).uppercase(), Modifier.padding(start = 2.dp),
+        color = TextGrey, fontSize = 10.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp
+    )
+}
+
+@Composable
 private fun PlaylistField(
     value: String,
     update: (String) -> Unit,
     label: Int,
     type: KeyboardType = KeyboardType.Text,
     masked: Boolean = type == KeyboardType.Password,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    placeholder: Int = label
 ) {
-    OutlinedTextField(
-        value = value,
-        enabled = enabled,
-        onValueChange = update,
-        modifier = Modifier.fillMaxWidth().tvControlFocus(),
-        label = { Text(stringResource(label)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = type),
-        visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SetupFieldLabel(label)
+        OutlinedTextField(
+            value = value,
+            enabled = enabled,
+            onValueChange = update,
+            modifier = Modifier.fillMaxWidth().tvControlFocus(),
+            placeholder = { Text(stringResource(placeholder), fontSize = 13.sp) },
+            textStyle = MaterialTheme.typography.bodyMedium,
+            shape = RoundedCornerShape(9.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color(0xFF103B5E),
+                unfocusedContainerColor = Color(0xFF103B5E)
+            ),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = type),
+            visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None
+        )
+    }
 }

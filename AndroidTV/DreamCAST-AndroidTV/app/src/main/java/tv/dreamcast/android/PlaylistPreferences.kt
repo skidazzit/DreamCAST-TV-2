@@ -13,6 +13,10 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import androidx.datastore.preferences.preferencesDataStore
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -30,12 +34,14 @@ private val sourceIdKey = stringPreferencesKey("source_id")
 private val providerIdKey = stringPreferencesKey("provider_id")
 private val nameKey = stringPreferencesKey("name")
 private val lastLiveKey = stringPreferencesKey("last_live_id")
+private val favoritesKey = stringSetPreferencesKey("favorite_live_ids")
+internal const val maxChannelFavorites = 2_048
 private const val keyAlias = "dreamcast.playlist.v1"
 private const val keyStoreProvider = "AndroidKeyStore"
 private const val ivSize = 12
 
 internal data class PlaylistSource(val name: String, val address: String, val providerId: String? = null)
-internal data class SavedPlaylist(val source: PlaylistSource, val lastLiveId: String?)
+internal data class SavedPlaylist(val source: PlaylistSource, val lastLiveId: String?, val favoriteIds: Set<String>)
 internal data class CachedPlaylist(val m3u: String, val guideAddress: String?)
 
 internal fun playbackId(address: String): String {
@@ -59,16 +65,20 @@ internal class PlaylistPreferences(private val context: Context) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, bytes, 0, ivSize))
         val address = cipher.doFinal(bytes, ivSize, bytes.size - ivSize).toString(Charsets.UTF_8)
-        SavedPlaylist(PlaylistSource(preferences[nameKey].orEmpty(), address, preferences[providerIdKey]), preferences[lastLiveKey])
+        SavedPlaylist(PlaylistSource(preferences[nameKey].orEmpty(), address, preferences[providerIdKey]), preferences[lastLiveKey], preferences[favoritesKey].orEmpty())
     }
 
-    suspend fun save(source: PlaylistSource) = withContext(Dispatchers.IO) {
+    suspend fun save(source: PlaylistSource, restoredFavorites: Set<String>? = null) = withContext(Dispatchers.IO) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
         val encrypted = cipher.iv + cipher.doFinal(source.address.toByteArray(Charsets.UTF_8))
         val id = playbackId(source.address)
         context.playlistDataStore.edit { preferences ->
-            if (preferences[sourceIdKey] != id) preferences.remove(lastLiveKey)
+            if (preferences[sourceIdKey] != id) {
+                preferences.remove(lastLiveKey)
+                preferences.remove(favoritesKey)
+            }
+            if (restoredFavorites != null) preferences[favoritesKey] = restoredFavorites
             preferences[sourceKey] = Base64.encodeToString(encrypted, Base64.NO_WRAP)
             preferences[sourceIdKey] = id
             preferences[nameKey] = source.name
@@ -121,6 +131,26 @@ internal class PlaylistPreferences(private val context: Context) {
         synchronized(catalogFile) {
             catalogFile.delete()
             !catalogFile.baseFile.exists()
+        }
+    }
+
+    fun favorites(sourceAddress: String): kotlinx.coroutines.flow.Flow<Set<String>> {
+        val sourceId = playbackId(sourceAddress)
+        return context.playlistDataStore.data
+            .catch { if (it is java.io.IOException) emit(emptyPreferences()) else throw it }
+            .map { preferences ->
+                if (preferences[sourceIdKey] == sourceId) preferences[favoritesKey].orEmpty() else emptySet()
+            }
+    }
+
+    suspend fun toggleFavorite(sourceAddress: String, channelId: String) {
+        val sourceId = playbackId(sourceAddress)
+        context.playlistDataStore.edit { preferences ->
+            if (preferences[sourceIdKey] == sourceId) {
+                val favorites = preferences[favoritesKey].orEmpty()
+                if (channelId in favorites) preferences[favoritesKey] = favorites - channelId
+                else if (favorites.size < maxChannelFavorites) preferences[favoritesKey] = favorites + channelId
+            }
         }
     }
 

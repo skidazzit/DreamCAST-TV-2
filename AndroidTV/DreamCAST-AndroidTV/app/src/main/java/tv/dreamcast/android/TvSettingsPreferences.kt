@@ -22,11 +22,15 @@ import org.json.JSONArray
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
 
 internal enum class StartupPage(val tab: String, val label: Int) {
     Live("Live TV", R.string.settings_live_tv),
@@ -117,10 +121,17 @@ private fun decodeContent(raw: String?): GuideContentSettings {
 private fun hiddenPages(values: Iterable<String>): Set<StartupPage> =
     StartupPage.entries.filter { it != StartupPage.Settings && it.name in values }.toSet()
 private const val downloadsBackupName = "dreamcast-tv-settings.json"
+private const val backupKeyAlias = "dreamcast.settings-backup.v2"
+private const val backupIvSize = 12
+private const val maxBackupChars = 262_144
+private val favoriteIdPattern = Regex("[a-f0-9]{64}")
 private val downloadsBackupPath = "${Environment.DIRECTORY_DOWNLOADS}/DreamCAST TV/"
 private val languageTag = Regex("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
 
 internal class TvSettingsPreferences(private val context: Context) {
+    private val playlists = PlaylistPreferences(context)
+    private val restoredPlaylistEvents = MutableSharedFlow<PlaylistSource>(extraBufferCapacity = 1)
+    val restoredPlaylists = restoredPlaylistEvents.asSharedFlow()
     val settings = context.tvSettingsStore.data.catch { error ->
         if (error is IOException) emit(emptyPreferences()) else throw error
     }.map(::decode)
@@ -159,7 +170,8 @@ internal class TvSettingsPreferences(private val context: Context) {
         }
     }
 
-    private val localBackup = AtomicFile(File(context.noBackupFilesDir, "dreamcast-tv-settings.json"))
+    private val legacyLocalBackup = AtomicFile(File(context.noBackupFilesDir, downloadsBackupName))
+    private val localBackup = AtomicFile(File(context.noBackupFilesDir, "dreamcast-tv-settings.v2"))
 
     suspend fun backup(uri: Uri) = withContext(Dispatchers.IO) {
         val json = backupJson()
@@ -207,7 +219,9 @@ internal class TvSettingsPreferences(private val context: Context) {
     private fun downloadsCollection(): Uri = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
     suspend fun backupOnDevice() = withContext(Dispatchers.IO) {
-        val bytes = backupJson().toByteArray()
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey(backupKeyAlias))
+        val bytes = cipher.iv + cipher.doFinal(backupJson().toByteArray(Charsets.UTF_8))
         synchronized(localBackup) {
             val output = localBackup.startWrite()
             try {
@@ -222,9 +236,9 @@ internal class TvSettingsPreferences(private val context: Context) {
 
     private suspend fun backupJson(): String {
         val value = settings.first()
-        return JSONObject()
+        val backup = JSONObject()
             .put("format", "dreamcast-android-tv-settings")
-            .put("version", 1)
+            .put("version", 2)
             .put("startup", value.startup.name)
             .put("resumeLive", value.autoResume)
             .put("confirmExit", value.confirmExit)
@@ -236,7 +250,14 @@ internal class TvSettingsPreferences(private val context: Context) {
             .put("videoFit", value.videoFit.name)
             .put("bufferSize", value.bufferSize.name)
             .put("playbackEngine", value.playbackEngine.name)
-            .toString(2)
+        playlists.read()?.let { saved ->
+            backup.put("playlist", JSONObject()
+                .put("name", saved.source.name)
+                .put("address", saved.source.address)
+                .put("providerId", saved.source.providerId)
+                .put("favoriteChannelIds", JSONArray(saved.favoriteIds.sorted())))
+        }
+        return backup.toString(2).also { if (it.length > maxBackupChars) throw IOException() }
     }
 
     suspend fun restore(uri: Uri) = withContext(Dispatchers.IO) {
@@ -246,7 +267,22 @@ internal class TvSettingsPreferences(private val context: Context) {
 
     suspend fun restoreOnDevice() = withContext(Dispatchers.IO) {
         val text = synchronized(localBackup) {
-            localBackup.openRead().bufferedReader().use(::readBackup)
+            val bytes = try {
+                localBackup.readFully()
+            } catch (_: FileNotFoundException) {
+                null
+            }
+            if (bytes == null) {
+                legacyLocalBackup.openRead().bufferedReader().use(::readBackup)
+            } else {
+                require(bytes.size > backupIvSize + 16)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(
+                    Cipher.DECRYPT_MODE, encryptionKey(backupKeyAlias),
+                    GCMParameterSpec(128, bytes, 0, backupIvSize)
+                )
+                cipher.doFinal(bytes, backupIvSize, bytes.size - backupIvSize).toString(Charsets.UTF_8)
+            }
         }
         restoreJson(text)
     }
@@ -257,14 +293,26 @@ internal class TvSettingsPreferences(private val context: Context) {
         while (true) {
             val count = reader.read(buffer)
             if (count == -1) return result.toString()
-            if (result.length + count > 16_384) throw IOException()
+            if (result.length + count > maxBackupChars) throw IOException()
             result.append(buffer, 0, count)
         }
     }
 
     private suspend fun restoreJson(text: String) {
         val json = JSONObject(text)
-        require(json.getString("format") == "dreamcast-android-tv-settings" && json.getInt("version") == 1)
+        require(json.getString("format") == "dreamcast-android-tv-settings" && json.getInt("version") in 1..2)
+        val playlist = if (json.has("playlist")) json.getJSONObject("playlist") else null
+        val source = playlist?.let {
+            val address = it.getString("address")
+            require(httpPlaylistUri(address) != null)
+            PlaylistSource(it.getString("name"), address, it.optString("providerId").ifBlank { null })
+        }
+        val favoriteIds = playlist?.getJSONArray("favoriteChannelIds")?.let { values ->
+            require(values.length() <= maxChannelFavorites)
+            List(values.length()) { index ->
+                values.getString(index).also { id -> require(favoriteIdPattern.matches(id)) }
+            }.toSet()
+        }.orEmpty()
         val language = json.getString("audioLanguage")
         require(language.isEmpty() || languageTag.matches(language))
         val next = TvSettings(
@@ -282,7 +330,9 @@ internal class TvSettingsPreferences(private val context: Context) {
             bufferSize = PlayerBufferSize.fromName(json.optString("bufferSize")),
             playbackEngine = PlaybackEngine.fromName(json.optString("playbackEngine"))
         )
+        if (source != null) playlists.save(source, restoredFavorites = favoriteIds)
         update { next }
+        if (source != null) restoredPlaylistEvents.emit(source)
     }
 
     private fun decode(preferences: Preferences) = TvSettings(

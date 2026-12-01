@@ -185,8 +185,14 @@
     <string name="playlist_save_failed">The playlist loaded, but it could not be saved on this device.</string>
     <string name="playlist_restore_failed">The saved playlist could not be opened. Set it up again to reconnect.</string>
     <string name="setup_add_playlist">Add Playlist</string>
-    <string name="setup_restore_backup">Restore from backup</string>
-    <string name="setup_restore_backup_detail">Restore saved settings. Add your playlist to finish setup.</string>
+    <string name="setup_restore_backup">Restore from DreamCAST TV Backup</string>
+    <string name="guide_favorites">Favorites</string>
+    <string name="guide_add_favorite">Add %1$s to Favorites</string>
+    <string name="guide_remove_favorite">Remove %1$s from Favorites</string>
+    <string name="settings_backup_credentials">Exported backups can include playlist login details. Keep the file private.</string>
+    <string name="setup_name_example">e.g. My IPTV</string>
+    <string name="setup_credentials_local">Your credentials are stored locally on this device.</string>
+    <string name="setup_restore_backup_detail">Restore settings and any playlist and favorites saved in the backup.</string>
     <string name="setup_connect">Connect to your IPTV provider</string>
     <string name="setup_restoring">Opening your saved playlist…</string>
     <string name="setup_provider">Provider</string>
