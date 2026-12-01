@@ -29,6 +29,7 @@ internal data class SportsEvent(
     val awayBadge: String? = null,
     val leagueBadge: String? = null,
     val timestamp: String = "",
+    val videoUrl: String? = null,
     val kickoffPassed: Boolean = false
 ) {
     val final: Boolean get() = phase == SportsPhase.Finished
@@ -141,7 +142,8 @@ internal class SportsSchedule(private val personalKey: String? = null) {
                 homeBadge = row.artwork("strHomeTeamBadge"),
                 awayBadge = row.artwork("strAwayTeamBadge"),
                 leagueBadge = row.artwork("strLeagueBadge"),
-                timestamp = row.field("strTimestamp")
+                timestamp = row.field("strTimestamp"),
+                videoUrl = row.field("strVideo").takeIf(String::isNotBlank)
             )
         }
 

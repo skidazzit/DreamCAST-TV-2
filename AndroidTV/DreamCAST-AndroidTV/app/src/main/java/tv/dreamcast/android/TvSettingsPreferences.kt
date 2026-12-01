@@ -269,7 +269,10 @@ internal class TvSettingsPreferences(private val context: Context) {
         backup.put("sportsZone", JSONObject().put("followed", JSONArray(sports.followed))
             .put("leagues", JSONObject(sports.leagues.mapValues { JSONArray(it.value) }))
             .apply {
-                if (includeSportsKey) put("apiKey", sportsPreferences.personalApiKey.first() ?: JSONObject.NULL)
+                if (includeSportsKey) {
+                    put("apiKey", sportsPreferences.personalApiKey.first() ?: JSONObject.NULL)
+                    put("youtubeApiKey", sportsPreferences.youtubeApiKey.first() ?: JSONObject.NULL)
+                }
             })
         backup.put("guideContent", JSONObject().apply {
             context.tvSettingsStore.data.first().asMap().forEach { (key, stored) ->
@@ -368,6 +371,8 @@ internal class TvSettingsPreferences(private val context: Context) {
         }
         val personalKey = sportsJson?.optString("apiKey").orEmpty().takeUnless { it.isBlank() || it == "null" }
         require(personalKey == null || validSportsApiKey(personalKey))
+        val youtubeKey = sportsJson?.optString("youtubeApiKey").orEmpty().takeUnless { it.isBlank() || it == "null" }
+        require(youtubeKey == null || validYoutubeKey(youtubeKey))
         val guide = json.optJSONObject("guideContent")?.let { values ->
             values.keys().asSequence().associateWith { key ->
                 require(key.startsWith("guide_content_") && favoriteIdPattern.matches(key.removePrefix("guide_content_")))
@@ -396,6 +401,7 @@ internal class TvSettingsPreferences(private val context: Context) {
             SportsZonePreferences(context).apply {
                 restoreSettings(value)
                 if (sportsJson.has("apiKey")) savePersonalApiKey(personalKey)
+                if (sportsJson.has("youtubeApiKey")) saveYoutubeApiKey(youtubeKey)
             }
         }
         if (guide != null) context.tvSettingsStore.edit { values ->

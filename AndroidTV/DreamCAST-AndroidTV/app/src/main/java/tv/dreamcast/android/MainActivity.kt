@@ -907,7 +907,14 @@ private fun DreamcastApp(
                             }
                         )
                     } else if (tab == "SportsZone") {
-                        SportsZonePanel(lifecycle, channels, programmes, playing?.url, preview) { tune(it) }
+                        SportsZonePanel(
+                            lifecycle, channels, programmes, playing?.url, preview,
+                            onPlay = { tune(it) },
+                            onHighlightsPlayback = { active ->
+                                player.volume = if (active) 0f else 1f
+                                vlc.setMuted(active)
+                            }
+                        )
                     } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Column(
                             Modifier.weight(1f).fillMaxHeight().then(

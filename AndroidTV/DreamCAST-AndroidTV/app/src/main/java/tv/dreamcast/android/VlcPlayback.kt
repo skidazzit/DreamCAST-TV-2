@@ -21,6 +21,12 @@ internal class VlcPlayback(private val context: Context) {
     private var library: LibVLC? = null
     private var player: MediaPlayer? = null
     private var layout: VLCVideoLayout? = null
+    private var muted = false
+
+    fun setMuted(value: Boolean) {
+        muted = value
+        player?.setVolume(if (value) 0 else 100)
+    }
     private var fit = VideoFit.Fit
     private var resumeAt = 0L
     private var pendingStart = false
@@ -41,6 +47,7 @@ internal class VlcPlayback(private val context: Context) {
         try {
             val engine = library ?: LibVLC(context).also { library = it }
             val nativePlayer = MediaPlayer(engine).also { player = it }
+            if (muted) nativePlayer.setVolume(0)
             layout?.let { nativePlayer.attachViews(it, null, false, true) }
             applyVideoFit()
             val media = Media(engine, Uri.parse(channel.url))

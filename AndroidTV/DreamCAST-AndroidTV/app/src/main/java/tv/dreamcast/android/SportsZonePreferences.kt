@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.map
 
 private val Context.sportsStore by preferencesDataStore("sports_zone")
 private val apiKeyCiphertext = stringPreferencesKey("api_key_ciphertext")
+private val youtubeKeyCiphertext = stringPreferencesKey("youtube_key_ciphertext")
+private const val youtubeKeyAlias = "dreamcast.youtube.v1"
+internal fun validYoutubeKey(value: String) = value.trim().matches(Regex("[A-Za-z0-9_-]{20,128}"))
 private const val sportsKeyAlias = "dreamcast.sportsdb.v1"
 private const val nonceSize = 12
 private val sportsApiKeyPattern = Regex("[A-Za-z0-9]{4,128}")
@@ -47,15 +50,18 @@ internal class SportsZonePreferences(context: Context) {
         )
     }
 
-    val personalApiKey = store.data.catch { failure ->
+    val personalApiKey = keyFlow(apiKeyCiphertext, sportsKeyAlias, ::validSportsApiKey)
+    val youtubeApiKey = keyFlow(youtubeKeyCiphertext, youtubeKeyAlias, ::validYoutubeKey)
+
+    private fun keyFlow(storageKey: androidx.datastore.preferences.core.Preferences.Key<String>, alias: String, valid: (String) -> Boolean) = store.data.catch { failure ->
         if (failure is IOException) emit(emptyPreferences()) else throw failure
-    }.map { it[apiKeyCiphertext] }.distinctUntilChanged().map { encrypted ->
+    }.map { it[storageKey] }.distinctUntilChanged().map { encrypted ->
         if (encrypted == null) null else try {
             val bytes = Base64.decode(encrypted, Base64.NO_WRAP)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, encryptionKey(sportsKeyAlias), GCMParameterSpec(128, bytes, 0, nonceSize))
+            cipher.init(Cipher.DECRYPT_MODE, encryptionKey(alias), GCMParameterSpec(128, bytes, 0, nonceSize))
             cipher.doFinal(bytes, nonceSize, bytes.size - nonceSize).toString(Charsets.UTF_8)
-                .takeIf(::validSportsApiKey)
+                .takeIf(valid)
         } catch (_: GeneralSecurityException) {
             null
         } catch (_: ProviderException) {
@@ -67,16 +73,19 @@ internal class SportsZonePreferences(context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun savePersonalApiKey(value: String?) {
+    suspend fun savePersonalApiKey(value: String?) = saveKey(value, apiKeyCiphertext, sportsKeyAlias, ::validSportsApiKey)
+    suspend fun saveYoutubeApiKey(value: String?) = saveKey(value, youtubeKeyCiphertext, youtubeKeyAlias, ::validYoutubeKey)
+
+    private suspend fun saveKey(value: String?, storageKey: androidx.datastore.preferences.core.Preferences.Key<String>, alias: String, valid: (String) -> Boolean) {
         withContext(Dispatchers.IO) {
             val encrypted = value?.trim()?.let { key ->
-                require(validSportsApiKey(key))
+                require(valid(key))
                 val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.ENCRYPT_MODE, encryptionKey(sportsKeyAlias))
+                cipher.init(Cipher.ENCRYPT_MODE, encryptionKey(alias))
                 Base64.encodeToString(cipher.iv + cipher.doFinal(key.toByteArray()), Base64.NO_WRAP)
             }
             store.edit {
-                if (encrypted == null) it.remove(apiKeyCiphertext) else it[apiKeyCiphertext] = encrypted
+                if (encrypted == null) it.remove(storageKey) else it[storageKey] = encrypted
             }
         }
     }

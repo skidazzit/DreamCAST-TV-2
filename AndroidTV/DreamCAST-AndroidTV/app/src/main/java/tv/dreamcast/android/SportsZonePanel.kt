@@ -1,10 +1,5 @@
 package tv.dreamcast.android
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -53,7 +48,8 @@ internal fun SportsZonePanel(
     programmes: Map<String, List<Programme>>,
     playingUrl: String?,
     preview: @Composable () -> Unit,
-    onPlay: (Channel) -> Unit
+    onPlay: (Channel) -> Unit,
+    onHighlightsPlayback: (Boolean) -> Unit
 ) {
     val feedState = rememberSaveableStateHolder()
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -75,6 +71,7 @@ internal fun SportsZonePanel(
     var catalogSports by remember { mutableStateOf(emptyList<String>()) }
     var sport by remember { mutableStateOf<String?>(null) }
     var selected by remember(date) { mutableStateOf<SportsEvent?>(null) }
+    var highlights by remember(date) { mutableStateOf<SportsEvent?>(null) }
     val event = selected?.let { selection -> events?.firstOrNull { it.id == selection.id } ?: selection }
     val sports = (defaultSports + catalogSports + events.orEmpty().map { it.sport } + settings.followed.sorted())
         .filter(String::isNotBlank).distinct()
@@ -118,6 +115,14 @@ internal fun SportsZonePanel(
         }
     }
     AppBackHandler(enabled = settingsOpen) { settingsOpen = false }
+    highlights?.let { fixture ->
+        SportsHighlightsPanel(
+            fixture, date, preferences,
+            onBack = { highlights = null },
+            onPlayback = onHighlightsPlayback
+        )
+        return
+    }
     if (event != null) {
         SportsBroadcastChannels(
             api, event, channels, programmes, playingUrl,
@@ -205,7 +210,7 @@ internal fun SportsZonePanel(
                         onRefresh = requestRefresh,
                         preview = previewPane,
                         onEvent = { fixture ->
-                            if (fixture.final) openSportsHighlights(context, fixture, date)
+                            if (fixture.final) highlights = fixture
                             else selected = fixture
                         }
                     )
@@ -213,23 +218,6 @@ internal fun SportsZonePanel(
             }
         }
     }
-}
-
-private fun openSportsHighlights(context: Context, event: SportsEvent, date: LocalDate) {
-    val query = listOf(event.name, event.league, date.toString(), "highlights")
-        .filter(String::isNotBlank).joinToString(" ")
-    val uri = Uri.parse("https://www.youtube.com/results").buildUpon()
-        .appendQueryParameter("search_query", query)
-        .build()
-    for (packageName in listOf("com.google.android.youtube.tv", "com.google.android.youtube", null)) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(packageName))
-            return
-        } catch (_: ActivityNotFoundException) {
-            // Try the next YouTube app or the device's browser.
-        }
-    }
-    Toast.makeText(context, R.string.sports_highlights_unavailable, Toast.LENGTH_LONG).show()
 }
 
 @Composable

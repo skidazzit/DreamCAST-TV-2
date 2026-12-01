@@ -91,6 +91,14 @@
     <string name="sports_filter_league">Filter by league</string>
     <string name="sports_feed_refresh">Refresh</string>
     <string name="sports_highlights_unavailable">Install YouTube or a browser to search for match highlights.</string>
+    <string name="sports_highlights_title">YouTube Highlights</string>
+    <string name="sports_highlights_open">Open in YouTube</string>
+    <string name="sports_youtube_key">YouTube API key</string>
+    <string name="sports_youtube_key_needed">Add a YouTube Data API key to search for more highlights inside DreamCAST.</string>
+    <string name="sports_highlights_loading">Searching YouTube…</string>
+    <string name="sports_highlights_search_failed">YouTube search failed. Check the API key or try again.</string>
+    <string name="sports_highlights_empty">No embeddable highlights found for this match.</string>
+    <string name="sports_highlights_embed_failed">Could not load the embedded player. Choose Open in YouTube.</string>
     <string name="sports_refresh_api">Refresh events from TheSportsDB</string>
     <string name="sports_feed_refreshing">Refreshing…</string>
     <string name="sports_feed_updated">Updated %1$s</string>
