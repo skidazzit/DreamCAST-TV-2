@@ -18,6 +18,7 @@
         @AppStorage(LiveTVLayoutMode.storageKey)
         private var layoutModeRaw = LiveTVLayoutMode.defaultMode.rawValue
         #if os(iOS)
+            @AppStorage("dreamcast.tv.autoResumeLastChannel") private var autoResumeLastChannel = true
             // Same saved keys as the Apple TV Live TV settings.
             @AppStorage(PlayerSettings.tvGuidePreviewModeKey)
             private var guidePreviewModeRaw = PlayerSettings.tvGuidePreviewModeDefault.rawValue
@@ -80,6 +81,7 @@
 
                 #if os(iOS)
                     Section {
+                        Toggle("Auto Resume Last Channel", isOn: $autoResumeLastChannel)
                         Picker("Guide Mini-player Size", selection: $guidePreviewModeRaw) {
                             ForEach(GuidePreviewMode.allCases, id: \.rawValue) { mode in
                                 Text(mode.displayName).tag(mode.rawValue)

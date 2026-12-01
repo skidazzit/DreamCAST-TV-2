@@ -226,22 +226,6 @@ struct LiveTVView: View {
         .onExitCommand {
             NotificationCenter.default.post(name: .dreamCASTReturnToTopMenu, object: nil)
         }
-        .task {
-            // In standalone Live TV previews, restore when the saved media
-            // was a live channel. The app root handles normal startup.
-            guard layoutMode == .list,
-                  autoResumeLastChannel,
-                  LiveChannelHistory.shouldResumeLiveOnLaunch(),
-                  let sharedPlayback, sharedPlayback.miniMedia == nil,
-                  !sharedPlayback.userStopped,
-                  let lastID = LiveChannelHistory.currentChannelId(),
-                  let stream = PlayerContentLookup.liveStream(lastID, in: modelContext),
-                  !stream.isHidden,
-                  !restriction.hides(categoryID: stream.categoryId),
-                  let owner = playlists.owner(ofContentID: stream.id),
-                  catalogScope.members(for: .liveTV).contains(owner.id) else { return }
-            tuneSharedPreview(stream, onlyIfEmpty: true)
-        }
         #endif
     }
 
@@ -324,14 +308,7 @@ struct LiveTVView: View {
                     media: { [playlists] stream in
                         PlayableMedia.from(stream: stream, ownedByOneOf: playlists)
                     },
-                    onTune: { tuneSharedPreview($0, onlyIfEmpty: false) },
-                    onAutoTune: { stream in
-                        guard autoResumeLastChannel,
-                              LiveChannelHistory.shouldResumeLiveOnLaunch(),
-                              stream.id == LiveChannelHistory.currentChannelId()
-                        else { return }
-                        tuneSharedPreview(stream, onlyIfEmpty: true)
-                    },
+                    onTune: { tuneSharedPreview($0) },
                     playlistIDs: catalogScope.members(for: .liveTV),
                     controller: guidePreview,
                     hero: guideHero
@@ -466,11 +443,9 @@ struct LiveTVView: View {
     }
 
     #if os(tvOS)
-    /// A settled guide row can start the app-root preview once; only an
-    /// explicit Select may retune a stream that is already playing.
-    private func tuneSharedPreview(_ stream: LiveStream, onlyIfEmpty: Bool) {
+    /// Tune the shared player when the viewer selects a channel.
+    private func tuneSharedPreview(_ stream: LiveStream) {
         guard let sharedPlayback,
-              !onlyIfEmpty || (sharedPlayback.miniMedia == nil && !sharedPlayback.userStopped),
               let media = PlayableMedia.from(
                   stream: stream, ownedByOneOf: playlists,
                   surfScope: LiveSurfScope(catalogScope)

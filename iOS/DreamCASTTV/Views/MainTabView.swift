@@ -45,6 +45,7 @@ struct MainTabView: View {
     /// One owner for live streams across every iPhone tab and navigation page.
     /// Never create a player inside an unmounting tab.
     @State private var sharedLivePlayback = SportsZonePlaybackSession()
+    @AppStorage("dreamcast.tv.autoResumeLastChannel") private var autoResumeLastChannel = true
     @State private var restoredLastLiveOnLaunch = false
     #endif
 
@@ -242,7 +243,55 @@ struct MainTabView: View {
     }
     #endif
 
+    #if os(iOS)
+    @State private var startupFinished = false
+    @State private var loadingGuide = false
+    @State private var launchURL: URL?
+    #endif
+
     var body: some View {
+        #if os(iOS)
+        if startupFinished || CommandLine.arguments.contains("-ui-testing") {
+            browseBody
+        } else {
+            ZStack {
+                Color(red: 0.015, green: 0.035, blue: 0.075).ignoresSafeArea()
+                VStack(spacing: 24) {
+                    Image("DreamCASTHeaderLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 220, maxHeight: 110)
+                        .accessibilityLabel("DreamCAST TV")
+                    ProgressView()
+                        .tint(.white)
+                    Text(loadingGuide ? "Loading TV guide…" : "Refreshing playlist…")
+                        .foregroundStyle(.white)
+                }
+            }
+            .onOpenURL { launchURL = $0 }
+            .task {
+                let guide = EPGSyncService.shared
+                guide.setAutoSyncQueued(true)
+                guide.configure(container: modelContext.container)
+                let members = playlists.members(of: catalogScope).filter { !playlists.isLocked($0) }
+                await autoSyncQueue.refreshForLaunch(members, container: modelContext.container)
+                guard !Task.isCancelled else {
+                    guide.setAutoSyncQueued(false)
+                    return
+                }
+                loadingGuide = true
+                await guide.finishLaunchRefresh()
+                guard !Task.isCancelled else { return }
+                startupFinished = true
+                if let launchURL { handleDeepLink(launchURL) }
+            }
+        }
+        #else
+        browseBody
+        #endif
+    }
+
+    private var browseBody: some View {
         @Bindable var router = router
         @Bindable var autoSyncQueue = autoSyncQueue
         let scope = catalogScope
@@ -348,11 +397,17 @@ struct MainTabView: View {
                     }
                 }
             }
+            #if os(iOS)
+            .onChange(of: playlists.map(\.id)) {
+                enqueueDueSyncs(playlists)
+            }
+            #else
             .task(id: playlists.count) {
                 // On launch (and whenever a playlist is added) sync the active
                 // playlist if it is due, plus any playlist that has never synced.
                 enqueueDueSyncs(playlists)
             }
+            #endif
             .onChange(of: scope.token) {
                 // On playlist switch, sync the newly selected one — or every due
                 // Combined member — unless the switch asked to land in the
@@ -377,7 +432,6 @@ struct MainTabView: View {
             }
             .onChange(of: autoSyncQueue.isBusy, initial: true) { _, busy in
                 EPGSyncService.shared.setAutoSyncQueued(busy)
-                if !busy { restoreLastLiveChannelOnLaunch() }
             }
             .onDisappear {
                 // The queue goes with this view (deleting the last playlist
@@ -740,6 +794,9 @@ struct MainTabView: View {
     /// after cached or freshly synced rows are available, without opening
     /// full screen or replacing any playback the viewer already started.
     private func restoreLastLiveChannelOnLaunch() {
+        #if os(iOS)
+        guard autoResumeLastChannel else { return }
+        #endif
         guard !restoredLastLiveOnLaunch,
               LiveChannelHistory.shouldResumeLiveOnLaunch(),
               sharedLivePlayback.miniMedia == nil,

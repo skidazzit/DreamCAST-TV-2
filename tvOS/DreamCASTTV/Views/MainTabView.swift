@@ -129,7 +129,55 @@ struct MainTabView: View {
         )
     }
 
+    #if os(tvOS)
+    @State private var startupFinished = false
+    @State private var loadingGuide = false
+    @State private var launchURL: URL?
+    #endif
+
     var body: some View {
+        #if os(tvOS)
+        if startupFinished || CommandLine.arguments.contains("-ui-testing") {
+            browseBody
+        } else {
+            ZStack {
+                Color(red: 0.015, green: 0.035, blue: 0.075).ignoresSafeArea()
+                VStack(spacing: 24) {
+                    Image("DreamCASTHeaderLogo")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 380, maxHeight: 180)
+                        .accessibilityLabel("DreamCAST TV")
+                    ProgressView()
+                        .tint(.white)
+                    Text(loadingGuide ? "Loading TV guide…" : "Refreshing playlist…")
+                        .foregroundStyle(.white)
+                }
+            }
+            .onOpenURL { launchURL = $0 }
+            .task {
+                let guide = EPGSyncService.shared
+                guide.setAutoSyncQueued(true)
+                guide.configure(container: modelContext.container)
+                let members = playlists.members(of: catalogScope).filter { !playlists.isLocked($0) }
+                await autoSyncQueue.refreshForLaunch(members, container: modelContext.container)
+                guard !Task.isCancelled else {
+                    guide.setAutoSyncQueued(false)
+                    return
+                }
+                loadingGuide = true
+                await guide.finishLaunchRefresh()
+                guard !Task.isCancelled else { return }
+                startupFinished = true
+                if let launchURL { handleDeepLink(launchURL) }
+            }
+        }
+        #else
+        browseBody
+        #endif
+    }
+
+    private var browseBody: some View {
         @Bindable var router = router
         @Bindable var autoSyncQueue = autoSyncQueue
         let scope = catalogScope
@@ -267,11 +315,17 @@ struct MainTabView: View {
                     }
                 }
             }
+            #if os(tvOS)
+            .onChange(of: playlists.map(\.id)) {
+                enqueueDueSyncs(playlists)
+            }
+            #else
             .task(id: playlists.count) {
                 // On launch (and whenever a playlist is added) sync the active
                 // playlist if it is due, plus any playlist that has never synced.
                 enqueueDueSyncs(playlists)
             }
+            #endif
         let lifecycleHost = navigationHost
             .onChange(of: scope.token) {
                 // On playlist switch, sync the newly selected one — or every due
@@ -341,8 +395,6 @@ struct MainTabView: View {
                 EPGSyncService.shared.setAutoSyncQueued(busy)
                 if !busy {
                     try? DreamCASTLocalSettingsBackup.applyPendingViewingState(in: modelContext)
-                    // The channel may not exist until the first sync completes.
-                    restoreLastLiveChannelOnLaunch()
                 }
             }
             .onDisappear {
