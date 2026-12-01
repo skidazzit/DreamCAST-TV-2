@@ -68,23 +68,29 @@ internal fun youtubeHighlightId(url: String): String? {
     return id?.takeIf(youtubeIdPattern::matches)
 }
 
-private suspend fun searchHighlights(query: String, key: String): List<HighlightVideo> = withContext(Dispatchers.IO) {
-    val address = Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
+private class YouTubeSearchUnavailable : IOException()
+
+private suspend fun searchHighlights(query: String, key: String?): List<HighlightVideo> = withContext(Dispatchers.IO) {
+    val proxy = BuildConfig.SPORTSDB_PROXY_URL
+    if (key == null && proxy.isBlank()) throw YouTubeSearchUnavailable()
+    val request = if (key == null) Uri.parse("$proxy/youtube/search").buildUpon()
+    else Uri.parse("https://www.googleapis.com/youtube/v3/search").buildUpon()
         .appendQueryParameter("part", "snippet")
         .appendQueryParameter("type", "video")
         .appendQueryParameter("videoEmbeddable", "true")
         .appendQueryParameter("videoSyndicated", "true")
         .appendQueryParameter("maxResults", "12")
         .appendQueryParameter("fields", "items(id/videoId,snippet(title,channelTitle,thumbnails/medium/url))")
-        .appendQueryParameter("q", query)
-        .build()
+    val address = request.appendQueryParameter("q", query).build()
     val connection = URL(address.toString()).openConnection() as HttpURLConnection
     try {
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 8_000
         connection.readTimeout = 8_000
-        connection.setRequestProperty("X-Goog-Api-Key", key)
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("YouTube search failed")
+        if (key != null) connection.setRequestProperty("X-Goog-Api-Key", key)
+        val status = connection.responseCode
+        if (key == null && status in setOf(404, 503)) throw YouTubeSearchUnavailable()
+        if (status != HttpURLConnection.HTTP_OK) throw IOException("YouTube search failed")
         val items = connection.inputStream.bufferedReader().use { input ->
             val text = StringBuilder()
             val buffer = CharArray(2048)
@@ -130,7 +136,8 @@ internal fun SportsHighlightsPanel(
     }
     var videos by remember(query, keyValue) { mutableStateOf(emptyList<HighlightVideo>()) }
     var error by remember(query, keyValue) { mutableStateOf(false) }
-    var searching by remember(query, keyValue) { mutableStateOf(false) }
+    var searching by remember(query, keyValue) { mutableStateOf(true) }
+    var sharedUnavailable by remember(query, keyValue) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<HighlightVideo?>(null) }
     var editKey by remember { mutableStateOf(false) }
@@ -147,11 +154,13 @@ internal fun SportsHighlightsPanel(
     }
 
     LaunchedEffect(query, keyValue, retry) {
-        val credential = keyValue ?: return@LaunchedEffect
         searching = true
         error = false
+        sharedUnavailable = false
         try {
-            videos = searchHighlights(query, credential)
+            videos = searchHighlights(query, keyValue)
+        } catch (_: YouTubeSearchUnavailable) {
+            sharedUnavailable = true
         } catch (_: IOException) {
             error = true
         } catch (_: JSONException) {
@@ -195,8 +204,8 @@ internal fun SportsHighlightsPanel(
             }
             val results = (listOfNotNull(linkedVideo) + videos).distinctBy { it.id }
             val status = when {
-                keyValue == null -> R.string.sports_youtube_key_needed
                 searching -> R.string.sports_highlights_loading
+                sharedUnavailable -> R.string.sports_youtube_key_needed
                 error -> R.string.sports_highlights_search_failed
                 results.isEmpty() -> R.string.sports_highlights_empty
                 else -> null
