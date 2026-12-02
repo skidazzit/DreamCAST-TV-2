@@ -14,10 +14,12 @@ struct SportEvent: Decodable, Identifiable {
     let dateEvent: String?
     let strTime: String?
     let strTimestamp: String?
-    let strStatus: String?
+    var strStatus: String?
     let strProgress: String?
     let intHomeScore: String?
     let intAwayScore: String?
+
+    var strVideo: String? = nil
 
     var id: String { idEvent }
 

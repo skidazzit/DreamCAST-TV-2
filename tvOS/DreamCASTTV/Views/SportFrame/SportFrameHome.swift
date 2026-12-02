@@ -582,12 +582,20 @@ struct SportFrameHome: View {
         .padding(.bottom, 18)
     }
 
+    private func selectFixture(_ event: SportEvent) {
+        var match = event
+        if SportsZoneScoreRefreshPolicy.isFinal(fixtures.score(for: event).status) {
+            match.strStatus = "FT"
+        }
+        if let openTVMatch { openTVMatch(match) } else { selectedEvent = match }
+    }
+
     private func scoreboardShelf(sport: String, matches: [SportEvent]) -> some View {
         let leagues = Dictionary(grouping: matches, by: \.league)
         return VStack(alignment: .leading, spacing: 12) {
             Text("\(sport) scoreboards").font(.system(size: 29, weight: .bold))
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 16) {
+                HStack(alignment: .top, spacing: 16) {
                     ForEach(leagues.keys.sorted(), id: \.self) { league in
                         if let games = leagues[league], let first = games.first {
                             let badge = first.leagueBadge ?? catalog.badgeURL(for: league, sport: sport, idLeague: first.idLeague)
@@ -598,15 +606,15 @@ struct SportFrameHome: View {
                                 } label: {
                                     HStack(spacing: 10) {
                                         TVFixedFocusIcon(url: badge, systemName: "trophy", size: 29)
-                                        Text(league).font(.system(size: 21, weight: .bold)).lineLimit(1)
+                                        Text(league).font(.system(size: 21, weight: .bold)).fixedSize(horizontal: false, vertical: true)
                                         Spacer(minLength: 0)
                                     }
                                 }
                                 .buttonStyle(ScoreboardButtonStyle())
-                                ForEach(games.prefix(4)) { event in
+                                ForEach(games) { event in
                                     let score = fixtures.score(for: event)
                                     Button {
-                                        if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                                        selectFixture(event)
                                     } label: {
                                         HStack(spacing: 7) {
                                             TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 26)
@@ -670,7 +678,7 @@ struct SportFrameHome: View {
                             SportsHubMatchCard(event: event, score: score,
                                 badge: badge,
                                 onSelect: {
-                                    if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                                    selectFixture(event)
                                 }, onCenterChange: { y in
                                     if event.idEvent == events.first?.idEvent {
                                         rememberContentCenter(.match(event.idEvent), y)
@@ -897,7 +905,7 @@ struct SportFrameHome: View {
 
                         ForEach(events) { event in
                             Button {
-                                if let openTVMatch { openTVMatch(event) } else { selectedEvent = event }
+                                selectFixture(event)
                             } label: {
                                 SportFrameFixtureCard(
                                     event: event,
@@ -1594,6 +1602,16 @@ struct SportFrameMatchSheet: View {
     }
 
     var body: some View {
+        if SportsZoneScoreRefreshPolicy.isFinal(event.strStatus) {
+            TVMatchHighlights(event: event) {
+                if let onBack { onBack() } else { dismiss() }
+            }
+        } else {
+            matchChannels
+        }
+    }
+
+    private var matchChannels: some View {
         ZStack {
             DreamCASTThemeBackground()
             VStack(alignment: .leading, spacing: 25) {
