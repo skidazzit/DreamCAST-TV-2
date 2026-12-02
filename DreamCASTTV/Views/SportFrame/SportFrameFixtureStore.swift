@@ -35,14 +35,16 @@ enum SportsDBAccess {
     static var hasPremiumKey: Bool { loadKey() != nil }
     static var apiKey: String { loadKey() ?? "123" }
 
-    private static var keyQuery: [String: Any] {
+    static let youtubeAccount = "sportFrameYouTubeKey"
+
+    private static func keyQuery(_ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "com.skidazzit.dreamcasttv2.sportsdb",
-         kSecAttrAccount as String: keychainAccount]
+         kSecAttrAccount as String: account]
     }
 
-    private static func loadKey() -> String? {
-        var query = keyQuery
+    static func loadKey(account: String = keychainAccount) -> String? {
+        var query = keyQuery(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
@@ -51,22 +53,23 @@ enum SportsDBAccess {
         return String(data: data, encoding: .utf8)
     }
 
-    static func save(_ key: String) -> Bool {
+    static func save(_ key: String, account: String = keychainAccount) -> Bool {
         let cleaned = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let allowed = account == youtubeAccount ? "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" : "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
         guard !cleaned.isEmpty, cleaned.unicodeScalars.allSatisfy({
-            CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789").contains($0)
+            CharacterSet(charactersIn: allowed).contains($0)
         }) else { return false }
         let values: [String: Any] = [kSecValueData as String: Data(cleaned.utf8),
                                      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-        let status = SecItemUpdate(keyQuery as CFDictionary, values as CFDictionary)
+        let status = SecItemUpdate(keyQuery(account) as CFDictionary, values as CFDictionary)
         if status == errSecSuccess { return true }
         guard status == errSecItemNotFound else { return false }
-        var query = keyQuery
+        var query = keyQuery(account)
         query.merge(values) { _, new in new }
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
 
-    static func remove() { SecItemDelete(keyQuery as CFDictionary) }
+    static func remove(account: String = keychainAccount) { SecItemDelete(keyQuery(account) as CFDictionary) }
 }
 
 @MainActor

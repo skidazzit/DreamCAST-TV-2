@@ -22,8 +22,9 @@ struct SportFrameLeagueDetailTV: View {
     @Environment(\.openTVMatch) private var openTVMatch
     @State private var selectedMatch: SportEvent?
     @State private var pendingMedia: PlayableMedia?
-    @State private var openingHighlightsFor: String?
-    @Environment(\.openURL) private var openURL
+    @State private var highlightMatch: SportEvent?
+    @State private var youtubeUnavailable = false
+
 
     private let background = Color(red: 0.025, green: 0.055, blue: 0.11)
 
@@ -43,6 +44,12 @@ struct SportFrameLeagueDetailTV: View {
         }
         .fullScreenCover(item: $selectedMatch, onDismiss: presentPendingMedia) { event in
             SportFrameMatchSheet(event: event, onPlay: queueChannelPlayback)
+        }
+        .fullScreenCover(item: $highlightMatch) { event in
+            TVMatchHighlights(event: event) { highlightMatch = nil }
+        }
+        .alert("Couldn’t open YouTube", isPresented: $youtubeUnavailable) {
+            Button("OK") {}
         }
         .task(id: league.id) {
             await store.refresh(
@@ -123,7 +130,9 @@ struct SportFrameLeagueDetailTV: View {
                     switch match {
                     case .sportsDB(let event):
                         Button {
-                            if let openTVMatch { openTVMatch(event) } else { selectedMatch = event }
+                            if SportsZoneScoreRefreshPolicy.isFinal(scores.score(for: event).status) {
+                                highlightMatch = event
+                            } else if let openTVMatch { openTVMatch(event) } else { selectedMatch = event }
                         } label: {
                             sportsDBFixture(event)
                         }
@@ -154,7 +163,7 @@ struct SportFrameLeagueDetailTV: View {
             .padding(.horizontal, 26).padding(.vertical, 18)
 
             ForEach(store.recentResults) { event in
-                Button { openHighlights(for: event) } label: {
+                Button { highlightMatch = event } label: {
                     HStack(spacing: 20) {
                         VStack(alignment: .leading, spacing: 10) {
                             team(event.strHomeTeam ?? "Home", logo: event.homeBadge)
@@ -175,11 +184,7 @@ struct SportFrameLeagueDetailTV: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(event.startDate?.formatted(date: .abbreviated, time: .omitted)
                                  ?? event.dateEvent ?? "Date TBA")
-                            if openingHighlightsFor == event.idEvent {
-                                ProgressView().controlSize(.small).tint(.cyan)
-                            } else {
-                                Text(event.timeLabel).foregroundStyle(.secondary)
-                            }
+                            Text(event.timeLabel).foregroundStyle(.secondary)
                         }
                         .font(.subheadline)
                         .frame(width: 210, alignment: .leading)
@@ -193,17 +198,6 @@ struct SportFrameLeagueDetailTV: View {
         }
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
         .focusSection()
-    }
-
-    /// Results open the correct highlight video, not the live-channel picker.
-    private func openHighlights(for event: SportEvent) {
-        guard openingHighlightsFor == nil else { return }
-        openingHighlightsFor = event.idEvent
-        Task {
-            let destination = await store.highlightDestination(for: event)
-            openingHighlightsFor = nil
-            openURL(destination)
-        }
     }
 
     private func sportsDBFixture(_ event: SportEvent) -> some View {
@@ -358,7 +352,13 @@ struct SportFrameLeagueDetailTV: View {
             }
             LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 15) {
                 ForEach(store.highlights) { video in
-                    Button { openURL(video.videoURL) } label: {
+                    Button {
+                        if let id = TVMatchHighlights.videoID(video.videoURL) {
+                            openVideo(TitleVideo(key: id, name: video.title, type: "Highlight")) { youtubeUnavailable = true }
+                        } else {
+                            youtubeUnavailable = true
+                        }
+                    } label: {
                         HStack(spacing: 16) {
                             AsyncImage(url: video.thumbnailURL) { image in
                                 image.resizable().scaledToFill()
@@ -386,6 +386,173 @@ struct SportFrameLeagueDetailTV: View {
     private func missing(_ label: String) -> some View {
         Text(label).font(.title3).foregroundStyle(.secondary).padding(20)
             .focusable()
+    }
+}
+
+struct TVMatchHighlights: View {
+    let event: SportEvent
+    let onBack: () -> Void
+    @State private var linked: TitleVideo?
+    @State private var videos: [TitleVideo] = []
+    @State private var status = ""
+    @State private var retry = 0
+    @State private var unavailable = false
+    @State private var editKey = false
+    @State private var input = ""
+    @State private var keyError = ""
+
+    private var query: String {
+        [event.strEvent ?? [event.strHomeTeam, event.strAwayTeam].compactMap { $0 }.joined(separator: " vs "),
+         event.strLeague, event.dateEvent, "highlights"].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    static func validID(_ id: String) -> Bool {
+        id.utf8.count == 11 && id.utf8.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 95 || $0 == 45
+        }
+    }
+
+    static func videoID(_ url: URL) -> String? {
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let id: String?
+        switch url.host?.lowercased() {
+        case "youtu.be": id = parts.first
+        case "youtube.com", "www.youtube.com", "m.youtube.com":
+            if parts.first == "watch" {
+                id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "v" }?.value
+            } else if ["embed", "shorts", "live"].contains(parts.first ?? ""), parts.count == 2 {
+                id = parts.last
+            } else { return nil }
+        default: return nil
+        }
+        return id.flatMap { validID($0) ? $0 : nil }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Text(event.name).font(.title)
+            Text("Match highlights").font(.headline)
+            HStack {
+                Button("Back", action: onBack)
+                Button("Search in YouTube") {
+                    var url = URLComponents()
+                    url.scheme = "youtube"
+                    url.host = "www.youtube.com"
+                    url.path = "/results"
+                    url.queryItems = [URLQueryItem(name: "search_query", value: query)]
+                    if let link = url.url {
+                        UIApplication.shared.open(link) { success in unavailable = !success }
+                    }
+                }
+                Button("Retry") { retry += 1 }
+                Button("YouTube API key") { input = ""; keyError = ""; editKey = true }
+            }
+            Text(status).font(.callout)
+            ScrollView {
+                VStack(alignment: .leading) {
+                    if let linked { videoButton(linked) }
+                    ForEach(videos.filter { $0.key != linked?.key }) { video in videoButton(video) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(60)
+        .background(DreamCASTThemeBackground())
+        .onExitCommand(perform: onBack)
+        .task(id: event.id) {
+            linked = nil
+            var id = event.strVideo.flatMap(URL.init(string:)).flatMap(Self.videoID)
+            if id == nil {
+                let url = await SportFrameLeagueDetailStore().highlightDestination(for: event)
+                id = Self.videoID(url)
+            }
+            if !Task.isCancelled, let id { linked = TitleVideo(key: id, name: event.name, type: "Highlight") }
+        }
+        .task(id: retry) { await search() }
+        .alert("Couldn’t open YouTube", isPresented: $unavailable) {
+            Button("OK") {}
+        } message: { Text("Check that YouTube is installed on this Apple TV.") }
+        .sheet(isPresented: $editKey) {
+            VStack(spacing: 28) {
+                SecureField("YouTube Data API key", text: $input)
+                if !keyError.isEmpty { Text(keyError) }
+                Button("Save key") {
+                    if SportsDBAccess.save(input, account: SportsDBAccess.youtubeAccount) {
+                        editKey = false
+                        retry += 1
+                    } else { keyError = "Couldn’t save this key." }
+                }
+                Button("Use shared search") {
+                    SportsDBAccess.remove(account: SportsDBAccess.youtubeAccount)
+                    editKey = false
+                    retry += 1
+                }
+                Button("Cancel") { editKey = false }
+            }.padding(80)
+        }
+    }
+
+    private func videoButton(_ video: TitleVideo) -> some View {
+        Button {
+            openVideo(video) { unavailable = true }
+        } label: {
+            HStack(spacing: 20) {
+                AsyncImage(url: video.thumbnailURL) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: { Color.black }
+                .frame(width: 160, height: 90)
+                VStack(alignment: .leading) {
+                    Text(video.name)
+                    Text(video.type).font(.caption)
+                }
+                Spacer()
+            }
+        }
+    }
+
+    private struct SearchPage: Decodable {
+        struct Item: Decodable {
+            struct ID: Decodable { let videoId: String? }
+            struct Snippet: Decodable { let title: String; let channelTitle: String }
+            let id: ID
+            let snippet: Snippet
+        }
+        let items: [Item]
+    }
+
+    private func search() async {
+        let key = SportsDBAccess.loadKey(account: SportsDBAccess.youtubeAccount)
+        var url = URLComponents()
+        url.scheme = "https"
+        url.host = key == nil ? "dreamcast-sports-proxy.onrender.com" : "www.googleapis.com"
+        url.path = key == nil ? "/youtube/search" : "/youtube/v3/search"
+        var parameters = [URLQueryItem(name: "q", value: query)]
+        if key != nil {
+            for (name, value) in [("part", "snippet"), ("type", "video"), ("videoEmbeddable", "true"),
+                                  ("videoSyndicated", "true"), ("maxResults", "12")] {
+                parameters.append(URLQueryItem(name: name, value: value))
+            }
+        }
+        url.queryItems = parameters
+        guard let address = url.url else { return }
+        var request = URLRequest(url: address, timeoutInterval: 12)
+        request.setValue(key, forHTTPHeaderField: "X-Goog-Api-Key")
+        videos = []
+        status = "Searching YouTube…"
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try Task.checkCancellation()
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let page = try JSONDecoder().decode(SearchPage.self, from: data)
+            var seen = Set<String>()
+            videos = page.items.compactMap { item in
+                guard let id = item.id.videoId, Self.validID(id), seen.insert(id).inserted else { return nil }
+                return TitleVideo(key: id, name: item.snippet.title, type: item.snippet.channelTitle)
+            }
+            status = videos.isEmpty ? "No search results for this match." : ""
+        } catch {
+            if !Task.isCancelled { status = "Search failed. Retry, open YouTube, or enter a YouTube API key." }
+        }
     }
 }
 #endif
