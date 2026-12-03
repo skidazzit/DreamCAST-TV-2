@@ -611,45 +611,20 @@ struct SportFrameHome: View {
                                     }
                                 }
                                 .buttonStyle(ScoreboardButtonStyle())
-                                ForEach(games) { event in
-                                    let score = fixtures.score(for: event)
-                                    Button {
-                                        selectFixture(event)
-                                    } label: {
-                                        HStack(spacing: 7) {
-                                            TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 26)
-                                            TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 26)
-                                            Group {
-                                                if let home = event.strHomeTeam, !home.isEmpty,
-                                                   let away = event.strAwayTeam, !away.isEmpty {
-                                                    Text("\(home) vs \(away)")
-                                                } else {
-                                                    Text(event.name)
-                                                }
+                                if sport.caseInsensitiveCompare("Soccer") == .orderedSame && games.count > 4 {
+                                    ScrollView(.vertical) {
+                                        VStack(spacing: 4) {
+                                            ForEach(games) { event in
+                                                scoreboardRow(event)
+                                                    .frame(height: Self.soccerRowHeight)
                                             }
-                                            .lineLimit(nil)
-                                            .multilineTextAlignment(.leading)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            Group {
-                                                if let home = score.home, let away = score.away {
-                                                    Text(home + "–" + away)
-                                                } else {
-                                                    Text(event.timeLabel)
-                                                }
-                                            }
-                                            .fixedSize()
-                                            .monospacedDigit()
-                                            .foregroundStyle(fixtures.isLive(event) ? accent : Color.white)
                                         }
-                                        .font(.system(size: 18))
+                                        .scrollTargetLayout()
                                     }
-                                    .buttonStyle(ScoreboardButtonStyle())
-                                    .focused($focusedControl, equals: .fixture(event.idEvent))
-                                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: {
-                                        rememberContentCenter(.scoreboard(event.idEvent), $0)
-                                    }
-                                    .onDisappear { hubContentCenters.removeValue(forKey: .scoreboard(event.idEvent)) }
+                                    .frame(height: 4 * Self.soccerRowHeight + 3 * 4)
+                                    .scrollTargetBehavior(.viewAligned)
+                                } else {
+                                    ForEach(games) { event in scoreboardRow(event) }
                                 }
                             }
                             .padding(8)
@@ -663,6 +638,49 @@ struct SportFrameHome: View {
             .scrollIndicators(.hidden)
             .focusSection()
         }
+    }
+
+    private static let soccerRowHeight: CGFloat = 64
+
+    private func scoreboardRow(_ event: SportEvent) -> some View {
+        let score = fixtures.score(for: event)
+        return Button {
+            selectFixture(event)
+        } label: {
+            HStack(spacing: 7) {
+                TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 26)
+                TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 26)
+                Group {
+                    if let home = event.strHomeTeam, !home.isEmpty,
+                       let away = event.strAwayTeam, !away.isEmpty {
+                        Text("\(home) vs \(away)")
+                    } else {
+                        Text(event.name)
+                    }
+                }
+                .lineLimit(nil)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Group {
+                    if let home = score.home, let away = score.away {
+                        Text(home + "–" + away)
+                    } else {
+                        Text(event.timeLabel)
+                    }
+                }
+                .fixedSize()
+                .monospacedDigit()
+                .foregroundStyle(fixtures.isLive(event) ? accent : Color.white)
+            }
+            .font(.system(size: 18))
+        }
+        .buttonStyle(ScoreboardButtonStyle())
+        .focused($focusedControl, equals: .fixture(event.idEvent))
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: {
+            rememberContentCenter(.scoreboard(event.idEvent), $0)
+        }
+        .onDisappear { hubContentCenters.removeValue(forKey: .scoreboard(event.idEvent)) }
     }
 
     private func matchShelf(_ title: String, events: [SportEvent], badge: String) -> some View {
