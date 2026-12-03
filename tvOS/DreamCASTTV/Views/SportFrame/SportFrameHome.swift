@@ -611,20 +611,8 @@ struct SportFrameHome: View {
                                     }
                                 }
                                 .buttonStyle(ScoreboardButtonStyle())
-                                if sport.caseInsensitiveCompare("Soccer") == .orderedSame && games.count > 4 {
-                                    ScrollView(.vertical) {
-                                        VStack(spacing: 4) {
-                                            ForEach(games) { event in
-                                                scoreboardRow(event)
-                                                    .frame(height: Self.soccerRowHeight)
-                                            }
-                                        }
-                                        .scrollTargetLayout()
-                                    }
-                                    .frame(height: 4 * Self.soccerRowHeight + 3 * 4)
-                                    .scrollTargetBehavior(.viewAligned)
-                                } else {
-                                    ForEach(games) { event in scoreboardRow(event) }
+                                ScoreboardMatchList(games: games) { event in
+                                    scoreboardRow(event)
                                 }
                             }
                             .padding(8)
@@ -639,8 +627,6 @@ struct SportFrameHome: View {
             .focusSection()
         }
     }
-
-    private static let soccerRowHeight: CGFloat = 64
 
     private func scoreboardRow(_ event: SportEvent) -> some View {
         let score = fixtures.score(for: event)
@@ -1249,6 +1235,45 @@ private struct SportsMatchButtonStyle: ButtonStyle {
         configuration.label
             .clipShape(RoundedRectangle(cornerRadius: 19))
             .focusEffectDisabled()
+    }
+}
+
+private struct ScoreboardMatchList<Row: View>: View {
+    let games: [SportEvent]
+    @ViewBuilder let row: (SportEvent) -> Row
+    @State private var atBottom = false
+
+    private let visibleRows = 4
+    private let rowHeight: CGFloat = 64
+    private let spacing: CGFloat = 4
+
+    var body: some View {
+        if games.count <= visibleRows {
+            ForEach(games) { event in row(event) }
+        } else {
+            ScrollView(.vertical) {
+                VStack(spacing: spacing) {
+                    ForEach(games) { event in
+                        row(event).frame(height: rowHeight)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .frame(height: CGFloat(visibleRows) * rowHeight + CGFloat(visibleRows - 1) * spacing)
+            .scrollTargetBehavior(.viewAligned)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.visibleRect.maxY >= geometry.contentSize.height - 1
+            } action: { _, reachedBottom in
+                atBottom = reachedBottom
+            }
+
+            Label("More matches below", systemImage: "chevron.down")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .opacity(atBottom ? 0 : 1)
+                .accessibilityHidden(atBottom)
+        }
     }
 }
 
