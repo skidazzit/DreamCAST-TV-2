@@ -9,6 +9,9 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import androidx.datastore.preferences.core.edit
@@ -136,7 +139,71 @@ internal class PlaylistPreferences(private val context: Context) {
         }
     }
 
+    private val guideFile = AtomicFile(File(context.noBackupFilesDir, "programme-guide.v1"))
+
+    suspend fun readGuide(source: PlaylistSource, guideAddress: String): Map<String, List<Programme>> =
+        withContext(Dispatchers.IO) {
+            val cutoff = Instant.now().minus(2, ChronoUnit.HOURS)
+            synchronized(guideFile) {
+                try {
+                    DataInputStream(guideFile.openRead().buffered()).use { input ->
+                        if (input.readUTF() != playbackId(source.address) ||
+                            input.readUTF() != playbackId(guideAddress)
+                        ) return@use emptyMap()
+                        buildMap {
+                            repeat(input.readInt()) {
+                                val id = input.readUTF()
+                                val entries = buildList {
+                                    repeat(input.readInt()) {
+                                        val start = Instant.ofEpochSecond(input.readLong())
+                                        val end = Instant.ofEpochSecond(input.readLong())
+                                        val title = input.readUTF()
+                                        val subtitle = input.readUTF()
+                                        val description = input.readUTF()
+                                        if (end > cutoff) add(Programme(title, start, end, subtitle, description))
+                                    }
+                                }
+                                if (entries.isNotEmpty()) put(id, entries)
+                            }
+                        }
+                    }
+                } catch (_: IOException) {
+                    emptyMap()
+                }
+            }
+        }
+
+    suspend fun saveGuide(source: PlaylistSource, guideAddress: String, guide: Map<String, List<Programme>>) =
+        withContext(Dispatchers.IO) {
+            synchronized(guideFile) {
+                val file = guideFile.startWrite()
+                try {
+                    val output = DataOutputStream(file.buffered())
+                    output.writeUTF(playbackId(source.address))
+                    output.writeUTF(playbackId(guideAddress))
+                    output.writeInt(guide.size)
+                    for ((id, entries) in guide) {
+                        output.writeUTF(id)
+                        output.writeInt(entries.size)
+                        for (entry in entries) {
+                            output.writeLong(entry.start.epochSecond)
+                            output.writeLong(entry.end.epochSecond)
+                            output.writeUTF(entry.title)
+                            output.writeUTF(entry.subtitle)
+                            output.writeUTF(entry.description)
+                        }
+                    }
+                    output.flush()
+                    guideFile.finishWrite(file)
+                } catch (failure: IOException) {
+                    guideFile.failWrite(file)
+                    throw failure
+                }
+            }
+        }
+
     suspend fun clearCatalog(): Boolean = withContext(Dispatchers.IO) {
+        synchronized(guideFile) { guideFile.delete() }
         synchronized(catalogFile) {
             catalogFile.delete()
             !catalogFile.baseFile.exists()

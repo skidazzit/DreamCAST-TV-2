@@ -551,27 +551,40 @@ private fun DreamcastApp(
         }
     }
 
-    LaunchedEffect(startupPlaylistReady, guideUrl?.toExternalForm(), guideVersion, tvSettings.guideRefresh) {
+    LaunchedEffect(startupPlaylistReady, loadedPlaylist?.address, guideUrl?.toExternalForm(), guideVersion, tvSettings.guideRefresh) {
         if (!startupPlaylistReady) return@LaunchedEffect
         val source = guideUrl
         if (source == null) {
             restoring = false
             return@LaunchedEffect
         }
+        val playlist = loadedPlaylist ?: return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             do {
                 val ids = catalog.asSequence().filter { it.kind == MediaKind.Live }.mapNotNull { it.guideId }.toSet()
+                var guideAvailable = false
                 try {
-                    programmes = withContext(Dispatchers.IO) { readProgrammeGuide(source, ids) }
-                } catch (_: IOException) {
-                    // Keep the last available schedule.
+                    val startedAt = SystemClock.elapsedRealtime()
+                    val freshGuide = withContext(Dispatchers.IO) { readProgrammeGuide(source, ids) }
+                    guideAvailable = freshGuide.isNotEmpty()
+                    android.util.Log.d(
+                        "DreamcastStartup",
+                        "Guide loaded for ${freshGuide.size} channels in ${SystemClock.elapsedRealtime() - startedAt} ms"
+                    )
+                    if (guideAvailable) {
+                        programmes = freshGuide
+                        restoring = false
+                        playlistPreferences.saveGuide(playlist, source.toExternalForm(), freshGuide)
+                    }
+                } catch (failure: IOException) {
+                    android.util.Log.d("DreamcastStartup", "Guide update failed: ${failure.javaClass.simpleName}")
                 } catch (_: org.xmlpull.v1.XmlPullParserException) {
-                    // Keep the last available schedule.
+                    android.util.Log.d("DreamcastStartup", "Guide provider returned invalid XML")
                 }
                 restoring = false
                 val interval = tvSettings.guideRefresh.hours
                 if (interval == 0L) break
-                delay(TimeUnit.HOURS.toMillis(interval))
+                delay(if (guideAvailable) TimeUnit.HOURS.toMillis(interval) else TimeUnit.MINUTES.toMillis(5))
             } while (isActive)
         }
     }
@@ -596,6 +609,7 @@ private fun DreamcastApp(
     }
 
     LaunchedEffect(playlistPreferences) {
+        val startedAt = SystemClock.elapsedRealtime()
         val startup = settingsPreferences.settings.first()
         tab = startup.startup.tab
         val saved = try {
@@ -628,11 +642,33 @@ private fun DreamcastApp(
             if (entries.isNotEmpty()) {
                 val guide = try { cached.guideAddress?.let(::URL) } catch (_: IOException) { null }
                 applyCatalog(entries, guide, preserveSelection = false)
+                if (guide != null) {
+                    val ids = entries.asSequence()
+                        .filter { it.kind == MediaKind.Live }
+                        .mapNotNull { it.guideId }
+                        .toSet()
+                    val savedGuide = playlistPreferences.readGuide(saved.source, guide.toExternalForm())
+                    programmes = savedGuide.filterKeys { it in ids }
+                }
+                if (guide == null || programmes.isNotEmpty()) {
+                    restoring = false
+                    android.util.Log.d("DreamcastStartup", "Saved data ready in ${SystemClock.elapsedRealtime() - startedAt} ms")
+                }
             }
         }
         loading = false
+        val refreshStartedAt = SystemClock.elapsedRealtime()
         loadPlaylist(saved.source, refresh = true)
+        android.util.Log.d("DreamcastStartup", "Playlist refresh finished in ${SystemClock.elapsedRealtime() - refreshStartedAt} ms")
         startupPlaylistReady = true
+    }
+
+    val waitingForListings = restoring && catalog.isNotEmpty()
+    LaunchedEffect(waitingForListings) {
+        if (waitingForListings) {
+            delay(8_000)
+            restoring = false
+        }
     }
 
     LaunchedEffect(restoring) {
