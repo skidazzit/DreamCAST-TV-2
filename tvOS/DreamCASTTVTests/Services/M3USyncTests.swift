@@ -336,7 +336,18 @@ struct M3USyncTests {
         let listings = try context.fetch(FetchDescriptor<EPGListing>())
         #expect(listings.count == 1, "Only programmes for known tvg-ids are imported")
         #expect(listings.first?.title == "Midday News")
-        #expect(listings.first?.channelId == "news.1")
+        let stream = try #require(try context.fetch(FetchDescriptor<LiveStream>()).first { $0.epgChannelId == "news.1" })
+        #expect(listings.first?.channelId == stream.guideChannelID)
+        let lastGoodKey = stream.guideChannelID
+        for invalid in ["<tv/>", "<tv><programme>"] {
+            try Data(invalid.utf8).write(to: epgFile)
+            let updated = await EPGSyncManager(modelContainer: container).syncAllSources()
+            #expect(!updated)
+            let snapshot = ModelContext(container)
+            let saved = try snapshot.fetch(FetchDescriptor<EPGListing>())
+            #expect(saved.count == 1)
+            #expect(saved.first?.channelId == lastGoodKey)
+        }
 
         // A refresh whose download fails leaves the guide as it was: every
         // source is fetched before the old listings are cleared.

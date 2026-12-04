@@ -83,7 +83,7 @@
                         ForEach(visible) { stream in
                             TVChannelRow(
                                 stream: stream,
-                                epg: epgByChannel[stream.epgChannelId ?? ""],
+                                epg: epgByChannel[stream.guideChannelID ?? ""],
                                 onRemove: scope == .recentlyWatched ? { removeFromRecentlyWatched(stream) } : nil,
                                 onStartMultiView: { onStartMultiView(stream) },
                                 onPlay: { onPlay(stream) }
@@ -102,7 +102,7 @@
             .focusSection()
             // Reload when the visible window or channel set changes, or a guide
             // import settles — EPG is resolved only for the channels on screen.
-            .task(id: "\(channels.count)-\(visible.count)-\(epgSync.isSyncing)") {
+            .task(id: "\(channels.count)-\(visible.count)-\(epgSync.guideRevision)") {
                 await loadEPG(for: visible)
             }
             .alert("Clear Recently Watched", isPresented: $confirmingClear) {
@@ -129,16 +129,19 @@
         }
 
         private func loadEPG(for channels: [LiveStream]) async {
-            let channelIds = Array(Set(channels.compactMap(\.epgChannelId).filter { !$0.isEmpty }))
+            let channelIds = Array(Set(channels.compactMap(\.guideChannelID).filter { !$0.isEmpty }))
             guard !channelIds.isEmpty else {
                 epgByChannel = [:]
                 return
             }
             let container = modelContext.container
             let now = Date()
-            epgByChannel = await Task.detached(priority: .userInitiated) {
+            let resolved = await Task.detached(priority: .userInitiated) {
                 ChannelEPGLoader.load(container: container, channelIds: channelIds, now: now)
             }.value
+            guard !Task.isCancelled else { return }
+            epgByChannel = resolved
+            if !resolved.isEmpty { epgSync.didDisplayListings() }
         }
 
         /// Clears a channel's watch timestamp so it drops out of the Recently
@@ -212,7 +215,7 @@
                                 .font(.system(size: 22))
                                 .foregroundStyle(tertiaryColor)
                             }
-                        } else if stream.epgChannelId != nil {
+                        } else if stream.guideChannelID != nil {
                             Text("No EPG data")
                                 .font(.system(size: 22))
                                 .foregroundStyle(tertiaryColor)

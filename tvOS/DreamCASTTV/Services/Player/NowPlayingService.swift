@@ -341,7 +341,7 @@ final class NowPlayingService {
         var descriptor = FetchDescriptor<LiveStream>(predicate: #Predicate { $0.id == streamID })
         descriptor.fetchLimit = 1
         guard let stream = try? context.fetch(descriptor).first else { return nil }
-        guard let channelId = stream.epgChannelId, !channelId.isEmpty else {
+        guard let channelId = stream.guideChannelID, !channelId.isEmpty else {
             return (stream.name, ChannelEPG(current: nil, next: nil))
         }
         let epg = ChannelEPGLoader.load(container: container, channelIds: [channelId], now: .now)

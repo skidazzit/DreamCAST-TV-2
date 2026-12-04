@@ -66,7 +66,7 @@ nonisolated extension SportsChannelResolver {
 
             for (index, channel) in channels.enumerated() {
                 var words = Set(channel.nameHaystack.split(separator: " "))
-                if let channelId = channel.summary.epgChannelId, let fromGuide = guideWords[channelId] {
+                if let channelId = (channel.guideID ?? channel.summary.epgChannelId), let fromGuide = guideWords[channelId] {
                     words.formUnion(fromGuide)
                 }
                 for word in words {

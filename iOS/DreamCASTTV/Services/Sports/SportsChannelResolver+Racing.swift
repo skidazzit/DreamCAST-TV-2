@@ -27,7 +27,7 @@ nonisolated extension SportsChannelResolver {
         var resolved: [ResolvedChannel] = []
         for channel in channels {
             let channelNamesSeries = SportsRaceMatcher.containsAny(series, in: channel.nameHaystack)
-            let listings = channel.summary.epgChannelId.flatMap { guide[$0] } ?? []
+            let listings = (channel.guideID ?? channel.summary.epgChannelId).flatMap { guide[$0] } ?? []
             let epg = bestRaceHit(
                 in: listings,
                 series: series,

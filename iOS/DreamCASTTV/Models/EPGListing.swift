@@ -26,6 +26,7 @@ final class EPGListing {
 
     /// The XMLTV channel ID this listing belongs to.
     /// LiveStreams reference the same value via their `epgChannelId`.
+    var generation: String = ""
     var channelId: String
     var title: String
     var listingDescription: String

@@ -5,6 +5,7 @@
 //  Main tab-based navigation for the app
 //
 
+import OSLog
 import SwiftData
 import SwiftUI
 
@@ -244,47 +245,79 @@ struct MainTabView: View {
     #endif
 
     #if os(iOS)
+    @State private var launchStarted = Date()
+    @State private var launchRefreshing = false
     @State private var startupFinished = false
-    @State private var loadingGuide = false
+
+    private var hasSavedChannels: Bool {
+        var request = FetchDescriptor<LiveStream>(predicate: catalogScope.liveStreamPredicate())
+        request.fetchLimit = 1
+        return ((try? modelContext.fetchIdentifiers(request))?.isEmpty == false)
+    }
+
+    private func showCatalog() {
+        guard !startupFinished else { return }
+        startupFinished = true
+        Logger.database.info("Launch channel browser ready: \(Date().timeIntervalSince(self.launchStarted)) seconds")
+        if let launchURL { handleDeepLink(launchURL) }
+    }
+
     @State private var launchURL: URL?
     #endif
 
     var body: some View {
         #if os(iOS)
-        if startupFinished || CommandLine.arguments.contains("-ui-testing") {
-            browseBody
-        } else {
-            ZStack {
-                Color(red: 0.015, green: 0.035, blue: 0.075).ignoresSafeArea()
-                VStack(spacing: 24) {
-                    Image("DreamCASTHeaderLogo")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: 220, maxHeight: 110)
-                        .accessibilityLabel("DreamCAST TV")
-                    ProgressView()
-                        .tint(.white)
-                    Text(loadingGuide ? "Loading TV guide…" : "Refreshing playlist…")
-                        .foregroundStyle(.white)
+        ZStack {
+            if startupFinished || CommandLine.arguments.contains("-ui-testing") {
+                browseBody
+            } else {
+                ZStack {
+                    Color(red: 0.015, green: 0.035, blue: 0.075).ignoresSafeArea()
+                    VStack(spacing: 24) {
+                        Image("DreamCASTHeaderLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: 220, maxHeight: 110)
+                            .accessibilityLabel("DreamCAST TV")
+                        ProgressView()
+                            .tint(.white)
+                        Text("Loading channels and TV guide…")
+                            .foregroundStyle(.white)
+                    }
+                }
+                .onOpenURL { launchURL = $0 }
+                .task {
+                    while !Task.isCancelled && !startupFinished {
+                        if hasSavedChannels {
+                            showCatalog()
+                            return
+                        }
+                        do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+                    }
                 }
             }
-            .onOpenURL { launchURL = $0 }
-            .task {
-                let guide = EPGSyncService.shared
-                guide.setAutoSyncQueued(true)
-                guide.configure(container: modelContext.container)
-                let members = playlists.members(of: catalogScope).filter { !playlists.isLocked($0) }
-                await autoSyncQueue.refreshForLaunch(members, container: modelContext.container)
-                guard !Task.isCancelled else {
-                    guide.setAutoSyncQueued(false)
-                    return
-                }
-                loadingGuide = true
-                await guide.finishLaunchRefresh()
-                guard !Task.isCancelled else { return }
-                startupFinished = true
-                if let launchURL { handleDeepLink(launchURL) }
+        }
+        .task {
+            guard !CommandLine.arguments.contains("-ui-testing") else { return }
+            let guide = EPGSyncService.shared
+            guide.beginLaunchTiming(at: launchStarted)
+            launchRefreshing = true
+            guide.setAutoSyncQueued(true)
+            guide.configure(container: modelContext.container)
+            defer {
+                launchRefreshing = false
+                guide.setAutoSyncQueued(autoSyncQueue.isBusy)
+                if !Task.isCancelled { enqueueDueSyncs(playlists.members(of: catalogScope)) }
             }
+            if hasSavedChannels { showCatalog() }
+            await Task.yield()
+            let members = playlists.members(of: catalogScope).filter { !playlists.isLocked($0) }
+            let started = Date()
+            await autoSyncQueue.refreshForLaunch(members, container: modelContext.container)
+            Logger.database.info("Launch playlist refresh: \(Date().timeIntervalSince(started)) seconds")
+            guard !Task.isCancelled else { return }
+            showCatalog()
+            guide.finishLaunchRefresh()
         }
         #else
         browseBody
@@ -431,7 +464,11 @@ struct MainTabView: View {
                 autoSyncQueue.promoteNextIfIdle(scope: catalogScope, context: modelContext)
             }
             .onChange(of: autoSyncQueue.isBusy, initial: true) { _, busy in
+                #if os(iOS)
+                EPGSyncService.shared.setAutoSyncQueued(launchRefreshing || busy)
+                #else
                 EPGSyncService.shared.setAutoSyncQueued(busy)
+                #endif
             }
             .onDisappear {
                 // The queue goes with this view (deleting the last playlist
@@ -823,6 +860,9 @@ struct MainTabView: View {
 
     /// A playlist the free plan locks never syncs.
     private func enqueueDueSyncs(_ candidates: [Playlist]) {
+        #if os(iOS)
+        guard !launchRefreshing else { return }
+        #endif
         autoSyncQueue.enqueueDue(
             candidates.filter { !playlists.isLocked($0) },
             scope: catalogScope,

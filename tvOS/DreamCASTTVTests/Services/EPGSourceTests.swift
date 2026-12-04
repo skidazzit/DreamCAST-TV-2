@@ -150,6 +150,43 @@ struct EPGSourceTests {
         #expect(try ModelContext(container).fetchCount(FetchDescriptor<EPGListing>()) == 1)
     }
 
+    @Test func `linked guides isolate identical XMLTV IDs and keep a failed source snapshot`() async throws {
+        let container = try makeTestContainer()
+        let context = ModelContext(container)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func write(_ title: String, to file: URL) throws {
+            let xml = """
+            <tv><programme channel="news" start="20261204100000 +0000" stop="20261204110000 +0000">
+            <title>\(title)</title></programme></tv>
+            """
+            try Data(xml.utf8).write(to: file)
+        }
+        for name in ["A", "B"] {
+            let playlist = Playlist(name: name, serverURL: "http://host", username: "u", password: "p")
+            let file = directory.appendingPathComponent(name)
+            try write(name, to: file)
+            context.insert(playlist)
+            context.insert(EPGSource(name: name, url: file.absoluteString, playlistID: playlist.id))
+            context.insert(LiveStream(id: "\(playlist.id.uuidString)-live-1", streamId: 1, name: name, epgChannelId: "news"))
+        }
+        try context.save()
+        let manager = EPGSyncManager(modelContainer: container)
+        let first = await manager.syncAllSources()
+        #expect(first)
+        try write("Updated A", to: directory.appendingPathComponent("A"))
+        try Data("<tv/>".utf8).write(to: directory.appendingPathComponent("B"))
+        let second = await manager.syncAllSources()
+        #expect(second)
+        let reopened = ModelContext(container)
+        let listings = try reopened.fetch(FetchDescriptor<EPGListing>())
+        #expect(listings.count == 2)
+        for channel in try reopened.fetch(FetchDescriptor<LiveStream>()) {
+            #expect(listings.first { $0.channelId == channel.guideChannelID }?.title == (channel.name == "A" ? "Updated A" : "B"))
+        }
+    }
+
     // MARK: - EPG schedule
 
     @Test func `epg default frequency is daily`() {

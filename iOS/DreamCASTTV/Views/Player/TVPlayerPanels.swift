@@ -302,7 +302,7 @@
                         TVPlayerChannelCard(
                             channel: channel,
                             isCurrent: channel.id == currentChannelID,
-                            nowTitle: channel.epgChannelId.flatMap { nowTitles[$0] },
+                            nowTitle: channel.guideChannelID.flatMap { nowTitles[$0] },
                             action: { onSelect(channel) }
                         )
                         .focused(focus, equals: .channel(channel.id))

@@ -87,7 +87,7 @@
         /// keyed by EPG channel id — a single fetch that backs the subtitle line
         /// on each card in the "Recent" rail.
         static func nowProgrammeTitles(for channels: [LiveStream], in context: ModelContext) -> [String: String] {
-            let epgIds = Set(channels.compactMap(\.epgChannelId).filter { !$0.isEmpty })
+            let epgIds = Set(channels.compactMap(\.guideChannelID).filter { !$0.isEmpty })
             guard !epgIds.isEmpty else { return [:] }
             let now = Date()
             let descriptor = FetchDescriptor<EPGListing>(

@@ -44,7 +44,7 @@ final nonisolated class XMLTVParser: NSObject, XMLParserDelegate {
         guard let xmlParser = XMLParser(contentsOf: fileURL) else { return 0 }
         let delegate = XMLTVParser(batchSize: batchSize, onBatch: onBatch)
         xmlParser.delegate = delegate
-        xmlParser.parse()
+        guard xmlParser.parse(), xmlParser.parserError == nil, !Task.isCancelled else { return 0 }
         // Flush remaining, unless a cancellation stopped the parse partway.
         if !delegate.batch.isEmpty, !Task.isCancelled {
             onBatch(delegate.batch)
