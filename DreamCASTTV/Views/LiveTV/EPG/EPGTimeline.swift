@@ -210,7 +210,7 @@ enum EPGGridBuilder {
         // One shared full-window gap row for channels without guide data.
         let gapRow = cells(for: [], timeline: timeline)
         return streams.map { stream in
-            let cells = stream.epgChannelId.flatMap { cellsByChannel[$0] } ?? gapRow
+            let cells = cellsByChannel[stream.id] ?? stream.guideChannelID.flatMap { cellsByChannel[$0] } ?? gapRow
             return EPGChannelRow(
                 id: stream.id,
                 stream: stream,

@@ -77,6 +77,18 @@ final class EPGSyncService {
     static let shared = EPGSyncService()
 
     private(set) var isSyncing = false
+    private(set) var guideRevision = 0
+    private var firstGuideStarted: Date?
+
+    func beginLaunchTiming(at start: Date) {
+        firstGuideStarted = start
+    }
+
+    func didDisplayListings() {
+        guard let start = firstGuideStarted else { return }
+        firstGuideStarted = nil
+        Logger.database.info("Launch to first populated guide: \(Date().timeIntervalSince(start)) seconds")
+    }
 
     private var container: ModelContainer?
     private var task: Task<Void, Never>?
@@ -114,11 +126,10 @@ final class EPGSyncService {
     }
 
     /// Consume the refresh owed by all launch imports, including an offline attempt.
-    func finishLaunchRefresh() async {
+    func finishLaunchRefresh() {
         didRefreshForSubtitles = true
         gate.owe()
         setAutoSyncQueued(false)
-        while let current = task { await current.value }
     }
 
     /// Manual trigger (settings "Sync Now"): refreshes now regardless of the
@@ -238,6 +249,7 @@ final class EPGSyncService {
                 EPGSyncSchedule.lastSyncDate = Date()
                 EPGSyncSchedule.schemaVersion = SyncFrequency.epgCurrentSchemaVersion
             }
+            guideRevision += 1
             isSyncing = false
             task = nil
             Logger.database.info("EPG refresh finished (success: \(succeeded))")

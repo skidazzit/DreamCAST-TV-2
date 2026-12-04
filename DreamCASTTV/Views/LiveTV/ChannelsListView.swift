@@ -106,7 +106,7 @@ struct ChannelsList: View {
         let visible = Array(channels.prefix(visibleCount))
         // What makes the resolved EPG stale wholesale rather than merely
         // incomplete: the channel set changing, or a guide import settling.
-        let generation = "\(channels.count)-\(epgSync.isSyncing)"
+        let generation = "\(channels.count)-\(epgSync.guideRevision)"
         VStack(spacing: 0) {
             if scope == .recentlyWatched, !channels.isEmpty {
                 clearHeader
@@ -130,7 +130,7 @@ struct ChannelsList: View {
                             } label: {
                                 LiveStreamCardView(
                                     stream: stream,
-                                    epg: epgByChannel[stream.epgChannelId ?? ""]
+                                    epg: epgByChannel[stream.guideChannelID ?? ""]
                                 )
                                 .padding(.horizontal)
                                 .contentShape(Rectangle())
@@ -206,7 +206,7 @@ struct ChannelsList: View {
     #endif
 
     private func loadEPG(for channels: [LiveStream], generation: String) async {
-        let channelIds = Array(Set(channels.compactMap(\.epgChannelId).filter { !$0.isEmpty }))
+        let channelIds = Array(Set(channels.compactMap(\.guideChannelID).filter { !$0.isEmpty }))
         guard !channelIds.isEmpty else {
             epgByChannel = [:]
             resolvedChannelIds = []
@@ -227,6 +227,7 @@ struct ChannelsList: View {
         let resolved = await Task.detached(priority: .userInitiated) {
             ChannelEPGLoader.load(container: container, channelIds: pending, now: now)
         }.value
+        guard !Task.isCancelled else { return }
         if extending {
             // `pending`, not `resolved`: a channel the guide has nothing for
             // must still count as looked up, or every page would ask again.
@@ -238,5 +239,6 @@ struct ChannelsList: View {
             resolvedAt = now
         }
         resolvedGeneration = generation
+        if !epgByChannel.isEmpty { epgSync.didDisplayListings() }
     }
 }

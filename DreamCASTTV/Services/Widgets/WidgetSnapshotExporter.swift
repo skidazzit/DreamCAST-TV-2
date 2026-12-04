@@ -323,12 +323,12 @@ enum WidgetSnapshotExporter {
             .filter { scope.contains($0.id, .liveTV) && !restriction.hides(categoryID: $0.categoryId) }
             .prefix(onNowLimit)
 
-        let channelIds = streams.compactMap(\.epgChannelId)
+        let channelIds = streams.compactMap(\.guideChannelID)
         let guide = ChannelEPGLoader.load(container: container, channelIds: channelIds, now: now)
 
         return streams.compactMap { stream in
             guard let deepLink = WidgetDeepLink.play(kind: .live, id: stream.id) else { return nil }
-            let epg = stream.epgChannelId.flatMap { guide[$0] }
+            let epg = stream.guideChannelID.flatMap { guide[$0] }
             return WidgetChannelNow(
                 id: stream.id,
                 channelName: stream.name,

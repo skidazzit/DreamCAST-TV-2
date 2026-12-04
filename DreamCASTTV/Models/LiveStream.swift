@@ -46,6 +46,12 @@ final class LiveStream {
     var streamId: Int
     var name: String
     var streamIcon: String?
+    // Nil on pre-cache catalogs, which used the raw XMLTV ID for lookups.
+    var guideGeneration: String?
+    nonisolated var guideChannelID: String? {
+        guard let epgChannelId, !epgChannelId.isEmpty else { return nil }
+        return guideGeneration.map { $0 + "|" + epgChannelId } ?? epgChannelId
+    }
     var epgChannelId: String?
     var added: String?
     var customSid: String?
