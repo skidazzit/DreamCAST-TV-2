@@ -252,7 +252,7 @@
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    if let nowTitle = channel.epgChannelId.flatMap({ nowTitles[$0] }) {
+                    if let nowTitle = channel.guideChannelID.flatMap({ nowTitles[$0] }) {
                         Text(nowTitle)
                             .font(.system(size: 20))
                             .opacity(0.6)
@@ -476,7 +476,7 @@
             let archiveDays = PlayableMedia.isCatchupCapable(stream: stream)
                 ? PlayableMedia.guideArchiveWindowDays(for: stream)
                 : 0
-            let channelId = stream.epgChannelId
+            let channelId = stream.guideChannelID
             let container = modelContext.container
             let entries = await Task.detached(priority: .userInitiated) {
                 TVPlayerContent.guideListings(

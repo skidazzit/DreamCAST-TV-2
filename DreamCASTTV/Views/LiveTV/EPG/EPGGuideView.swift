@@ -12,6 +12,7 @@
 //
 
 import SwiftData
+import OSLog
 import SwiftUI
 
 /// The tvOS Guide's live preview inputs — see `EPGGridScroller+Preview.swift`.
@@ -136,10 +137,8 @@ struct EPGGuideView: View {
                     }
                 }
         }
-        // Reload when the channel set changes or a guide import settles. Keyed on
-        // `isSyncing` (which flips twice per sync) rather than observing the store,
-        // so the grid rebuilds a handful of times — not on every batch write.
-        .task(id: "\(scope)-\(channels.count)-\(epgSync.isSyncing)") {
+        // Staged writes stay invisible until the refresh finishes.
+        .task(id: "\(scope)-\(channels.count)-\(epgSync.guideRevision)") {
             await loadListings(for: channels)
         }
     }
@@ -155,12 +154,13 @@ struct EPGGuideView: View {
     /// then the full window in the background. Each phase fetches *and* tiles
     /// off-main and lands as one `dataVersion` bump.
     private func loadListings(for channels: [LiveStream]) async {
-        let channelIds = Array(Set(channels.compactMap(\.epgChannelId).filter { !$0.isEmpty }))
+        let channelIds = Array(Set(channels.compactMap(\.guideChannelID).filter { !$0.isEmpty }))
         guard !channelIds.isEmpty else {
             cellsByChannel = [:]
             dataVersion += 1
             return
         }
+        let keys = channels.compactMap { stream in stream.guideChannelID.map { (stream.id, $0) } }
         let container = modelContext.container
         let timeline = timeline
         let now = Date()
@@ -177,16 +177,20 @@ struct EPGGuideView: View {
             }.value
         }
 
-        let quickStart = max(timeline.start, now.addingTimeInterval(-2 * 3600))
-        let quickEnd = min(timeline.end, now.addingTimeInterval(6 * 3600))
-        let quick = await loadChunk(from: quickStart, to: quickEnd)
-        guard !Task.isCancelled else { return }
-        cellsByChannel = quick
-        dataVersion += 1
+        if cellsByChannel.isEmpty {
+            let quickStart = max(timeline.start, now.addingTimeInterval(-2 * 3600))
+            let quickEnd = min(timeline.end, now.addingTimeInterval(6 * 3600))
+            let quick = await loadChunk(from: quickStart, to: quickEnd)
+            guard !Task.isCancelled else { return }
+            Logger.database.info("Guide current window ready: \(Date().timeIntervalSince(now)) seconds for \(channelIds.count) channels")
+            cellsByChannel = Dictionary(uniqueKeysWithValues: keys.compactMap { id, key in quick[key].map { (id, $0) } })
+            if !quick.isEmpty { epgSync.didDisplayListings() }
+            dataVersion += 1
+        }
 
         let full = await loadChunk(from: timeline.start, to: timeline.end)
         guard !Task.isCancelled else { return }
-        cellsByChannel = full
+        cellsByChannel = Dictionary(uniqueKeysWithValues: keys.compactMap { id, key in full[key].map { (id, $0) } })
         dataVersion += 1
     }
 }

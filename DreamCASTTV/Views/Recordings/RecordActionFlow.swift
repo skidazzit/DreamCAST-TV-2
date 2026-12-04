@@ -304,7 +304,7 @@ final class RecordActionFlowModel {
 
     /// What the channel is airing right now, from the guide.
     private func airingProgramme(on stream: LiveStream, in context: ModelContext) -> RecordingRequestPlanner.Programme? {
-        guard let channelId = stream.epgChannelId, !channelId.isEmpty else { return nil }
+        guard let channelId = stream.guideChannelID, !channelId.isEmpty else { return nil }
         let now = Date()
         var descriptor = FetchDescriptor<EPGListing>(
             predicate: #Predicate { $0.channelId == channelId && $0.end > now && $0.start <= now },

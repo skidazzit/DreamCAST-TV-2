@@ -56,7 +56,7 @@ nonisolated enum PlayerStreamInfo {
         // only when the channel matched an XMLTV id — which plenty of m3u
         // channels never do, so the programme simply collapses.
         guard case let .live(id) = ref,
-              let epgChannelId = PlayerContentLookup.liveStream(id, in: context)?.epgChannelId
+              let epgChannelId = PlayerContentLookup.liveStream(id, in: context)?.guideChannelID
         else {
             return StreamInfoDetails(playlistName: playlistName, epg: nil)
         }

@@ -100,6 +100,7 @@ nonisolated enum SportsChannelResolver {
     /// re-fold the same names per fixture.
     struct Channel {
         let summary: ResolvedStreamSummary
+        var guideID: String? = nil
         let playlistID: UUID
         let nameHaystack: String
         /// `SportsChannelPicks.channelKey`, folded once here rather than per
@@ -145,7 +146,7 @@ nonisolated enum SportsChannelResolver {
                 !$0.isHidden && (!filters || $0.categoryId == nil || !excluded.contains($0.categoryId))
             }
         )
-        descriptor.propertiesToFetch = [\.id, \.name, \.streamIcon, \.epgChannelId, \.categoryId]
+        descriptor.propertiesToFetch = [\.id, \.name, \.streamIcon, \.epgChannelId, \.guideGeneration, \.categoryId]
         return descriptor
     }
 
@@ -233,11 +234,12 @@ nonisolated enum SportsChannelResolver {
                     streamIcon: stream.streamIcon,
                     epgChannelId: stream.epgChannelId
                 ),
+                guideID: stream.guideChannelID,
                 playlistID: playlistID,
                 nameHaystack: SportsMatcher.normalize(stream.name),
                 key: SportsChannelPicks.channelKey(epgChannelId: stream.epgChannelId, name: stream.name)
             ))
-            if let cid = stream.epgChannelId, !cid.isEmpty { channelIds.insert(cid) }
+            if let cid = stream.guideChannelID, !cid.isEmpty { channelIds.insert(cid) }
         }
         return (channels, channelIds)
     }
@@ -377,7 +379,7 @@ nonisolated enum SportsChannelResolver {
             SportsChannelPicks.compositeKey(competitionKey: context.competitionKey, channelKey: channel.key)
         ] != nil
 
-        let epg = channel.summary.epgChannelId
+        let epg = (channel.guideID ?? channel.summary.epgChannelId)
             .flatMap { guide[$0] }
             .flatMap { bestEPGHit(in: $0, homeTokens: homeTokens, awayTokens: awayTokens, kickoff: context.kickoff) }
         let nameMatched = teamPresent(homeTokens, in: channel.nameHaystack)
@@ -394,7 +396,7 @@ nonisolated enum SportsChannelResolver {
         } else if nameMatched {
             source = .channelName
             score = nameMatchScore
-        } else if let umbrella = channel.summary.epgChannelId
+        } else if let umbrella = (channel.guideID ?? channel.summary.epgChannelId)
             .flatMap({ guide[$0] })
             .flatMap({ competitionHit(in: $0, fixture: context.fixture) })
         {

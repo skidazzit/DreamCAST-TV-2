@@ -82,11 +82,11 @@ nonisolated enum PlaylistDeletion {
         // A channel another playlist also carries keeps its guide listings, so
         // split the channel ids first; both reads fetch only `epgChannelId`.
         var removedDescriptor = FetchDescriptor<LiveStream>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        removedDescriptor.propertiesToFetch = [\.epgChannelId]
-        let removedChannelIDs = Set(((try? bulk.fetch(removedDescriptor)) ?? []).compactMap(\.epgChannelId))
+        removedDescriptor.propertiesToFetch = [\.epgChannelId, \.guideGeneration]
+        let removedChannelIDs = Set(((try? bulk.fetch(removedDescriptor)) ?? []).compactMap(\.guideChannelID))
         var survivingDescriptor = FetchDescriptor<LiveStream>(predicate: #Predicate { !$0.id.starts(with: prefix) })
-        survivingDescriptor.propertiesToFetch = [\.epgChannelId]
-        let survivingChannelIDs = Set(((try? bulk.fetch(survivingDescriptor)) ?? []).compactMap(\.epgChannelId))
+        survivingDescriptor.propertiesToFetch = [\.epgChannelId, \.guideGeneration]
+        let survivingChannelIDs = Set(((try? bulk.fetch(survivingDescriptor)) ?? []).compactMap(\.guideChannelID))
 
         try? bulk.delete(model: LiveStream.self, where: #Predicate { $0.id.starts(with: prefix) })
 

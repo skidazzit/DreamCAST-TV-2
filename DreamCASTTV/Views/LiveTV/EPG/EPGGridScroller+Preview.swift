@@ -192,7 +192,6 @@ nonisolated enum GuidePreviewRetunePolicy {
                         isFailed: isFailed,
                         controller: controller,
                         hero: hero,
-                        playlistIDs: playlistIDs,
                         onFailure: onFailure
                     )
                 } else {
@@ -224,14 +223,6 @@ nonisolated enum GuidePreviewRetunePolicy {
         let hero: GuideHeroModel?
         let onFailure: () -> Void
 
-        /// The playlists whose sync pauses the tile: every Combined member
-        /// contributing Live TV.
-        private let playlistIDs: Set<UUID>
-
-        @State private var epgSync = EPGSyncService.shared
-        @Query private var playlists: [Playlist]
-        @Query private var guideSources: [EPGSource]
-
         init(
             target: EPGPreviewTarget?,
             settledRow: EPGChannelRow?,
@@ -239,7 +230,6 @@ nonisolated enum GuidePreviewRetunePolicy {
             isFailed: Bool,
             controller: GuidePreviewController?,
             hero: GuideHeroModel?,
-            playlistIDs: [UUID],
             onFailure: @escaping () -> Void
         ) {
             self.target = target
@@ -249,36 +239,12 @@ nonisolated enum GuidePreviewRetunePolicy {
             self.controller = controller
             self.hero = hero
             self.onFailure = onFailure
-            self.playlistIDs = Set(playlistIDs)
-            switch playlistIDs.count {
-            case 0:
-                _playlists = Query(filter: #Predicate<Playlist> { _ in false })
-                _guideSources = Query(filter: #Predicate<EPGSource> { _ in false })
-            case 1:
-                let playlistID = playlistIDs[0]
-                _playlists = Query(filter: #Predicate<Playlist> { $0.id == playlistID })
-                _guideSources = Query(filter: #Predicate<EPGSource> { $0.playlistID == playlistID })
-            default:
-                // An optional key in an `IN` predicate breaks SQL generation, so
-                // the playlist-linked sources (a handful of rows) are matched to
-                // the members in `isSyncing` instead.
-                _playlists = Query(filter: #Predicate<Playlist> { playlistIDs.contains($0.id) })
-                _guideSources = Query(filter: #Predicate<EPGSource> { $0.playlistID != nil })
-            }
-        }
-
-        private var isSyncing: Bool {
-            if playlists.contains(where: { $0.syncStatus == .syncing }) { return true }
-            return epgSync.isSyncing
-                && guideSources.contains { source in
-                    source.syncStatus == .syncing && source.playlistID.map { playlistIDs.contains($0) } == true
-                }
         }
 
         private var isAllowed: Bool {
             isFrozen || GuidePreviewPolicy.shouldPreview(
                 suspended: controller?.isSuspended ?? false,
-                syncing: isSyncing,
+                syncing: false,
                 failed: isFailed
             )
         }
