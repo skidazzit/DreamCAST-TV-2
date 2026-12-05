@@ -251,9 +251,10 @@ extension AutoSync {
         epgSync.contentSyncDidStart()
         var succeeded = false
         defer { epgSync.contentSyncDidFinish(succeeded: succeeded) }
+        let playlistID = playlist.id
         let syncManager = ContentSyncManager(modelContainer: container)
         try await BackgroundActivity.perform("Playlist sync") {
-            try await syncManager.syncPlaylist(playlist, progress: progress, full: full)
+            try await syncManager.syncPlaylist(id: playlistID, progress: progress, full: full)
         }
         succeeded = true
         ContentIndexingService.shared.kick(after: .seconds(3))
