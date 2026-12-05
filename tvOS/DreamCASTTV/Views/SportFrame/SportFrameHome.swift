@@ -172,6 +172,7 @@ struct SportFrameHome: View {
     @Environment(\.contentRestriction) private var restriction
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var fixtures = FixtureStore()
+    @State private var refreshRequest = 0
     @StateObject private var catalog = SportFrameCatalog()
     @AppStorage("sportFrameFollowedSportsV2") private var followedValue = "Soccer|Basketball|American Football"
     @AppStorage("sportFrameSportOrderV2") private var orderValue = "Soccer|Basketball|American Football|Tennis|Motorsport|Ice Hockey|Cricket"
@@ -434,7 +435,7 @@ struct SportFrameHome: View {
                 .environment(sportsPlayback)
         }
         .task { await catalog.refresh() }
-        .task(id: "\(dayOffset)|\(followedValue)|\(selectedSport)|\(SportsDBAccess.apiKey)|\(page)|\(scenePhase == .active)") {
+        .task(id: "\(refreshRequest)|\(dayOffset)|\(followedValue)|\(selectedSport)|\(SportsDBAccess.apiKey)|\(page)|\(scenePhase == .active)") {
             guard page == 0, scenePhase == .active else { return }
             let selectedDay = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
             await fixtures.pollSportsZone(sports: sportsForHub, date: selectedDay)
@@ -648,10 +649,13 @@ struct SportFrameHome: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Group {
+                HStack(spacing: 6) {
+                    if SportsZoneScoreRefreshPolicy.isFinal(score.status) {
+                        Text("FT").font(.caption.bold())
+                    }
                     if let home = score.home, let away = score.away {
                         Text(home + "–" + away)
-                    } else {
+                    } else if !SportsZoneScoreRefreshPolicy.isFinal(score.status) {
                         Text(event.timeLabel)
                     }
                 }
@@ -722,7 +726,7 @@ struct SportFrameHome: View {
                     .focused($focusedControl, equals: .leagueMenu)
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { rememberContentCenter(.league, $0) }
 
-                    Button { Task { await refresh() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
+                    Button { refreshRequest += 1 } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                         .buttonStyle(HubToolbarStyle())
                         .focused($focusedControl, equals: .refresh)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { rememberContentCenter(.refresh, $0) }
@@ -794,7 +798,7 @@ struct SportFrameHome: View {
                     .frame(width: 650)
                     .focused($focusedControl, equals: .date)
                 }
-                Button { Task { await refresh() } } label: {
+                Button { refreshRequest += 1 } label: {
                     Text(Image(systemName: "arrow.clockwise"))
                         .font(.system(size: 24, weight: .semibold))
                         .frame(width: 32, height: 34)
@@ -1222,11 +1226,6 @@ struct SportFrameHome: View {
                 UserDefaults.standard.string(forKey: PlayerSettings.tvGuidePreviewModeKey))
         )
         #endif
-    }
-
-    private func refresh() async {
-        let selectedDay = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
-        await fixtures.fetch(sports: sportsForHub, date: selectedDay)
     }
 }
 
