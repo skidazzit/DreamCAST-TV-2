@@ -42,9 +42,14 @@ actor ContentSyncManager {
 
     // MARK: - Playlist Sync
 
-    /// Performs a full sync of a playlist (categories and content)
+    /// Convenience for callers holding a playlist from the main context.
+    @MainActor
     func syncPlaylist(_ playlist: Playlist, progress: SyncProgress? = nil, full: Bool = false) async throws {
-        let playlistId = playlist.id
+        try await syncPlaylist(id: playlist.id, progress: progress, full: full)
+    }
+
+    /// Fetch the managed playlist on the sync actor using its stable ID.
+    func syncPlaylist(id playlistId: UUID, progress: SyncProgress? = nil, full: Bool = false) async throws {
 
         guard !activeSyncPlaylistIDs.contains(playlistId) else {
             throw SyncError.syncInProgress
