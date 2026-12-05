@@ -29,6 +29,16 @@ struct SportsZoneScoreRefreshTests {
         ))
     }
 
+    @Test func finalProgressEndsALiveFixture() throws {
+        let data = Data(#"{"idEvent":"42","strStatus":"LIVE","strProgress":"FT","intHomeScore":"2","intAwayScore":"1"}"#.utf8)
+        let event = try JSONDecoder().decode(SportEvent.self, from: data)
+        let store = FixtureStore()
+        #expect(store.score(for: event) == SportFrameScore(home: "2", away: "1", status: "FT"))
+        #expect(!store.isLive(event))
+        #expect(SportsZoneScoreRefreshPolicy.matchStatus("2H", progress: "90+5") == "2H")
+        #expect(SportsZoneScoreRefreshPolicy.matchStatus("AET", progress: "FT") == "AET")
+    }
+
     @Test func finalScoreChecksRequireAConfirmedFinalStatus() {
         for status in ["FT", "Final", "Match Finished", "AET", "PEN", "Final/OT"] {
             #expect(SportsZoneScoreRefreshPolicy.isFinal(status))

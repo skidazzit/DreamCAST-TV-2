@@ -14,6 +14,11 @@ enum SportsZoneScoreRefreshPolicy {
     static let premiumInterval: TimeInterval = 160
     static let upcomingInterval: TimeInterval = 5 * 60
 
+    static func matchStatus(_ status: String?, progress: String?) -> String? {
+        if !isFinal(status), isFinal(progress) { return progress }
+        return status
+    }
+
     static func isDue(since previous: Date, interval: TimeInterval, now: Date) -> Bool {
         now.timeIntervalSince(previous) >= interval
     }
@@ -148,7 +153,7 @@ final class FixtureStore: ObservableObject {
         let schedule = scoreUpdates[event.idEvent]
         let live = liveScores[event.idEvent]
         let fixture = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore,
-                                     status: event.strStatus)
+                                     status: SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress))
         // A confirmed result takes precedence when feeds update at different times.
         if let result = [live, schedule, fixture].compactMap({ $0 }).first(where: { SportsZoneScoreRefreshPolicy.isFinal($0.status) }) {
             return SportFrameScore(home: result.home ?? live?.home ?? schedule?.home ?? fixture.home,
@@ -257,7 +262,7 @@ final class FixtureStore: ObservableObject {
                     let (data, response) = try await URLSession.shared.data(from: url)
                     guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
                     for event in try JSONDecoder().decode(DayResponse.self, from: data).events ?? [] {
-                        updates[event.idEvent] = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore, status: event.strStatus)
+                        updates[event.idEvent] = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore, status: SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress))
                     }
                 } catch { continue }
             }
@@ -285,7 +290,7 @@ final class FixtureStore: ObservableObject {
                     if let value = row[key] as? NSNumber { return value.stringValue }
                     return nil
                 }
-                scores[eventID] = SportFrameScore(home: field("intHomeScore"), away: field("intAwayScore"), status: field("strStatus"))
+                scores[eventID] = SportFrameScore(home: field("intHomeScore"), away: field("intAwayScore"), status: SportsZoneScoreRefreshPolicy.matchStatus(field("strStatus"), progress: field("strProgress")))
             }
             guard !Task.isCancelled else { return }
             if scores != liveScores { liveScores = scores }
@@ -307,7 +312,7 @@ final class FixtureStore: ObservableObject {
 
     private func eventFingerprint(_ events: [SportEvent]) -> [String] {
         events.map {
-            "\($0.idEvent)|\($0.strStatus ?? "")|\($0.intHomeScore ?? "")|\($0.intAwayScore ?? "")|\($0.strTimestamp ?? "")"
+            "\($0.idEvent)|\($0.strStatus ?? "")|\($0.strProgress ?? "")|\($0.intHomeScore ?? "")|\($0.intAwayScore ?? "")|\($0.strTimestamp ?? "")"
         }
     }
 }
