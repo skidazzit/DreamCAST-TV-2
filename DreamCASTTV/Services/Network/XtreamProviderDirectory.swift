@@ -97,14 +97,17 @@ nonisolated enum XtreamProviderDirectory {
         return snapshot.allProviders
     }
 
+    @MainActor
     static func accept(_ envelope: XtreamProviderEnvelope) {
-        guard envelope.isValid else { return }
-        state.withLock { current in
-            guard envelope.revision >= (current?.revision ?? 0) else { return }
+        guard envelope.isValid, let data = try? JSONEncoder().encode(envelope) else { return }
+        let accepted = state.withLock { current in
+            guard envelope.revision >= (current?.revision ?? 0) else { return false }
             current = envelope
-            if let data = try? JSONEncoder().encode(envelope) {
-                UserDefaults.standard.set(data, forKey: cacheKey)
-            }
+            return true
+        }
+        // Defaults observers can synchronously read the directory while updating the guide.
+        if accepted {
+            UserDefaults.standard.set(data, forKey: cacheKey)
         }
     }
 
@@ -170,7 +173,7 @@ actor XtreamProviderRefresh {
         lastAttempt = Date()
         let task = Task {
             let envelope = await Self.download()
-            if let envelope { XtreamProviderDirectory.accept(envelope) }
+            if let envelope { await XtreamProviderDirectory.accept(envelope) }
             return envelope
         }
         inFlight = task
