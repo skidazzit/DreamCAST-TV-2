@@ -554,10 +554,7 @@ private fun DreamcastApp(
     LaunchedEffect(startupPlaylistReady, loadedPlaylist?.address, guideUrl?.toExternalForm(), guideVersion, tvSettings.guideRefresh) {
         if (!startupPlaylistReady) return@LaunchedEffect
         val source = guideUrl
-        if (source == null) {
-            restoring = false
-            return@LaunchedEffect
-        }
+        if (source == null) return@LaunchedEffect
         val playlist = loadedPlaylist ?: return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             do {
@@ -573,7 +570,6 @@ private fun DreamcastApp(
                     )
                     if (guideAvailable) {
                         programmes = freshGuide
-                        restoring = false
                         playlistPreferences.saveGuide(playlist, source.toExternalForm(), freshGuide)
                     }
                 } catch (failure: IOException) {
@@ -581,7 +577,6 @@ private fun DreamcastApp(
                 } catch (_: org.xmlpull.v1.XmlPullParserException) {
                     android.util.Log.d("DreamcastStartup", "Guide provider returned invalid XML")
                 }
-                restoring = false
                 val interval = tvSettings.guideRefresh.hours
                 if (interval == 0L) break
                 delay(if (guideAvailable) TimeUnit.HOURS.toMillis(interval) else TimeUnit.MINUTES.toMillis(5))
@@ -625,12 +620,14 @@ private fun DreamcastApp(
             return@LaunchedEffect
         }
 
-        // Keep a saved catalog available if the provider refresh fails.
+        // Route from the locally saved playlist, as on tvOS. The catalog and guide can arrive after the shell.
         pendingLiveId = saved.lastLiveId.takeIf { startup.autoResume }
         nextRefreshAt = Long.MAX_VALUE
         loadedPlaylist = saved.source
         status = context.getString(R.string.playlist_startup_loading)
         loading = true
+        restoring = false
+        android.util.Log.d("DreamcastStartup", "Startup route ready in ${SystemClock.elapsedRealtime() - startedAt} ms")
         val cached = try {
             playlistPreferences.readCatalog(saved.source)
         } catch (failure: Exception) {
@@ -642,6 +639,7 @@ private fun DreamcastApp(
             if (entries.isNotEmpty()) {
                 val guide = try { cached.guideAddress?.let(::URL) } catch (_: IOException) { null }
                 applyCatalog(entries, guide, preserveSelection = false)
+                resumeSavedLive(entries)
                 if (guide != null) {
                     val ids = entries.asSequence()
                         .filter { it.kind == MediaKind.Live }
@@ -650,10 +648,7 @@ private fun DreamcastApp(
                     val savedGuide = playlistPreferences.readGuide(saved.source, guide.toExternalForm())
                     programmes = savedGuide.filterKeys { it in ids }
                 }
-                if (guide == null || programmes.isNotEmpty()) {
-                    restoring = false
-                    android.util.Log.d("DreamcastStartup", "Saved data ready in ${SystemClock.elapsedRealtime() - startedAt} ms")
-                }
+                android.util.Log.d("DreamcastStartup", "Saved data ready in ${SystemClock.elapsedRealtime() - startedAt} ms")
             }
         }
         loading = false
@@ -661,18 +656,6 @@ private fun DreamcastApp(
         loadPlaylist(saved.source, refresh = true)
         android.util.Log.d("DreamcastStartup", "Playlist refresh finished in ${SystemClock.elapsedRealtime() - refreshStartedAt} ms")
         startupPlaylistReady = true
-    }
-
-    val waitingForListings = restoring && catalog.isNotEmpty()
-    LaunchedEffect(waitingForListings) {
-        if (waitingForListings) {
-            delay(8_000)
-            restoring = false
-        }
-    }
-
-    LaunchedEffect(restoring) {
-        if (!restoring) resumeSavedLive(catalog)
     }
 
     LaunchedEffect(lifecycle, loadedPlaylist) {
@@ -744,7 +727,7 @@ private fun DreamcastApp(
                         modifier = Modifier.width(180.dp).height(90.dp)
                     )
                     CircularProgressIndicator()
-                    Text(stringResource(if (startupPlaylistReady) R.string.guide_startup_loading else R.string.playlist_startup_loading))
+                    Text(stringResource(R.string.startup_opening))
                 }
             }
             return@DreamcastTvTheme

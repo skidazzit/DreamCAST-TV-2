@@ -245,7 +245,7 @@
         <item quantity="other">%d min left</item>
     </plurals>
     <string name="playlist_startup_loading">Updating your playlist…</string>
-    <string name="guide_startup_loading">Loading the TV guide…</string>
+    <string name="startup_opening">Opening DreamCAST TV…</string>
     <string name="playlist_retry">Retry playlist</string>
     <string name="mini_guide_categories">Categories</string>
     <string name="mini_guide_channels">Channels</string>
