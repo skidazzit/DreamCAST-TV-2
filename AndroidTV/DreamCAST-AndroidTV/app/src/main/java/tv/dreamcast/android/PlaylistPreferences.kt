@@ -279,12 +279,32 @@ internal fun encryptionKey(alias: String = keyAlias, createIfMissing: Boolean = 
     val keyStore = KeyStore.getInstance(keyStoreProvider).apply { load(null) }
     (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
     if (!createIfMissing) throw java.security.KeyStoreException("Playlist encryption key is unavailable")
-    val parameters = KeyGenParameterSpec.Builder(
-        alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-    ).setKeySize(256)
-        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-        .build()
-    return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, keyStoreProvider)
-        .apply { init(parameters) }.generateKey()
+    fun generateKey(bits: Int): SecretKey {
+        val parameters = KeyGenParameterSpec.Builder(
+            alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        ).setKeySize(bits)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .build()
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, keyStoreProvider)
+            .apply { init(parameters) }.generateKey()
+    }
+
+    return try {
+        generateKey(256)
+    } catch (failure: Exception) {
+        if (failure !is java.security.ProviderException &&
+            failure !is java.security.InvalidAlgorithmParameterException
+        ) throw failure
+        if (keyStore.containsAlias(alias)) throw failure
+        try {
+            generateKey(128)
+        } catch (fallbackFailure: java.security.GeneralSecurityException) {
+            fallbackFailure.addSuppressed(failure)
+            throw fallbackFailure
+        } catch (fallbackFailure: java.security.ProviderException) {
+            fallbackFailure.addSuppressed(failure)
+            throw fallbackFailure
+        }
+    }
 }

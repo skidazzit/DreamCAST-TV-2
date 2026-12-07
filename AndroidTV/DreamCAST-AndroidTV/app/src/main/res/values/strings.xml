@@ -211,6 +211,7 @@
     <string name="backup_qr_no_network">Connect the TV to a private local network and try again.</string>
     <string name="backup_qr_no_playlist">This Apple backup contains no supported Xtream or M3U playlists.</string>
     <string name="backup_qr_password_error">The password is incorrect or the encrypted backup is damaged.</string>
+    <string name="backup_qr_security_error">DreamCAST couldn’t access secure storage on this device. Restart the device and try again.</string>
     <string name="guide_favorites">Favorites</string>
     <string name="guide_add_favorite">Add %1$s to Favorites</string>
     <string name="guide_remove_favorite">Remove %1$s from Favorites</string>

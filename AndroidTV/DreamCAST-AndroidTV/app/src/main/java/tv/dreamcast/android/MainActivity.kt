@@ -515,6 +515,10 @@ private fun DreamcastApp(
                     playlistPreferences.save(source)
                 } catch (failure: Exception) {
                     if (!isPlaylistStorageFailure(failure)) throw failure
+                    android.util.Log.w(
+                        "DreamcastStartup",
+                        "Playlist save failed: ${failure.javaClass.simpleName} (${failure.cause?.javaClass?.simpleName})"
+                    )
                     status = context.getString(R.string.playlist_save_failed)
                     return
                 }

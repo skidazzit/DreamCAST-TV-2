@@ -89,16 +89,18 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
         scope.launch {
             try {
                 action()
-            } catch (_: GeneralSecurityException) {
-                notice = R.string.backup_qr_password_error
+            } catch (failure: GeneralSecurityException) {
+                android.util.Log.w("DreamcastBackup", "Backup operation failed: ${failure.javaClass.simpleName}")
+                notice = R.string.backup_qr_security_error
             } catch (_: JSONException) {
                 notice = R.string.settings_file_error
             } catch (_: IllegalArgumentException) {
                 notice = R.string.settings_file_error
             } catch (_: IOException) {
                 notice = R.string.settings_file_error
-            } catch (_: java.security.ProviderException) {
-                notice = R.string.settings_file_error
+            } catch (failure: java.security.ProviderException) {
+                android.util.Log.w("DreamcastBackup", "Backup security provider failed: ${failure.javaClass.simpleName}")
+                notice = R.string.backup_qr_security_error
             } finally {
                 busy = false
             }
@@ -204,8 +206,13 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                 pending != null && options.isEmpty() -> TvActionButton(enabled = !busy, onClick = {
                     val data = pending ?: return@TvActionButton
                     submit {
-                        val current = preferences.backupJson(includeSportsKey = true)
-                        val decoded = withContext(Dispatchers.Default) { PortableBackup.decrypt(data, password, current) }
+                        val current = preferences.backupJson(includeSportsKey = true, includePlaylist = false)
+                        val decoded = try {
+                            withContext(Dispatchers.Default) { PortableBackup.decrypt(data, password, current) }
+                        } catch (_: javax.crypto.BadPaddingException) {
+                            notice = R.string.backup_qr_password_error
+                            return@submit
+                        }
                         password = ""
                         if (decoded.isEmpty()) notice = R.string.backup_qr_no_playlist
                         else if (decoded.size == 1) selected = decoded.single()

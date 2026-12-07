@@ -234,7 +234,7 @@ internal class TvSettingsPreferences(private val context: Context) {
         }
     }
 
-    suspend fun backupJson(includeSportsKey: Boolean = false): String {
+    suspend fun backupJson(includeSportsKey: Boolean = false, includePlaylist: Boolean = true): String {
         val value = settings.first()
         val backup = JSONObject()
             .put("format", "dreamcast-android-tv-settings")
@@ -250,12 +250,14 @@ internal class TvSettingsPreferences(private val context: Context) {
             .put("videoFit", value.videoFit.name)
             .put("bufferSize", value.bufferSize.name)
             .put("playbackEngine", value.playbackEngine.name)
-        playlists.read()?.let { saved ->
-            backup.put("playlist", JSONObject()
-                .put("name", saved.source.name)
-                .put("address", saved.source.address)
-                .put("providerId", saved.source.providerId)
-                .put("favoriteChannelIds", JSONArray(saved.favoriteIds.sorted())))
+        if (includePlaylist) {
+            playlists.read()?.let { saved ->
+                backup.put("playlist", JSONObject()
+                    .put("name", saved.source.name)
+                    .put("address", saved.source.address)
+                    .put("providerId", saved.source.providerId)
+                    .put("favoriteChannelIds", JSONArray(saved.favoriteIds.sorted())))
+            }
         }
         val appearance = AppearancePreferences(context).appearance.first()
         val clock = ClockPreferences(context).settings.first()
