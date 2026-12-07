@@ -191,6 +191,8 @@ private fun DreamcastApp(
     val providerDirectory = remember(context) { XtreamProviders(context.applicationContext) }
     var playlistSetupOpen by remember { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(true) }
+    var playlistReadFailed by remember { mutableStateOf(false) }
+    var playlistReadAttempt by remember { mutableIntStateOf(0) }
     var startupPlaylistReady by remember { mutableStateOf(false) }
     var pendingLiveId by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -508,6 +510,15 @@ private fun DreamcastApp(
                 }
             }
             if (entries.isEmpty()) throw IOException()
+            if (save) {
+                try {
+                    playlistPreferences.save(source)
+                } catch (failure: Exception) {
+                    if (!isPlaylistStorageFailure(failure)) throw failure
+                    status = context.getString(R.string.playlist_save_failed)
+                    return
+                }
+            }
             applyCatalog(entries, snapshot.guideAddress?.let(::URL), preserveSelection = refresh)
             if (save && loadedPlaylist?.address != source.address) {
                 stopPlayback()
@@ -519,29 +530,17 @@ private fun DreamcastApp(
             loadedPlaylist = source
             nextRefreshAt = SystemClock.elapsedRealtime() + TimeUnit.HOURS.toMillis(6)
             status = context.resources.getQuantityString(R.plurals.playlist_loaded, entries.size, entries.size)
-            var canCache = true
-            if (save) {
-                try {
-                    playlistPreferences.save(source)
-                } catch (failure: Exception) {
-                    if (!isPlaylistStorageFailure(failure)) throw failure
-                    canCache = false
-                    status = context.getString(R.string.playlist_save_failed)
-                }
-                playlistSetupOpen = false
-            }
+            if (save) playlistSetupOpen = false
             try {
                 playlistPreferences.matchAppleFavorites(source, entries)
             } catch (_: IOException) {
                 // The pending favorite IDs can be matched on the next refresh.
             }
             if (!restoring) resumeSavedLive(entries)
-            if (canCache) {
-                try {
-                    playlistPreferences.saveCatalog(source, snapshot)
-                } catch (failure: Exception) {
-                    if (!isPlaylistStorageFailure(failure)) throw failure
-                }
+            try {
+                playlistPreferences.saveCatalog(source, snapshot)
+            } catch (failure: Exception) {
+                if (!isPlaylistStorageFailure(failure)) throw failure
             }
         } catch (_: IOException) {
             if (refresh) nextRefreshAt = SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(15)
@@ -603,7 +602,7 @@ private fun DreamcastApp(
         }
     }
 
-    LaunchedEffect(playlistPreferences) {
+    LaunchedEffect(playlistPreferences, playlistReadAttempt) {
         val startedAt = SystemClock.elapsedRealtime()
         val startup = settingsPreferences.settings.first()
         tab = startup.startup.tab
@@ -611,8 +610,10 @@ private fun DreamcastApp(
             playlistPreferences.read()
         } catch (failure: Exception) {
             if (!isPlaylistStorageFailure(failure)) throw failure
-            status = context.getString(R.string.playlist_restore_failed)
-            null
+            android.util.Log.w("DreamcastStartup", "Saved playlist read failed: ${failure.javaClass.simpleName}")
+            playlistReadFailed = true
+            restoring = false
+            return@LaunchedEffect
         }
         if (saved == null) {
             startupPlaylistReady = true
@@ -728,6 +729,27 @@ private fun DreamcastApp(
                     )
                     CircularProgressIndicator()
                     Text(stringResource(R.string.startup_opening))
+                }
+            }
+            return@DreamcastTvTheme
+        }
+        if (playlistReadFailed && loadedPlaylist == null) {
+            Box(Modifier.fillMaxSize().tvWallpaper(palette), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Text(stringResource(R.string.playlist_restore_failed))
+                    TvActionButton(onClick = {
+                        playlistReadFailed = false
+                        restoring = true
+                        playlistReadAttempt++
+                    }) { Text(stringResource(R.string.playlist_retry_saved)) }
+                    TvActionButton(onClick = {
+                        playlistReadFailed = false
+                        startupPlaylistReady = true
+                    }) { Text(stringResource(R.string.setup_add_playlist)) }
                 }
             }
             return@DreamcastTvTheme

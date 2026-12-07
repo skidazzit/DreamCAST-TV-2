@@ -191,7 +191,8 @@
     <string name="playlist_invalid">Enter a valid HTTP or HTTPS address and fill in the required fields.</string>
     <string name="playlist_add_prompt">Set up an M3U or Xtream playlist to see channels.</string>
     <string name="playlist_save_failed">The playlist loaded, but it could not be saved on this device.</string>
-    <string name="playlist_restore_failed">The saved playlist could not be opened. Set it up again to reconnect.</string>
+    <string name="playlist_restore_failed">DreamCAST couldn’t open your saved playlist.</string>
+    <string name="playlist_retry_saved">Retry saved playlist</string>
     <string name="setup_add_playlist">Add Playlist</string>
     <string name="setup_restore_backup">Restore from DreamCAST TV Backup</string>
     <string name="backup_qr_title">Backup &amp; restore by QR code</string>

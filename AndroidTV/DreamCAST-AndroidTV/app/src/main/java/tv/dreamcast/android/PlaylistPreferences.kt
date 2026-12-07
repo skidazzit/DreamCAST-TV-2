@@ -67,7 +67,7 @@ internal class PlaylistPreferences(private val context: Context) {
         val bytes = Base64.decode(encrypted, Base64.NO_WRAP)
         require(bytes.size > ivSize + 16)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, bytes, 0, ivSize))
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(createIfMissing = false), GCMParameterSpec(128, bytes, 0, ivSize))
         val address = cipher.doFinal(bytes, ivSize, bytes.size - ivSize).toString(Charsets.UTF_8)
         SavedPlaylist(PlaylistSource(preferences[nameKey].orEmpty(), address, preferences[providerIdKey]), preferences[lastLiveKey], preferences[favoritesKey].orEmpty())
     }
@@ -107,7 +107,7 @@ internal class PlaylistPreferences(private val context: Context) {
         } ?: return@withContext null
         require(bytes.size > ivSize + 16)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(), GCMParameterSpec(128, bytes, 0, ivSize))
+        cipher.init(Cipher.DECRYPT_MODE, encryptionKey(createIfMissing = false), GCMParameterSpec(128, bytes, 0, ivSize))
         cipher.updateAAD(playbackId(source.address).toByteArray(Charsets.UTF_8))
         val compressed = cipher.doFinal(bytes, ivSize, bytes.size - ivSize)
         DataInputStream(GZIPInputStream(compressed.inputStream())).use { input ->
@@ -275,9 +275,10 @@ internal fun appleM3uChannelIdentity(url: String): String {
 }
 
 @Synchronized
-internal fun encryptionKey(alias: String = keyAlias): SecretKey {
+internal fun encryptionKey(alias: String = keyAlias, createIfMissing: Boolean = true): SecretKey {
     val keyStore = KeyStore.getInstance(keyStoreProvider).apply { load(null) }
     (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
+    if (!createIfMissing) throw java.security.KeyStoreException("Playlist encryption key is unavailable")
     val parameters = KeyGenParameterSpec.Builder(
         alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
     ).setKeySize(256)
