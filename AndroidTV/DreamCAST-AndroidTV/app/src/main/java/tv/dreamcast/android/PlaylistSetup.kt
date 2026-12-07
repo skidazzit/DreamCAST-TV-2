@@ -25,7 +25,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -50,6 +53,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -409,13 +418,58 @@ private fun PlaylistField(
     enabled: Boolean = true,
     placeholder: Int = label
 ) {
+    var editing by remember { mutableStateOf(false) }
+    var returnFocus by remember { mutableStateOf(false) }
+    val editorFocus = remember { FocusRequester() }
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime
+    fun finishEditing() {
+        returnFocus = true
+        editing = false
+        keyboard?.hide()
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SetupFieldLabel(label)
+        if (!editing || !enabled) {
+            TvNavigationItem(
+                onClick = { editing = true },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(fieldFocus),
+                restingFill = Color(0xFF103B5E),
+                arrangement = Arrangement.Start
+            ) {
+                Text(
+                    text = when {
+                        value.isEmpty() -> stringResource(placeholder)
+                        masked -> "••••••••"
+                        else -> value
+                    },
+                    color = if (value.isEmpty()) TextGrey else TextWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            LaunchedEffect(enabled) {
+                editing = false
+                if (enabled && returnFocus) {
+                    returnFocus = false
+                    fieldFocus.requestFocus()
+                }
+            }
+            return@Column
+        }
+        var editorFocused by remember { mutableStateOf(false) }
         OutlinedTextField(
             value = value,
             enabled = enabled,
             onValueChange = update,
-            modifier = Modifier.fillMaxWidth().tvControlFocus(),
+            modifier = Modifier.fillMaxWidth().focusRequester(editorFocus).onFocusChanged { focus ->
+                if (focus.isFocused) editorFocused = true
+                else if (editorFocused) editing = false
+            }.tvControlFocus(),
             placeholder = { Text(stringResource(placeholder), fontSize = 13.sp) },
             textStyle = MaterialTheme.typography.bodyMedium,
             shape = RoundedCornerShape(9.dp),
@@ -424,8 +478,18 @@ private fun PlaylistField(
                 unfocusedContainerColor = Color(0xFF103B5E)
             ),
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = type),
+            keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { finishEditing() }),
             visualTransformation = if (masked) PasswordVisualTransformation() else VisualTransformation.None
         )
+        LaunchedEffect(editorFocus) {
+            editorFocus.requestFocus()
+            keyboard?.show()
+            var wasVisible = false
+            snapshotFlow { ime.getBottom(density) > 0 }.collect { visible ->
+                if (wasVisible && !visible) finishEditing()
+                wasVisible = visible
+            }
+        }
     }
 }
