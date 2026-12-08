@@ -63,6 +63,33 @@ struct MultiViewSessionTests {
         }
     }
 
+    @Test func `two channel inset stays inside all four corners`() {
+        let size = CGSize(width: 1600, height: 900)
+        for corner in MultiViewInsetCorner.allCases {
+            let frames = corner.frames(in: size, spacing: 12)
+            #expect(frames.count == 2)
+            #expect(frames[0] == CGRect(origin: .zero, size: size))
+            #expect(frames[0].contains(frames[1]))
+            #expect(frames[1].width > 0 && frames[1].height > 0)
+            #expect(abs(frames[1].width / frames[1].height - 16.0 / 9.0) < 0.001)
+        }
+        #expect(MultiViewInsetCorner.bottomRight.next == .topLeft)
+    }
+
+    @Test func `picture in picture and swap keep the same two player identities`() {
+        let session = MultiViewSession(seed: [channel(1), channel(2)])
+        let original = session.slots.map(\.id)
+        session.selectPictureInPicture()
+        #expect(session.isPictureInPicture)
+        #expect(session.slots.map(\.id) == original)
+        session.swapTwoStreams()
+        #expect(session.slots.map(\.id) == Array(original.reversed()))
+        #expect(session.audioSlotID == original[1])
+        session.layout = .two
+        #expect(!session.isPictureInPicture)
+        #expect(session.slots.map(\.id) == Array(original.reversed()))
+    }
+
     // MARK: - Geometry
 
     /// A 16:9 container, the shape every tvOS display and most landscape phones

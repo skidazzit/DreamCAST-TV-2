@@ -58,6 +58,7 @@ import SwiftUI
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 8) {
                     TVSettingsSectionLabel("Playback")
+                    TVQuickVideoDecodingRow()
                     tvPremiumToggleRow("Autoplay Next Episode", isOn: $autoPlayNext, feature: .playbackControls)
                     tvPremiumToggleRow("Show Next Episode Button", isOn: $showNextEpisodeButton, feature: .playbackControls)
                     tvPremiumToggleRow("Show Skip Intro Button", isOn: $showSkipIntroButton, feature: .playbackControls)
@@ -490,6 +491,37 @@ import SwiftUI
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, TVSettingsMetrics.rowHPadding)
                 .padding(.top, 6)
+        }
+    }
+
+
+    /// Quick decoding preference using the same keys as the advanced engine pages.
+    private struct TVQuickVideoDecodingRow: View {
+        @AppStorage(PlayerSettings.VLC.hardwareDecodeKey) private var vlc = PlayerSettings.VLC.hardwareDecodeDefault
+        @AppStorage(PlayerSettings.KSPlayer.hardwareDecodeKey) private var ks = PlayerSettings.KSPlayer.hardwareDecodeDefault
+        @AppStorage(PlayerSettings.Lume.hardwareDecodeKey) private var dreamcast = PlayerSettings.Lume.hardwareDecodeDefault
+        @AppStorage(PlayerSettings.Aether.decodePathKey) private var aether = PlayerSettings.Aether.decodePathDefault.rawValue
+
+        private var allHardware: Bool { vlc && ks && dreamcast && aether == AetherDecodePath.automatic.rawValue }
+        private var allSoftware: Bool { !vlc && !ks && !dreamcast && aether == AetherDecodePath.software.rawValue }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                TVOptionCycleRow(
+                    title: "Video Decoding",
+                    valueLabel: allHardware ? "Hardware (preferred)" : (allSoftware ? "Software" : "Mixed")
+                ) {
+                    let hardware = !allHardware
+                    vlc = hardware
+                    ks = hardware
+                    dreamcast = hardware
+                    aether = hardware ? AetherDecodePath.automatic.rawValue : AetherDecodePath.software.rawValue
+                }
+                Text("Applies when supported engines start the next stream. AVPlayer and native playback paths manage decoding automatically. Per-engine options remain available under Advanced.")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+            }
         }
     }
 

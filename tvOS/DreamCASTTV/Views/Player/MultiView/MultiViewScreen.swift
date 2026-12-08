@@ -283,7 +283,9 @@ struct MultiViewScreen: View {
             .onExitCommand {
                 // Pinned controls can't be dismissed, so Menu closes Multi-View
                 // rather than doing nothing.
-                if isChromeVisible, !controlsArePinned {
+                if !showsChrome {
+                    showTVControls()
+                } else if !controlsArePinned {
                     hideChrome()
                 } else {
                     close()
@@ -306,13 +308,14 @@ struct MultiViewScreen: View {
         // player is torn down and whose stream reconnects. This way the tiles
         // only travel.
         GeometryReader { proxy in
-            let frames = session.layout.frames(in: proxy.size, spacing: tileSpacing)
+            let frames = session.frames(in: proxy.size, spacing: tileSpacing)
             ZStack {
                 ForEach(Array(session.slots.enumerated()), id: \.element.id) { index, slot in
                     if frames.indices.contains(index) {
                         tile(slot: slot, at: index)
                             .frame(width: frames[index].width, height: frames[index].height)
                             .position(x: frames[index].midX, y: frames[index].midY)
+                            .zIndex(session.isPictureInPicture ? Double(index) : 0)
                     }
                 }
             }
@@ -321,6 +324,8 @@ struct MultiViewScreen: View {
             // move animation, but a swap reorders them and should.
             .animation(.easeInOut(duration: 0.3), value: session.slots.map(\.id))
             .animation(.easeInOut(duration: 0.3), value: session.layout)
+            .animation(.easeInOut(duration: 0.3), value: session.isPictureInPicture)
+            .animation(.easeInOut(duration: 0.3), value: session.insetCorner)
         }
         .padding(gridInset)
         // Make room for the controls rather than sitting under them: the tiles
@@ -356,18 +361,7 @@ struct MultiViewScreen: View {
                 // flag it is about to set, or it would swallow the *next* press.
                 Task { @MainActor in engineMovedFocus = false }
                 guard direction == .up, !showsChrome, !engineHandledPress, isFocusOnTopRow else { return }
-                isChromeVisible = true
-                // Deferred: the reset has to land after the chrome has faded in
-                // far enough to be focusable, and outside the focus engine's
-                // animated context. Releasing the tile first matters — two
-                // `@FocusState`s both asserting a value leaves the engine on the
-                // incumbent. Should the engine decline the hand-off anyway, the
-                // chrome is opaque by now, so a second press up reaches it.
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(150))
-                    focusedTile = nil
-                    resetFocus(in: focusScope)
-                }
+                showTVControls()
             }
         #else
                 // Taps in the gaps around the tiles bring the chrome back too, so
@@ -465,6 +459,21 @@ struct MultiViewScreen: View {
 
         /// Put the controls away and hand focus back to a tile, so the grid is
         /// navigable again rather than leaving focus stranded on hidden buttons.
+        private func showTVControls() {
+            isChromeVisible = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(150))
+                guard isChromeVisible else { return }
+                focusedTile = nil
+                resetFocus(in: focusScope)
+            }
+        }
+
+        func expandTwoStreams() {
+            if session.layout == .two { session.selectPrimaryAudio() }
+            hideChrome()
+        }
+
         private func hideChrome() {
             isChromeVisible = false
             guard let first = session.slots.first?.id else { return }
