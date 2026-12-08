@@ -7,13 +7,13 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 
-internal enum class PlaybackEngine(val label: Int) {
+internal enum class PlaybackEngine(val label: Int, val usesVlc: Boolean = false) {
     ExoPlayer(R.string.player_engine_exoplayer),
-    Vlc(R.string.player_engine_vlc);
+    Vlc(R.string.player_engine_vlc, usesVlc = true);
 
     companion object {
         fun fromName(name: String?): PlaybackEngine =
-            entries.firstOrNull { it.name == name } ?: ExoPlayer
+            if (name == "VlcSoftware") Vlc else entries.firstOrNull { it.name == name } ?: ExoPlayer
     }
 }
 
@@ -52,7 +52,7 @@ internal class VlcPlayback(private val context: Context) {
             applyVideoFit()
             val media = Media(engine, Uri.parse(channel.url))
             try {
-                media.setHWDecoderEnabled(true, false)
+                media.setHWDecoderEnabled(settings.videoDecoding == VideoDecoding.Hardware, false)
                 val cachingMs = when (settings.bufferSize) {
                     PlayerBufferSize.None -> 250
                     PlayerBufferSize.Small -> 750

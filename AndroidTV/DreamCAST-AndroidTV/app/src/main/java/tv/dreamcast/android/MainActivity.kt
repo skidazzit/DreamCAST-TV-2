@@ -70,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +89,10 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.ui.AspectRatioFrameLayout
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.ExoPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 import androidx.media3.ui.PlayerView
@@ -109,6 +113,7 @@ import java.util.concurrent.TimeUnit
 
 class MainActivity : ComponentActivity() {
     private val centerShortcut = RemoteCenterShortcut { super.dispatchKeyEvent(it) }
+    private var moveMultiViewInset: (KeyEvent) -> Boolean = { false }
     private var openMiniGuide: () -> Boolean = { false }
     private var playbackDiagnosticsShortcut: (Boolean) -> Boolean = { false }
 
@@ -116,14 +121,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             DreamcastApp(
-                lifecycle, window, centerShortcut, onExit = ::finish,
+                lifecycle, window, centerShortcut, onExit = ::finishAndRemoveTask,
                 setMiniGuideShortcut = { openMiniGuide = it },
-                setDiagnosticsShortcut = { playbackDiagnosticsShortcut = it }
+                setDiagnosticsShortcut = { playbackDiagnosticsShortcut = it },
+                setMultiViewInsetShortcut = { moveMultiViewInset = it }
             )
         }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (moveMultiViewInset(event)) {
+            if (event.action == KeyEvent.ACTION_DOWN) centerShortcut.reset()
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.action == KeyEvent.ACTION_UP &&
             !event.isCanceled && openMiniGuide()
         ) return true
@@ -150,7 +160,8 @@ private fun DreamcastApp(
     centerShortcut: RemoteCenterShortcut,
     onExit: () -> Unit,
     setMiniGuideShortcut: (() -> Boolean) -> Unit,
-    setDiagnosticsShortcut: ((Boolean) -> Boolean) -> Unit
+    setDiagnosticsShortcut: ((Boolean) -> Boolean) -> Unit,
+    setMultiViewInsetShortcut: ((KeyEvent) -> Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -163,8 +174,15 @@ private fun DreamcastApp(
     val visualSettings by appearance.appearance.collectAsState(initial = TvAppearance())
     val loadControl = remember(context) { PlaybackBufferControl(tvSettings.bufferSize) }
     androidx.compose.runtime.SideEffect { loadControl.bufferSize = tvSettings.bufferSize }
-    val player = remember(context, loadControl) {
-        ExoPlayer.Builder(context).setLoadControl(loadControl).build()
+    val softwareVideo = remember { AtomicBoolean(tvSettings.videoDecoding == VideoDecoding.Software) }
+    val renderers = remember(context, softwareVideo) {
+        DefaultRenderersFactory(context).setMediaCodecSelector { mimeType, secure, tunneling ->
+            val codecs = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, secure, tunneling)
+            if (softwareVideo.get() && MimeTypes.isVideo(mimeType)) codecs.filter { it.softwareOnly } else codecs
+        }
+    }
+    val player = remember(context, loadControl, renderers) {
+        ExoPlayer.Builder(context, renderers).setLoadControl(loadControl).build()
     }
     val vlc = remember(context) { VlcPlayback(context.applicationContext) }
     DisposableEffect(vlc) { onDispose { vlc.release() } }
@@ -175,7 +193,8 @@ private fun DreamcastApp(
         player.setVideoFrameMetadataListener(frames)
         onDispose { player.release() }
     }
-    var tab by remember { mutableStateOf("Live TV") }
+    var tab by rememberSaveable { mutableStateOf("Live TV") }
+    var startupTabApplied by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(tvSettings.hiddenTabs, tab) {
         if (tvSettings.hiddenTabs.any { it.tab == tab }) {
             tab = StartupPage.entries.first { it !in tvSettings.hiddenTabs }.tab
@@ -235,18 +254,53 @@ private fun DreamcastApp(
     val autoResume by rememberUpdatedState(tvSettings.autoResume)
     var recentlyWatched by remember { mutableStateOf(emptyList<String>()) }
     var fullScreen by remember { mutableStateOf(false) }
+    var channelActions by remember { mutableStateOf<Channel?>(null) }
+    var focusedGuideChannel by remember { mutableStateOf<Channel?>(null) }
+    var multiViewSeed by remember { mutableStateOf<Channel?>(null) }
+    var multiViewSecond by remember { mutableStateOf<Channel?>(null) }
+    var secondHasAudio by remember { mutableStateOf(false) }
+    var multiViewLayout by rememberSaveable { mutableStateOf(TwoChannelLayout.Equal) }
+    var multiViewCorner by rememberSaveable { mutableStateOf(MultiViewCorner.TopRight) }
+    var multiViewSwapped by remember { mutableStateOf(false) }
+    var multiViewExpanded by remember { mutableStateOf(false) }
     var showMiniGuide by remember { mutableStateOf(false) }
     var showPlaybackDiagnostics by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
+    val swapMultiView = {
+        multiViewSwapped = !multiViewSwapped
+        secondHasAudio = multiViewSwapped
+    }
     DisposableEffect(centerShortcut) {
-        centerShortcut.available = { playing != null && !fullScreen }
-        centerShortcut.openFullScreen = {
+        centerShortcut.available = {
+            playing != null && !fullScreen
+        }
+        centerShortcut.holdAction = {
+            val channel = focusedGuideChannel
+            if (channel != null && tab == "Live TV" && !fullScreen && !playlistSetupOpen &&
+                !showExitConfirmation && channelActions == null && multiViewSeed == null && multiViewSecond == null
+            ) {
+                { if (focusedGuideChannel?.url == channel.url) channelActions = channel }
+            } else null
+        }
+        centerShortcut.openFullScreen = open@{
+            if (multiViewSecond != null) {
+                if (multiViewExpanded) {
+                    swapMultiView()
+                } else {
+                    secondHasAudio = multiViewSwapped
+                    multiViewExpanded = true
+                }
+                return@open
+            }
             playlistSetupOpen = false
+            channelActions = null
+            multiViewSeed = null
             showExitConfirmation = false
             fullScreen = true
         }
         onDispose {
             centerShortcut.available = { false }
+            centerShortcut.holdAction = { null }
             centerShortcut.openFullScreen = {}
             centerShortcut.reset()
         }
@@ -255,6 +309,15 @@ private fun DreamcastApp(
     var lastBackAt by remember { mutableStateOf<Long?>(null) }
     var pendingMinimize by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(Unit) {
+        setMultiViewInsetShortcut { event ->
+            if (multiViewExpanded && multiViewSecond != null && multiViewLayout == TwoChannelLayout.PictureInPicture) {
+                val nextCorner = multiViewCorner.move(event.keyCode)
+                if (nextCorner != null && event.action == KeyEvent.ACTION_DOWN) multiViewCorner = nextCorner
+                nextCorner != null
+            } else {
+                false
+            }
+        }
         setMiniGuideShortcut {
             if (!fullScreen || showMiniGuide || showExitConfirmation) {
                 false
@@ -281,6 +344,7 @@ private fun DreamcastApp(
             }
         }
         onDispose {
+            setMultiViewInsetShortcut { false }
             setMiniGuideShortcut { false }
             setDiagnosticsShortcut { false }
         }
@@ -305,6 +369,10 @@ private fun DreamcastApp(
                 showMiniGuide = false
             } else if (showPlaybackDiagnostics) {
                 showPlaybackDiagnostics = false
+            } else if (multiViewExpanded) {
+                multiViewExpanded = false
+            } else if (multiViewSecond != null) {
+                multiViewSecond = null
             } else if (fullScreen) {
                 // Keep the video surface in place while a second Back press can still arrive.
                 pendingMinimize?.cancel()
@@ -330,7 +398,7 @@ private fun DreamcastApp(
     }
 
     fun stopPlayback() {
-        if (engine == PlaybackEngine.Vlc) {
+        if (engine.usesVlc) {
             vlc.stop()
         } else {
             player.stop()
@@ -339,20 +407,17 @@ private fun DreamcastApp(
     }
 
     fun playbackPosition(): Long =
-        if (engine == PlaybackEngine.Vlc) vlc.position else player.currentPosition
+        if (engine.usesVlc) vlc.position else player.currentPosition
 
     fun startPlayback(channel: Channel, position: Long = 0) {
+        if (!foreground) return
         lastVideoFrame.set(0)
-        if (engine == PlaybackEngine.Vlc) {
+        if (engine.usesVlc) {
             vlc.play(channel, position, tvSettings)
             return
         }
-        val builder = MediaItem.Builder().setUri(channel.url)
-        if (channel.url.substringBefore("?").endsWith(".m3u8", ignoreCase = true)) {
-            builder.setMimeType(MimeTypes.APPLICATION_M3U8)
-        }
         player.stop()
-        player.setMediaItem(builder.build(), if (position > 0) position else C.TIME_UNSET)
+        player.setMediaItem(channel.mediaItem(), if (position > 0) position else C.TIME_UNSET)
         player.prepare()
         player.play()
     }
@@ -377,8 +442,10 @@ private fun DreamcastApp(
         startPlayback(channel, position)
     }
 
-    LaunchedEffect(tvSettings.playbackEngine) {
-        if (engine != tvSettings.playbackEngine) {
+    LaunchedEffect(tvSettings.playbackEngine, tvSettings.videoDecoding) {
+        val useSoftware = tvSettings.videoDecoding == VideoDecoding.Software
+        val decodingChanged = softwareVideo.getAndSet(useSoftware) != useSoftware
+        if (engine != tvSettings.playbackEngine || decodingChanged) {
             val channel = playing
             val position = if (channel?.kind == MediaKind.Live) 0 else playbackPosition()
             stopPlayback()
@@ -397,7 +464,12 @@ private fun DreamcastApp(
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
+                    // Leaving for Home stops the stream while the Activity stays in its task.
                     foreground = false
+                    multiViewSecond = null
+                    multiViewExpanded = false
+                    channelActions = null
+                    multiViewSeed = null
                     stopPlayback()
                     playing = null
                     pendingMinimize?.cancel()
@@ -424,7 +496,7 @@ private fun DreamcastApp(
             delay(2_000)
             val now = SystemClock.elapsedRealtime()
             val nextPosition = playbackPosition()
-            val usingVlc = engine == PlaybackEngine.Vlc
+            val usingVlc = engine.usesVlc
             val frame = lastVideoFrame.get()
             val progressing = nextPosition != position && if (usingVlc) {
                 vlc.isPlaying
@@ -495,15 +567,15 @@ private fun DreamcastApp(
                     connection.connectTimeout = 12_000
                     connection.readTimeout = 18_000
                     connection.inputStream.bufferedReader().use { reader ->
-                        val text = reader.readText()
-                        val guide = (m3uGuideUrl(text) ?: xtreamGuideAddress(address))?.let { path ->
-                            try {
-                                URL(connection.url, path)
-                            } catch (_: IOException) {
-                                null
+                        parseAndCompressPlaylist(reader.lineSequence(), defaultGroup, untitled) { advertisedGuide ->
+                            (advertisedGuide ?: xtreamGuideAddress(address))?.let { path ->
+                                try {
+                                    URL(connection.url, path).toExternalForm()
+                                } catch (_: IOException) {
+                                    null
+                                }
                             }
                         }
-                        parseM3u(text, defaultGroup, untitled) to CachedPlaylist(text, guide?.toExternalForm())
                     }
                 } finally {
                     connection.disconnect()
@@ -609,7 +681,10 @@ private fun DreamcastApp(
     LaunchedEffect(playlistPreferences, playlistReadAttempt) {
         val startedAt = SystemClock.elapsedRealtime()
         val startup = settingsPreferences.settings.first()
-        tab = startup.startup.tab
+        if (!startupTabApplied) {
+            tab = startup.startup.tab
+            startupTabApplied = true
+        }
         val saved = try {
             playlistPreferences.read()
         } catch (failure: Exception) {
@@ -625,37 +700,42 @@ private fun DreamcastApp(
             return@LaunchedEffect
         }
 
-        // Route from the locally saved playlist, as on tvOS. The catalog and guide can arrive after the shell.
+        // Restore the local channel list and listings before showing the first guide frame.
         pendingLiveId = saved.lastLiveId.takeIf { startup.autoResume }
         nextRefreshAt = Long.MAX_VALUE
         loadedPlaylist = saved.source
         status = context.getString(R.string.playlist_startup_loading)
         loading = true
-        restoring = false
-        android.util.Log.d("DreamcastStartup", "Startup route ready in ${SystemClock.elapsedRealtime() - startedAt} ms")
         val cached = try {
-            playlistPreferences.readCatalog(saved.source)
+            playlistPreferences.readCatalog(saved.source, defaultGroup, untitled)
         } catch (failure: Exception) {
             if (!isPlaylistStorageFailure(failure)) throw failure
             null
         }
         if (cached != null) {
-            val entries = withContext(Dispatchers.Default) { parseM3u(cached.m3u, defaultGroup, untitled) }
+            val (entries, guideAddress) = cached
             if (entries.isNotEmpty()) {
-                val guide = try { cached.guideAddress?.let(::URL) } catch (_: IOException) { null }
-                applyCatalog(entries, guide, preserveSelection = false)
-                resumeSavedLive(entries)
-                if (guide != null) {
-                    val ids = entries.asSequence()
-                        .filter { it.kind == MediaKind.Live }
-                        .mapNotNull { it.guideId }
-                        .toSet()
-                    val savedGuide = playlistPreferences.readGuide(saved.source, guide.toExternalForm())
-                    programmes = savedGuide.filterKeys { it in ids }
+                val guide = try { guideAddress?.let(::URL) } catch (_: IOException) { null }
+                val savedGuide = if (guide == null) emptyMap() else {
+                    val listings = playlistPreferences.readGuide(saved.source, guide.toExternalForm())
+                    withContext(Dispatchers.Default) {
+                        val ids = entries.asSequence()
+                            .filter { it.kind == MediaKind.Live }
+                            .mapNotNull { it.guideId }
+                            .toSet()
+                        listings.filterKeys { it in ids }
+                    }
                 }
-                android.util.Log.d("DreamcastStartup", "Saved data ready in ${SystemClock.elapsedRealtime() - startedAt} ms")
+                applyCatalog(entries, guide, preserveSelection = false)
+                programmes = savedGuide
             }
         }
+        restoring = false
+        android.util.Log.d(
+            "DreamcastStartup",
+            "Local startup ready in ${SystemClock.elapsedRealtime() - startedAt} ms with guide data for ${programmes.size} channels"
+        )
+        resumeSavedLive(catalog)
         loading = false
         val refreshStartedAt = SystemClock.elapsedRealtime()
         loadPlaylist(saved.source, refresh = true)
@@ -675,21 +755,21 @@ private fun DreamcastApp(
     }
 
     val videoFit by rememberUpdatedState(tvSettings.videoFit)
-    val keepScreenOn = fullScreen && foreground && playing != null
+    val keepScreenOn = foreground && playing != null
     DisposableEffect(window, keepScreenOn) {
         if (keepScreenOn) window.addFlags(FLAG_KEEP_SCREEN_ON)
         onDispose { if (keepScreenOn) window.clearFlags(FLAG_KEEP_SCREEN_ON) }
     }
     val movableVideo = remember(player) {
         movableContentOf<Modifier, String?, Int> { modifier, stream, generation ->
-            // A new stream gets a fresh texture. Moving the same stream between
-            // layouts keeps its current surface.
-            key(stream, generation) { PlayerArea(player, videoFit, modifier) }
+            // Recreate the player view for a new stream or an explicit restart.
+            val useTexture = multiViewSecond != null
+            key(stream, generation, useTexture) { PlayerArea(player, videoFit, modifier, useTexture) }
         }
     }
     var vlcAnchor by remember { mutableStateOf<Pair<Any, Rect>?>(null) }
     val videoSurface: @Composable (Modifier) -> Unit = { modifier ->
-        if (engine == PlaybackEngine.Vlc) {
+        if (engine.usesVlc) {
             val anchor = remember { Any() }
             DisposableEffect(anchor) {
                 onDispose { if (vlcAnchor?.first === anchor) vlcAnchor = null }
@@ -708,6 +788,48 @@ private fun DreamcastApp(
             ExitConfirmation(onCancel = { showExitConfirmation = false }, onExit = onExit)
         }
         val palette = LocalTvPalette.current
+        channelActions?.let { channel ->
+            GuideChannelActions(
+                channel = channel,
+                favorite = playbackId(channel.url) in favoriteIds,
+                multiViewAvailable = channels.size > 1,
+                onFavorite = {
+                    channelActions = null
+                    loadedPlaylist?.let { source ->
+                        scope.launch {
+                            try {
+                                playlistPreferences.toggleFavorite(source.address, playbackId(channel.url))
+                            } catch (_: IOException) {
+                                android.widget.Toast.makeText(context, R.string.settings_file_error, android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                },
+                onMultiView = {
+                    channelActions = null
+                    multiViewSeed = channel
+                },
+                onDismiss = { channelActions = null }
+            )
+        }
+        multiViewSeed?.let { first ->
+            MultiViewChannelPicker(
+                first = first,
+                channels = channels,
+                onChannel = { second ->
+                    multiViewSeed = null
+                    if (foreground) {
+                        highlighted = first.url
+                        tune(first)
+                        secondHasAudio = false
+                        multiViewSwapped = false
+                        multiViewExpanded = false
+                        multiViewSecond = second
+                    }
+                },
+                onDismiss = { multiViewSeed = null }
+            )
+        }
         val preview: @Composable () -> Unit = {
             SharedPreview(
                 playing = playing != null,
@@ -771,11 +893,14 @@ private fun DreamcastApp(
             )
             return@DreamcastTvTheme
         }
+        val primary = playing
+        val second = multiViewSecond.takeIf { foreground && primary != null }
+        val primaryIsInset = second != null && multiViewLayout == TwoChannelLayout.PictureInPicture && multiViewSwapped
         Box(
             modifier = Modifier.fillMaxSize()
-                .then(if (fullScreen) Modifier.background(Color.Black) else Modifier.tvWallpaper(palette))
+                .then(if (fullScreen || second != null) Modifier.background(Color.Black) else Modifier.tvWallpaper(palette))
         ) {
-            if (engine == PlaybackEngine.Vlc) {
+            if (engine.usesVlc) {
                 val bounds = vlcAnchor?.second
                 val density = LocalDensity.current
                 // Keep the TextureView attached while tab content is laid out or scrolled away.
@@ -796,16 +921,52 @@ private fun DreamcastApp(
                     factory = ::VLCVideoLayout,
                     update = { vlc.attach(it, tvSettings) },
                     onRelease = vlc::detach,
-                    modifier = placement.zIndex(1f).alpha(if (playing != null) 1f else 0f)
+                    modifier = placement.zIndex(if (primaryIsInset) 2f else 1f)
+                        .alpha(if (playing != null) 1f else 0f)
                 )
             }
-            if (fullScreen) {
-                if (engine != PlaybackEngine.Vlc) videoSurface(Modifier.fillMaxSize())
+            if (second != null && primary != null) {
+                DisposableEffect(player, vlc) {
+                    onDispose {
+                        player.volume = 1f
+                        vlc.setMuted(false)
+                    }
+                }
+                androidx.compose.runtime.SideEffect {
+                    player.volume = if (secondHasAudio) 0f else 1f
+                    vlc.setMuted(secondHasAudio)
+                }
+                MultiViewPanel(
+                    first = primary,
+                    second = second,
+                    secondHasAudio = secondHasAudio,
+                    layout = multiViewLayout,
+                    swapped = multiViewSwapped,
+                    expanded = multiViewExpanded,
+                    corner = multiViewCorner,
+                    onCornerChanged = { multiViewCorner = it },
+                    onLayoutChanged = { layout ->
+                        if (layout != multiViewLayout) {
+                            secondHasAudio = multiViewSwapped
+                        }
+                        multiViewLayout = layout
+                    },
+                    onSwap = swapMultiView,
+                    modifier = Modifier.zIndex(if (primaryIsInset) 1f else 2f),
+                    onAudioChanged = { secondHasAudio = it },
+                    onClose = { multiViewSecond = null },
+                    primaryVideo = videoSurface,
+                    secondaryVideo = { modifier ->
+                        MultiViewSecondaryVideo(second, tvSettings, renderers, secondHasAudio, modifier)
+                    }
+                )
+            } else if (fullScreen) {
+                if (!engine.usesVlc) videoSurface(Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().zIndex(2f)) {
                     if (showPlaybackDiagnostics && !showMiniGuide) {
                         PlaybackDiagnostics(
                             player, lastVideoFrame, Modifier.align(Alignment.TopEnd).padding(24.dp),
-                            vlc = vlc.takeIf { engine == PlaybackEngine.Vlc }
+                            vlc = vlc.takeIf { engine.usesVlc }
                         )
                     }
                     if (showMiniGuide) {
@@ -889,16 +1050,10 @@ private fun DreamcastApp(
                             programmes = programmes,
                             recentlyWatched = recentlyWatched,
                             favoriteIds = favoriteIds,
-                            onToggleFavorite = { channel ->
-                                loadedPlaylist?.let { source ->
-                                    scope.launch {
-                                        try {
-                                            playlistPreferences.toggleFavorite(source.address, playbackId(channel.url))
-                                        } catch (_: IOException) {
-                                            android.widget.Toast.makeText(context, R.string.settings_file_error, android.widget.Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
+                            onChannelActions = { channelActions = it },
+                            onChannelFocus = { channel, focused ->
+                                if (focused) focusedGuideChannel = channel
+                                else if (focusedGuideChannel?.url == channel.url) focusedGuideChannel = null
                             },
                             selectedGroup = group,
                             selectedChannel = highlighted,
@@ -1075,12 +1230,66 @@ private fun SharedPreview(
     }
 }
 
+private fun Channel.mediaItem(): MediaItem {
+    val builder = MediaItem.Builder().setUri(url)
+    if (url.substringBefore("?").endsWith(".m3u8", ignoreCase = true)) {
+        builder.setMimeType(MimeTypes.APPLICATION_M3U8)
+    }
+    return builder.build()
+}
+
 @Composable
-private fun PlayerArea(player: ExoPlayer, videoFit: VideoFit, modifier: Modifier = Modifier) {
+private fun MultiViewSecondaryVideo(
+    channel: Channel,
+    settings: TvSettings,
+    renderers: DefaultRenderersFactory,
+    hasAudio: Boolean,
+    modifier: Modifier
+) {
+    val context = LocalContext.current
+    if (settings.playbackEngine.usesVlc) {
+        val secondary = remember(context) { VlcPlayback(context.applicationContext) }
+        DisposableEffect(secondary) { onDispose { secondary.release() } }
+        androidx.compose.runtime.SideEffect { secondary.setMuted(!hasAudio) }
+        LaunchedEffect(secondary, channel.url, settings.videoDecoding) {
+            secondary.play(channel, 0, settings)
+        }
+        AndroidView(
+            factory = ::VLCVideoLayout,
+            update = { secondary.attach(it, settings) },
+            onRelease = secondary::detach,
+            modifier = modifier
+        )
+    } else {
+        val loadControl = remember { PlaybackBufferControl(settings.bufferSize) }
+        val secondary = remember(context, renderers) {
+            ExoPlayer.Builder(context, renderers).setLoadControl(loadControl).build()
+        }
+        DisposableEffect(secondary) { onDispose { secondary.release() } }
+        androidx.compose.runtime.SideEffect {
+            loadControl.bufferSize = settings.bufferSize
+            secondary.volume = if (hasAudio) 1f else 0f
+        }
+        LaunchedEffect(secondary, channel.url, settings.videoDecoding) {
+            secondary.setMediaItem(channel.mediaItem())
+            secondary.prepare()
+            secondary.play()
+        }
+        PlayerArea(secondary, settings.videoFit, modifier, useTexture = true)
+    }
+}
+
+@Composable
+private fun PlayerArea(
+    player: ExoPlayer,
+    videoFit: VideoFit,
+    modifier: Modifier = Modifier,
+    useTexture: Boolean = false
+) {
     AndroidView(
         factory = { context ->
-            (android.view.LayoutInflater.from(context)
-                .inflate(R.layout.dreamcast_video_player, null) as PlayerView).apply {
+            val layout = if (useTexture) R.layout.dreamcast_multiview_video else R.layout.dreamcast_video_player
+            (android.view.LayoutInflater.from(context).inflate(layout, null) as PlayerView).apply {
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                 this.player = player
             }

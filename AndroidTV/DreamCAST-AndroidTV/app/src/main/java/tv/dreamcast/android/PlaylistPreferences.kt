@@ -46,7 +46,30 @@ private const val ivSize = 12
 
 internal data class PlaylistSource(val name: String, val address: String, val providerId: String? = null)
 internal data class SavedPlaylist(val source: PlaylistSource, val lastLiveId: String?, val favoriteIds: Set<String>)
-internal data class CachedPlaylist(val m3u: String, val guideAddress: String?)
+internal data class CachedPlaylist(val compressed: ByteArray, val guideAddress: String?)
+
+internal fun parseAndCompressPlaylist(
+    lines: Sequence<String>,
+    defaultGroup: String,
+    untitled: String,
+    resolveGuide: (String?) -> String?
+): Pair<List<Channel>, CachedPlaylist> {
+    val iterator = lines.iterator()
+    val remaining = iterator.asSequence()
+    val header = remaining.take(20).toList()
+    val guide = resolveGuide(m3uGuideUrl(header.joinToString("\n")))
+    val compressed = ByteArrayOutputStream()
+    val entries = DataOutputStream(GZIPOutputStream(compressed)).use { output ->
+        output.writeUTF(guide.orEmpty())
+        output.bufferedWriter().use { writer ->
+            parseM3u((header.asSequence() + iterator.asSequence()).onEach { line ->
+                writer.write(line)
+                writer.newLine()
+            }, defaultGroup, untitled)
+        }
+    }
+    return entries to CachedPlaylist(compressed.toByteArray(), guide)
+}
 
 internal fun playbackId(address: String): String {
     val digest = MessageDigest.getInstance("SHA-256").digest(address.toByteArray(Charsets.UTF_8))
@@ -101,7 +124,11 @@ internal class PlaylistPreferences(private val context: Context) {
 
     private val catalogFile = AtomicFile(File(context.noBackupFilesDir, "playlist-catalog.v1"))
 
-    suspend fun readCatalog(source: PlaylistSource): CachedPlaylist? = withContext(Dispatchers.IO) {
+    suspend fun readCatalog(
+        source: PlaylistSource,
+        defaultGroup: String,
+        untitled: String
+    ): Pair<List<Channel>, String?>? = withContext(Dispatchers.IO) {
         val bytes = synchronized(catalogFile) {
             if (catalogFile.baseFile.exists()) catalogFile.readFully() else null
         } ?: return@withContext null
@@ -112,20 +139,15 @@ internal class PlaylistPreferences(private val context: Context) {
         val compressed = cipher.doFinal(bytes, ivSize, bytes.size - ivSize)
         DataInputStream(GZIPInputStream(compressed.inputStream())).use { input ->
             val guide = input.readUTF().ifEmpty { null }
-            CachedPlaylist(input.bufferedReader().readText(), guide)
+            parseM3u(input.bufferedReader().lineSequence(), defaultGroup, untitled) to guide
         }
     }
 
     suspend fun saveCatalog(source: PlaylistSource, cached: CachedPlaylist) = withContext(Dispatchers.IO) {
-        val compressed = ByteArrayOutputStream()
-        DataOutputStream(GZIPOutputStream(compressed)).use { output ->
-            output.writeUTF(cached.guideAddress.orEmpty())
-            output.write(cached.m3u.toByteArray(Charsets.UTF_8))
-        }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, encryptionKey())
         cipher.updateAAD(playbackId(source.address).toByteArray(Charsets.UTF_8))
-        val encrypted = cipher.doFinal(compressed.toByteArray())
+        val encrypted = cipher.doFinal(cached.compressed)
         synchronized(catalogFile) {
             val output = catalogFile.startWrite()
             try {
@@ -188,9 +210,10 @@ internal class PlaylistPreferences(private val context: Context) {
                         for (entry in entries) {
                             output.writeLong(entry.start.epochSecond)
                             output.writeLong(entry.end.epochSecond)
-                            output.writeUTF(entry.title)
-                            output.writeUTF(entry.subtitle)
-                            output.writeUTF(entry.description)
+                            // writeUTF supports up to 65,535 bytes, at most three per UTF-16 unit.
+                            output.writeUTF(entry.title.take(21_845))
+                            output.writeUTF(entry.subtitle.take(21_845))
+                            output.writeUTF(entry.description.take(21_845))
                         }
                     }
                     output.flush()

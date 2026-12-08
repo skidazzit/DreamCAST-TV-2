@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
@@ -79,7 +78,8 @@ internal fun LiveGuidePanel(
     programmes: Map<String, List<Programme>>,
     recentlyWatched: List<String>,
     favoriteIds: Set<String>,
-    onToggleFavorite: (Channel) -> Unit,
+    onChannelActions: (Channel) -> Unit,
+    onChannelFocus: (Channel, Boolean) -> Unit,
     selectedGroup: String,
     selectedChannel: String?,
     playingChannel: Channel?,
@@ -154,8 +154,8 @@ internal fun LiveGuidePanel(
                     clock = clock,
                     date = DateTimeFormatter.ofPattern("EEE, MMM d", locale).withZone(ZoneId.systemDefault()).format(now),
                     onChannel = onChannel,
-                    favoriteIds = favoriteIds,
-                    onToggleFavorite = onToggleFavorite,
+                    onChannelActions = onChannelActions,
+                    onChannelFocus = onChannelFocus,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -231,8 +231,8 @@ private fun GuideTimeline(
     clock: DateTimeFormatter,
     date: String,
     onChannel: (Channel) -> Unit,
-    favoriteIds: Set<String>,
-    onToggleFavorite: (Channel) -> Unit,
+    onChannelActions: (Channel) -> Unit,
+    onChannelFocus: (Channel, Boolean) -> Unit,
     modifier: Modifier
 ) {
     val palette = LocalTvPalette.current
@@ -283,32 +283,21 @@ private fun GuideTimeline(
                                 .then(if (highlighted) Modifier.tvHighlightOutline(palette, rowShape, focused) else Modifier),
                             horizontalArrangement = Arrangement.spacedBy(guideGap)
                         ) {
-                            Row(Modifier.width(channelWidth).fillMaxHeight()) {
-                                GuideChoice(
-                                    selected, { onChannel(channel) },
-                                    Modifier.weight(1f).fillMaxHeight()
-                                        .onFocusChanged { focused = it.isFocused }, card = true
-                                ) { highlighted ->
-                                    ChannelLogo(channel.logoUrl, Modifier.size(22.dp))
-                                    GuideName(channel.name, highlighted, Modifier.weight(1f))
-                                }
-                                val favorite = remember(channel.url) { playbackId(channel.url) } in favoriteIds
-                                TvNavigationItem(
-                                    onClick = { onToggleFavorite(channel) },
-                                    selected = favorite,
-                                    modifier = Modifier.width(30.dp).fillMaxHeight(),
-                                    padding = PaddingValues(0.dp),
-                                    arrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        if (favorite) Icons.Default.Star else Icons.Default.StarBorder,
-                                        contentDescription = stringResource(
-                                            if (favorite) R.string.guide_remove_favorite else R.string.guide_add_favorite,
-                                            channel.name
-                                        ),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
+                            GuideChoice(
+                                selected, { onChannel(channel) },
+                                Modifier.width(channelWidth).fillMaxHeight()
+                                    .onFocusChanged {
+                                        if (focused != it.isFocused) {
+                                            focused = it.isFocused
+                                            onChannelFocus(channel, focused)
+                                        }
+                                    },
+                                card = true,
+                                onLongClick = { onChannelActions(channel) },
+                                onLongClickLabel = stringResource(R.string.guide_channel_actions)
+                            ) { highlighted ->
+                                ChannelLogo(channel.logoUrl, Modifier.size(22.dp))
+                                GuideName(channel.name, highlighted, Modifier.weight(1f))
                             }
                             Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
                                 val cells = remember(programmes[channel.guideId], start) {
@@ -418,6 +407,8 @@ private fun GuideChoice(
     onClick: () -> Unit,
     modifier: Modifier,
     card: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     content: @Composable RowScope.(Boolean) -> Unit
 ) {
     TvNavigationItem(
@@ -426,6 +417,8 @@ private fun GuideChoice(
         modifier = modifier,
         restingFill = if (card) LocalTvPalette.current.raised.copy(alpha = .66f) else Color.Transparent,
         padding = PaddingValues(horizontal = 9.dp),
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
         content = content
     )
 }

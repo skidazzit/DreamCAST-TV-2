@@ -14,6 +14,7 @@
             android:name=".MainActivity"
             android:banner="@drawable/dreamcast_tv_banner"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

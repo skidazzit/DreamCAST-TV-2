@@ -1,6 +1,8 @@
 package tv.dreamcast.android
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +27,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 internal fun Modifier.tvHighlightOutline(palette: TvPalette, shape: Shape, focused: Boolean): Modifier =
@@ -35,6 +39,7 @@ internal fun Modifier.tvHighlightOutline(palette: TvPalette, shape: Shape, focus
         border(1.dp, palette.selectedOutline, shape)
     }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TvNavigationItem(
     onClick: () -> Unit,
@@ -46,6 +51,8 @@ internal fun TvNavigationItem(
     role: Role = Role.Button,
     padding: PaddingValues = PaddingValues(horizontal = 10.dp),
     arrangement: Arrangement.Horizontal = Arrangement.spacedBy(8.dp),
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     content: @Composable RowScope.(highlighted: Boolean) -> Unit
 ) {
     val palette = LocalTvPalette.current
@@ -56,7 +63,16 @@ internal fun TvNavigationItem(
         selected == true -> palette.selectedFill
         else -> restingFill
     }
-    val interaction = if (selected == null) {
+    val interaction = if (onLongClick != null) {
+        Modifier.semantics { selected?.let { this.selected = it } }
+            .combinedClickable(
+                enabled = enabled,
+                role = role,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel
+            )
+    } else if (selected == null) {
         Modifier.clickable(enabled = enabled, role = role, onClick = onClick)
     } else {
         Modifier.selectable(selected = selected, enabled = enabled, role = role, onClick = onClick)

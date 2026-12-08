@@ -50,6 +50,7 @@ private enum class SettingsSection(val title: Int, val icon: ImageVector) {
     Appearance(R.string.settings_appearance, Icons.Default.Tv),
     Clock(R.string.settings_clock, Icons.Default.Schedule),
     Sources(R.string.settings_sources, Icons.Default.Language),
+    Hints(R.string.settings_hints, Icons.Default.HelpOutline),
     About(R.string.settings_about, Icons.Default.Info)
 }
 
@@ -277,11 +278,19 @@ internal fun DreamcastSettings(
                             SettingsRow(R.string.settings_about, Icons.Default.Info) { selected = SettingsSection.About }
                         }
                         SettingsSection.Playback -> {
+                            val decodingLabels = VideoDecoding.entries.associateWith { stringResource(it.label) }
                             val engineLabels = PlaybackEngine.entries.associateWith { stringResource(it.label) }
                             SettingsRow(R.string.player_engine, Icons.Default.PlayArrow, engineLabels.getValue(settings.playbackEngine)) {
                                 picker = SettingPicker(R.string.player_engine, PlaybackEngine.entries.map { engine ->
                                     SettingOption(engineLabels.getValue(engine), engine == settings.playbackEngine) {
                                         update { value -> value.copy(playbackEngine = engine) }
+                                    }
+                                })
+                            }
+                            SettingsRow(R.string.player_video_decoding, Icons.Default.PlayArrow, decodingLabels.getValue(settings.videoDecoding)) {
+                                picker = SettingPicker(R.string.player_video_decoding, VideoDecoding.entries.map { decoding ->
+                                    SettingOption(decodingLabels.getValue(decoding), decoding == settings.videoDecoding) {
+                                        update { value -> value.copy(videoDecoding = decoding) }
                                     }
                                 })
                             }
@@ -331,6 +340,22 @@ internal fun DreamcastSettings(
                             SettingsValue(R.string.playlist_name, playlistName.orEmpty())
                             SettingsValue(R.string.settings_channel_count, playlistCount.toString())
                             SettingsRow(R.string.playlist_setup, Icons.AutoMirrored.Filled.ListAlt, enabled = !busy && !clearing, action = onPlaylistSetup)
+                        }
+                        SettingsSection.Hints -> {
+                            SettingsHeading(R.string.hints_remote_shortcuts)
+                            ShortcutHint(R.string.hints_select, R.string.hints_select_detail)
+                            ShortcutHint(R.string.hints_double_select, R.string.hints_double_select_detail)
+                            ShortcutHint(R.string.hints_hold_select, R.string.hints_hold_select_detail)
+                            ShortcutHint(R.string.hints_left, R.string.hints_left_detail)
+                            ShortcutHint(R.string.hints_up_info, R.string.hints_up_info_detail)
+                            ShortcutHint(R.string.hints_double_back, R.string.hints_double_back_detail)
+                            ShortcutHint(R.string.hints_home, R.string.hints_home_detail)
+                            SettingsHeading(R.string.multiview_title)
+                            ShortcutHint(R.string.hints_multiview_layout, R.string.hints_multiview_layout_detail)
+                            ShortcutHint(R.string.hints_multiview_fullscreen, R.string.hints_multiview_fullscreen_detail)
+                            ShortcutHint(R.string.hints_multiview_swap, R.string.hints_multiview_swap_detail)
+                            ShortcutHint(R.string.hints_multiview_move, R.string.hints_multiview_move_detail)
+                            ShortcutHint(R.string.hints_multiview_back, R.string.hints_multiview_back_detail)
                         }
                         SettingsSection.About -> {
                             SettingsHeading(R.string.app_name)
@@ -404,6 +429,21 @@ internal fun SettingsNotice(message: Int) {
 @Composable
 private fun SettingsHeading(label: Int) {
     Text(stringResource(label), color = TextGrey, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun ShortcutHint(button: Int, action: Int) {
+    val palette = LocalTvPalette.current
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(palette.raised.copy(alpha = .6f))
+            .border(1.dp, palette.outline, shape).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(stringResource(button), Modifier.weight(1f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(action), Modifier.weight(2f), color = TextGrey, fontSize = 11.sp, lineHeight = 14.sp)
+    }
 }
 
 @Composable

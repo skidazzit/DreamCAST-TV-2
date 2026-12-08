@@ -38,7 +38,10 @@ private val vodExtensions = setOf("mp4", "mkv", "avi", "mov", "wmv", "flv", "web
 private val livePaths = listOf("/channel/", "/live/", "/stream/")
 private val vodTypes = setOf("video", "movie", "vod")
 
-internal fun parseM3u(text: String, defaultGroup: String, untitled: String): List<Channel> {
+internal fun parseM3u(text: String, defaultGroup: String, untitled: String): List<Channel> =
+    parseM3u(text.lineSequence(), defaultGroup, untitled)
+
+internal fun parseM3u(lines: Sequence<String>, defaultGroup: String, untitled: String): List<Channel> {
     val result = LinkedHashMap<String, Channel>()
     var name: String? = null
     var type: String? = null
@@ -47,7 +50,7 @@ internal fun parseM3u(text: String, defaultGroup: String, untitled: String): Lis
     var guideId: String? = null
     var logoUrl: String? = null
 
-    for (raw in text.lineSequence()) {
+    for (raw in lines) {
         val line = raw.trim().trimStart('\uFEFF')
         when {
             line.startsWith("#EXTINF:", ignoreCase = true) -> {

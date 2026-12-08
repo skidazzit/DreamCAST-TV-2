@@ -3,6 +3,7 @@ package tv.dreamcast.android
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.view.ViewConfiguration
 import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -19,20 +20,30 @@ internal class RemoteCenterShortcut(private val forward: (KeyEvent) -> Boolean) 
 
     var available: () -> Boolean = { false }
     var openFullScreen: () -> Unit = {}
+    var holdAction: () -> (() -> Unit)? = { null }
     private val handler = Handler(Looper.getMainLooper())
     private var down: KeyEvent? = null
+    private var pendingHold: (() -> Unit)? = null
+    private var holdRecognized = false
     private var pending: Press? = null
     private val deliverPending = Runnable { flush() }
 
     fun dispatch(event: KeyEvent): Boolean {
         if (!event.isCenterPress()) {
-            if (event.action == KeyEvent.ACTION_DOWN) flush()
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                cancelHold()
+                flush()
+            }
             return forward(event)
         }
 
         when (event.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (event.repeatCount > 0) {
+                    if (pendingHold != null) {
+                        holdRecognized = holdRecognized || event.isLongPress
+                        return true
+                    }
                     down?.let { initial ->
                         flush()
                         forward(initial)
@@ -40,15 +51,27 @@ internal class RemoteCenterShortcut(private val forward: (KeyEvent) -> Boolean) 
                     }
                     return forward(event)
                 }
-                if (available()) {
+                cancelHold()
+                pendingHold = holdAction()
+                if (available() || pendingHold != null) {
                     handler.removeCallbacks(deliverPending)
                     down = KeyEvent(event)
                     return true
                 }
             }
             KeyEvent.ACTION_UP -> {
+                val longPress = holdRecognized ||
+                    event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()
+                val action = pendingHold.takeIf { longPress && !event.isCanceled }
+                cancelHold()
                 val initial = down ?: return forward(event)
                 down = null
+                if (action != null) {
+                    // Open the menu after consuming Select-up so it cannot activate an option.
+                    flush()
+                    action()
+                    return true
+                }
                 val first = pending
                 if (event.isCanceled) {
                     flush()
@@ -62,8 +85,13 @@ internal class RemoteCenterShortcut(private val forward: (KeyEvent) -> Boolean) 
                     openFullScreen()
                 } else {
                     flush()
-                    pending = Press(initial, KeyEvent(event))
-                    handler.postDelayed(deliverPending, doublePressMillis)
+                    if (available()) {
+                        pending = Press(initial, KeyEvent(event))
+                        handler.postDelayed(deliverPending, doublePressMillis)
+                    } else {
+                        forward(initial)
+                        forward(event)
+                    }
                 }
                 return true
             }
@@ -75,6 +103,12 @@ internal class RemoteCenterShortcut(private val forward: (KeyEvent) -> Boolean) 
         handler.removeCallbacks(deliverPending)
         pending = null
         down = null
+        cancelHold()
+    }
+
+    private fun cancelHold() {
+        pendingHold = null
+        holdRecognized = false
     }
 
     private fun flush() {

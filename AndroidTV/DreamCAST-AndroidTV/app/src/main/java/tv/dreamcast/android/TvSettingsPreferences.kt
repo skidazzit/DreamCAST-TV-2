@@ -53,6 +53,16 @@ internal enum class VideoFit(val label: Int) {
     Zoom(R.string.player_video_zoom)
 }
 
+internal enum class VideoDecoding(val label: Int) {
+    Hardware(R.string.player_decoding_hardware),
+    Software(R.string.player_decoding_software);
+
+    companion object {
+        fun fromName(name: String?, engine: String?): VideoDecoding =
+            entries.firstOrNull { it.name == name } ?: if (engine == "VlcSoftware") Software else Hardware
+    }
+}
+
 internal data class TvSettings(
     val startup: StartupPage = StartupPage.Live,
     val autoResume: Boolean = true,
@@ -64,7 +74,8 @@ internal data class TvSettings(
     val autoReconnect: Boolean = true,
     val videoFit: VideoFit = VideoFit.Fit,
     val bufferSize: PlayerBufferSize = PlayerBufferSize.Medium,
-    val playbackEngine: PlaybackEngine = PlaybackEngine.ExoPlayer
+    val playbackEngine: PlaybackEngine = PlaybackEngine.ExoPlayer,
+    val videoDecoding: VideoDecoding = VideoDecoding.Hardware
 )
 
 private val Context.tvSettingsStore by preferencesDataStore("tv_settings")
@@ -78,6 +89,7 @@ private val autoReconnectKey = booleanPreferencesKey("auto_reconnect")
 private val videoFitKey = stringPreferencesKey("video_fit")
 private val bufferSizeKey = stringPreferencesKey("player_buffer_size")
 private val playbackEngineKey = stringPreferencesKey("playback_engine")
+private val videoDecodingKey = stringPreferencesKey("video_decoding")
 private val hiddenTabsKey = stringSetPreferencesKey("hidden_tabs")
 private fun contentKey(playlistId: String) = stringPreferencesKey("guide_content_${playlistId}")
 
@@ -167,6 +179,7 @@ internal class TvSettingsPreferences(private val context: Context) {
             preferences[videoFitKey] = next.videoFit.name
             preferences[bufferSizeKey] = next.bufferSize.name
             preferences[playbackEngineKey] = next.playbackEngine.name
+            preferences[videoDecodingKey] = next.videoDecoding.name
         }
     }
 
@@ -250,6 +263,7 @@ internal class TvSettingsPreferences(private val context: Context) {
             .put("videoFit", value.videoFit.name)
             .put("bufferSize", value.bufferSize.name)
             .put("playbackEngine", value.playbackEngine.name)
+            .put("videoDecoding", value.videoDecoding.name)
         if (includePlaylist) {
             playlists.read()?.let { saved ->
                 backup.put("playlist", JSONObject()
@@ -352,7 +366,8 @@ internal class TvSettingsPreferences(private val context: Context) {
             autoReconnect = json.optBoolean("autoReconnect", true),
             videoFit = VideoFit.entries.firstOrNull { it.name == json.optString("videoFit") } ?: VideoFit.Fit,
             bufferSize = PlayerBufferSize.fromName(json.optString("bufferSize")),
-            playbackEngine = PlaybackEngine.fromName(json.optString("playbackEngine"))
+            playbackEngine = PlaybackEngine.fromName(json.optString("playbackEngine")),
+            videoDecoding = VideoDecoding.fromName(json.optString("videoDecoding"), json.optString("playbackEngine"))
         )
         val appearance = json.optJSONObject("appearance")?.let {
             TvAppearance(TvAccent.valueOf(it.getString("accent")), TvDisplayMode.valueOf(it.getString("displayMode")),
@@ -426,6 +441,7 @@ internal class TvSettingsPreferences(private val context: Context) {
         autoReconnect = preferences[autoReconnectKey] ?: true,
         videoFit = VideoFit.entries.firstOrNull { it.name == preferences[videoFitKey] } ?: VideoFit.Fit,
         bufferSize = PlayerBufferSize.fromName(preferences[bufferSizeKey]),
-        playbackEngine = PlaybackEngine.fromName(preferences[playbackEngineKey])
+        playbackEngine = PlaybackEngine.fromName(preferences[playbackEngineKey]),
+        videoDecoding = VideoDecoding.fromName(preferences[videoDecodingKey], preferences[playbackEngineKey])
     )
 }

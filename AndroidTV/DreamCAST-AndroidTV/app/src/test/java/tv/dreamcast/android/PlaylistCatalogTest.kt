@@ -5,6 +5,27 @@ import org.junit.Test
 
 class PlaylistCatalogTest {
     @Test
+    fun streamsSingleUsePlaylistIntoCompatibleCache() {
+        val guide = "https://example.test/guide.xml"
+        val lines = sequence {
+            yield("#EXTM3U x-tvg-url=\"$guide\"")
+            for (index in 1..30) {
+                yield("#EXTINF:-1,Channel $index")
+                yield("https://example.test/live/$index")
+            }
+        }.constrainOnce()
+
+        val (channels, cache) = parseAndCompressPlaylist(lines, "All Channels", "Untitled") { it }
+
+        assertEquals(30, channels.size)
+        assertEquals(guide, cache.guideAddress)
+        java.io.DataInputStream(java.util.zip.GZIPInputStream(cache.compressed.inputStream())).use { input ->
+            assertEquals(guide, input.readUTF())
+            assertEquals(channels, parseM3u(input.bufferedReader().lineSequence(), "All Channels", "Untitled"))
+        }
+    }
+
+    @Test
     fun classifiesMixedPlaylistAndPreservesQuotedMetadata() {
         val channels = parseM3u(
             """
