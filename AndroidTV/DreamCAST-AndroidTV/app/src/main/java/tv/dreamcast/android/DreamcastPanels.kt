@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -250,7 +252,11 @@ internal fun DreamcastSettings(
                 .background(palette.raised.copy(alpha = .58f)).padding(10.dp)
         ) {
             key(selected) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                val contentModifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                Column(
+                    if (selected == SettingsSection.Hints) contentModifier.focusGroup() else contentModifier,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
                     if (selected == SettingsSection.Appearance) {
                         Text(
                             stringResource(selected.title), fontSize = 23.sp, lineHeight = 27.sp,
@@ -359,6 +365,13 @@ internal fun DreamcastSettings(
                         }
                         SettingsSection.About -> {
                             SettingsHeading(R.string.app_name)
+                            Text(
+                                stringResource(R.string.about_app_summary),
+                                color = TextWhite, fontSize = 13.sp, lineHeight = 18.sp
+                            )
+                            Text(stringResource(R.string.about_creator), color = TextWhite, fontSize = 13.sp)
+                            SettingsHeading(R.string.about_discord_label)
+                            Text(stringResource(R.string.about_discord_invite), color = TextWhite, fontSize = 13.sp)
                             SettingsValue(R.string.settings_android_version, BuildConfig.VERSION_NAME)
                         }
                     }
@@ -437,7 +450,9 @@ private fun ShortcutHint(button: Int, action: Int) {
     val shape = RoundedCornerShape(8.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(palette.raised.copy(alpha = .6f))
-            .border(1.dp, palette.outline, shape).padding(horizontal = 8.dp, vertical = 6.dp),
+            .border(1.dp, palette.outline, shape)
+            .tvControlFocus(shape).focusable()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

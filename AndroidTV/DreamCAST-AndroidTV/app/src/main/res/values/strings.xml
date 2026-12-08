@@ -305,6 +305,10 @@
     <string name="hints_home">Home</string>
     <string name="hints_home_detail">Stop playback and return to your device’s home screen.</string>
     <string name="settings_about">About</string>
+    <string name="about_app_summary">DreamCAST TV is an IPTV player for Android TV and Fire TV. Add a playlist from your provider to browse the live TV guide, save favorite channels, follow fixtures and scores in SportsZone, and watch two channels at once with Multi-View.</string>
+    <string name="about_creator">Created by SKiDazzit.</string>
+    <string name="about_discord_label">Contact us on Discord</string>
+    <string name="about_discord_invite" translatable="false">discord.gg/DMnQfr69Ug</string>
     <string name="settings_more">More Settings</string>
     <string name="settings_quick">Quick Actions</string>
     <string name="settings_startup">Startup Screen</string>
