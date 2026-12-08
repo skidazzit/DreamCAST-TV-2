@@ -17,6 +17,33 @@ extension MultiViewScreen {
             closeButton
             Spacer(minLength: 12)
             layoutPicker
+            #if os(tvOS)
+                if session.layout == .two {
+                    Button {
+                        session.swapTwoStreams()
+                    } label: {
+                        Label("Swap", systemImage: "arrow.left.arrow.right")
+                    }
+                    .buttonStyle(TVCardButtonStyle(focusScale: 1.02))
+                    .disabled(session.activeMedia.count < 2)
+                    if session.isPictureInPicture {
+                        Button {
+                            session.insetCorner = session.insetCorner.next
+                        } label: {
+                            Text(session.insetCorner.label)
+                        }
+                        .buttonStyle(TVCardButtonStyle(focusScale: 1.02))
+                        .accessibilityLabel("Inset Corner")
+                    }
+                }
+                Button {
+                    expandTwoStreams()
+                } label: {
+                    Label("Expand", systemImage: "arrow.up.left.and.arrow.down.right")
+                }
+                .buttonStyle(TVCardButtonStyle(focusScale: 1.02))
+                .disabled(controlsArePinned)
+            #endif
         }
         .padding(.horizontal, barHorizontalPadding)
         .padding(.vertical, barVerticalPadding)
@@ -124,7 +151,7 @@ extension MultiViewScreen {
                     Button {
                         session.layout = layout
                     } label: {
-                        let isActive = session.layout == layout
+                        let isActive = session.layout == layout && !session.isPictureInPicture
                         let isItemFocused = focusedLayout == layout
                         Image(systemName: layout.systemImage)
                             .font(.system(size: 24, weight: .semibold))
@@ -139,6 +166,20 @@ extension MultiViewScreen {
                     .focused($focusedLayout, equals: layout)
                     .accessibilityLabel(Text(layout.title))
                 }
+                Button {
+                    session.selectPictureInPicture()
+                } label: {
+                    Image(systemName: "pip")
+                        .font(.system(size: 24, weight: .semibold))
+                        .frame(width: 72, height: 52)
+                        .foregroundStyle(session.isPictureInPicture ? .black : .white)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(pillFill(isFocused: false, isActive: session.isPictureInPicture))
+                        )
+                }
+                .buttonStyle(TVCardButtonStyle(focusScale: 1.06))
+                .accessibilityLabel("Picture-in-Picture")
             }
         #else
             Picker("Layout", selection: Binding(

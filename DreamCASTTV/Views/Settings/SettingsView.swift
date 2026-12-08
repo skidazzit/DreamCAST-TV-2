@@ -314,7 +314,7 @@ struct SettingsView: View {
     /// Display groups from the approved Settings dashboard mockup.
     /// They route into the existing Settings panes, preserving their tools.
     private enum TVDashboardSection: String, CaseIterable {
-        case general, playback, liveGuide, sports, backup, appearance, clock, dataSources, about
+        case general, playback, liveGuide, sports, backup, appearance, clock, dataSources, hints, about
         case advanced // Opens existing account options without adding a rail row.
 
         // SportsZone owns its own settings page within SportsZone.
@@ -322,7 +322,7 @@ struct SettingsView: View {
         // duplicate entry from the main tvOS Settings sidebar.
         static let sidebar: [Self] = [
             .general, .playback, .liveGuide,
-            .backup, .appearance, .clock, .dataSources, .about
+            .backup, .appearance, .clock, .dataSources, .hints, .about
         ]
 
         var title: String {
@@ -335,6 +335,7 @@ struct SettingsView: View {
             case .backup: "Backup & Restore"
             case .appearance: "Appearance"
             case .dataSources: "Data Sources"
+            case .hints: "Hints"
             case .about: "About"
             case .advanced: "More Settings"
             }
@@ -350,6 +351,7 @@ struct SettingsView: View {
             case .backup: "icloud.and.arrow.up"
             case .appearance: "tv"
             case .dataSources: "globe"
+            case .hints: "questionmark.circle"
             case .about: "info.circle"
             case .advanced: "slider.horizontal.3"
             }
@@ -357,7 +359,7 @@ struct SettingsView: View {
 
         var legacyCategory: SettingsCategory? {
             switch self {
-            case .general, .clock: nil
+            case .general, .clock, .hints: nil
             // Appearance owns the former Library controls and Content Management editor.
             case .appearance: .library
             case .playback: .player
@@ -460,6 +462,13 @@ struct SettingsView: View {
                 ScrollView(.vertical) {
                     tvDashboardGeneral
                         .padding(.bottom, 90)
+                }
+                .scrollIndicators(.visible)
+                .focusSection()
+            } else if dashboardSection == .hints {
+                ScrollView(.vertical) {
+                    tvHintsDetail
+                        .padding(.bottom, 100)
                 }
                 .scrollIndicators(.visible)
                 .focusSection()

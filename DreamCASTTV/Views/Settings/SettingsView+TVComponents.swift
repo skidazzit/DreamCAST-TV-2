@@ -89,8 +89,72 @@ import SwiftUI
                     .modifier(TVAboutReadOnlyFocus())
                 }
 
+                VStack(alignment: .leading, spacing: 16) {
+                    TVSettingsSectionLabel("DreamCAST TV")
+                    tvHelpText("DreamCAST TV is an IPTV player for Apple TV. Add a playlist from your provider to browse the live TV guide, save favorite channels, follow fixtures and scores in SportsZone, and watch multiple channels at once with Multi-View.")
+                    tvHelpText("Created by SKiDazzit.")
+                    TVSettingsSectionLabel("Contact us on Discord")
+                    VStack(alignment: .leading, spacing: 12) {
+                        QRCodeView(string: "https://discord.gg/DMnQfr69Ug")
+                            .frame(width: 180, height: 180)
+                            .padding(16)
+                            .background(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
+                        Text(verbatim: "discord.gg/DMnQfr69Ug")
+                            .font(.system(size: 22))
+                        Text("Scan with your phone to join the DreamCAST TV Discord.")
+                            .font(.system(size: 20))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(TVSettingsMetrics.rowHPadding)
+                    .modifier(TVAboutReadOnlyFocus())
+                }
+
                 tvCreditsSection
             }
+        }
+
+        private func tvHelpText(_ text: LocalizedStringKey) -> some View {
+            Text(text)
+                .font(.system(size: 22))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                .padding(.vertical, 10)
+                .modifier(TVAboutReadOnlyFocus())
+        }
+
+        private func tvShortcutHint(_ title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.system(size: 25, weight: .semibold))
+                Text(detail)
+                    .font(.system(size: 21))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(TVSettingsMetrics.rowHPadding)
+            .modifier(TVAboutReadOnlyFocus())
+        }
+
+        var tvHintsDetail: some View {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Hints")
+                    .font(.system(size: 43, weight: .bold, design: .rounded))
+                TVSettingsSectionLabel("Siri Remote shortcuts")
+                tvShortcutHint("Select", detail: "Activate the focused channel or control.")
+                tvShortcutHint("Directional buttons", detail: "Move between guide rows, menus, and settings. During full-screen playback, use the direction buttons to browse channels.")
+                tvShortcutHint("Swipe Gestures", detail: "When enabled in Playback settings, swipe on the Siri Remote to control playback and browse channels.")
+                TVSettingsSectionLabel("Multi-View")
+                tvShortcutHint("Choose a layout", detail: "Use two equal screens, Picture-in-Picture, three or four streams, or Spotlight.")
+                tvShortcutHint("Show controls", detail: "Press Up from the top of the grid, or Back while the controls are hidden.")
+                tvShortcutHint("Select a tile", detail: "Choose its audio, or promote a channel to the large tile in Spotlight. Hold Select to open tile options.")
+                tvShortcutHint("Swap", detail: "In a two-channel layout, use Swap to exchange the streams. Audio follows the left or larger screen.")
+                tvShortcutHint("Inset corner", detail: "In Picture-in-Picture, select the corner button to cycle through all four corners.")
+                tvShortcutHint("Hide controls", detail: "Select Expand to hide the controls. Use Close Multi-View to leave the grid.")
+                TVSettingsSectionLabel("Playback")
+                tvShortcutHint("Video decoding", detail: "Choose Hardware (preferred) or Software in Playback. Apple’s native player manages its own decoding.")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
 
         var tvHelpDetail: some View {

@@ -220,6 +220,41 @@ extension MultiViewLayout {
     }
 }
 
+// MARK: - Two-channel inset
+
+enum MultiViewInsetCorner: Int, CaseIterable {
+    case topLeft, topRight, bottomLeft, bottomRight
+
+    var label: String {
+        switch self {
+        case .topLeft: "Top Left"
+        case .topRight: "Top Right"
+        case .bottomLeft: "Bottom Left"
+        case .bottomRight: "Bottom Right"
+        }
+    }
+
+    var next: Self {
+        Self(rawValue: (rawValue + 1) % Self.allCases.count) ?? .bottomRight
+    }
+
+    func frames(in size: CGSize, spacing: CGFloat) -> [CGRect] {
+        let width = max(0, size.width)
+        let height = max(0, size.height)
+        let margin = min(max(0, spacing), width / 4, height / 4)
+        let insetWidth = min(width * 0.34, height * 0.34 * 16 / 9, max(0, width - margin * 2))
+        let insetHeight = insetWidth * 9 / 16
+        let left = self == .topLeft || self == .bottomLeft
+        let top = self == .topLeft || self == .topRight
+        return [
+            CGRect(x: 0, y: 0, width: width, height: height),
+            CGRect(x: left ? margin : max(0, width - insetWidth - margin),
+                   y: top ? margin : max(0, height - insetHeight - margin),
+                   width: insetWidth, height: insetHeight)
+        ]
+    }
+}
+
 // MARK: - Slot
 
 /// One tile in the Multi-View grid. The identity is a `UUID` rather than the
@@ -283,8 +318,35 @@ final class MultiViewSession {
     /// once is just noise.
     private(set) var audioSlotID: MultiViewSlot.ID
 
+    private(set) var isPictureInPicture = false
+    var insetCorner: MultiViewInsetCorner = .bottomRight
+
     var layout: MultiViewLayout {
-        didSet { resize() }
+        didSet {
+            isPictureInPicture = false
+            resize()
+        }
+    }
+
+    func selectPictureInPicture() {
+        if layout != .two { layout = .two }
+        isPictureInPicture = true
+        selectPrimaryAudio()
+    }
+
+    func selectPrimaryAudio() {
+        if let first = slots.first, first.media != nil { audioSlotID = first.id }
+    }
+
+    func swapTwoStreams() {
+        guard layout == .two, slots.count == 2, slots.allSatisfy({ $0.media != nil }) else { return }
+        slots.swapAt(0, 1)
+        selectPrimaryAudio()
+    }
+
+    func frames(in size: CGSize, spacing: CGFloat) -> [CGRect] {
+        isPictureInPicture ? insetCorner.frames(in: size, spacing: spacing)
+            : layout.frames(in: size, spacing: spacing)
     }
 
     init(seed: [PlayableMedia] = [], layout: MultiViewLayout = .two) {
