@@ -559,6 +559,7 @@ struct MainTabView: View {
                 if let launch = router.multiViewLaunch {
                     MultiViewScreen(
                         seed: launch.seed,
+                        sportsEvents: launch.sportsEvents,
                         onClose: { router.multiViewLaunch = nil }
                     )
                     // A launch's own id, so a grid started from a channel is a

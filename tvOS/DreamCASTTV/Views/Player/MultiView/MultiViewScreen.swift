@@ -35,17 +35,27 @@ private struct MultiViewPickerTarget: Identifiable {
 private struct MultiViewPickerPresentation: ViewModifier {
     @Binding var target: MultiViewPickerTarget?
     let usedMediaIDs: Set<String>
+    let sportsEvents: [SportEvent]
     let playlistsInUse: (MultiViewSlot.ID) -> Set<UUID>
     let onPick: (PlayableMedia, MultiViewSlot.ID) -> Void
 
     func body(content: Content) -> some View {
         #if os(tvOS)
             content.fullScreenCover(item: $target) { target in
-                MultiViewChannelPickerTV(
-                    usedMediaIDs: usedMediaIDs,
-                    playlistsInUse: playlistsInUse(target.id),
-                    onPick: { onPick($0, target.id) }
-                )
+                if sportsEvents.isEmpty {
+                    MultiViewChannelPickerTV(
+                        usedMediaIDs: usedMediaIDs,
+                        playlistsInUse: playlistsInUse(target.id),
+                        onPick: { onPick($0, target.id) }
+                    )
+                } else {
+                    SportsZoneMultiViewPicker(
+                        events: sportsEvents,
+                        usedMediaIDs: usedMediaIDs,
+                        playlistsInUse: playlistsInUse(target.id),
+                        onPick: { onPick($0, target.id) }
+                    )
+                }
             }
         #else
             content.sheet(item: $target) { target in
@@ -142,13 +152,15 @@ struct MultiViewScreen: View {
     /// Dismisses the screen when it is hosted as an overlay (tvOS) rather than
     /// presented, where `dismiss` has nothing to act on.
     private let onClose: (() -> Void)?
+    private let sportsEvents: [SportEvent]
 
     /// - Parameters:
     ///   - seed: channels to start with. Empty tiles prompt for a channel, so
     ///     opening Multi-View cold is a valid entry.
     ///   - onClose: supplied by an overlay host; omitted when presented.
-    init(seed: [PlayableMedia] = [], onClose: (() -> Void)? = nil) {
+    init(seed: [PlayableMedia] = [], sportsEvents: [SportEvent] = [], onClose: (() -> Void)? = nil) {
         self.onClose = onClose
+        self.sportsEvents = sportsEvents
         let stored = UserDefaults.standard.integer(forKey: MultiViewLayout.storageKey)
         let fitting = MultiViewLayout.fitting(seed.count)
         let layout = MultiViewLayout(rawValue: max(stored, fitting.rawValue)) ?? fitting
@@ -252,6 +264,7 @@ struct MultiViewScreen: View {
             .modifier(MultiViewPickerPresentation(
                 target: $pickingSlot,
                 usedMediaIDs: session.usedMediaIDs,
+                sportsEvents: sportsEvents,
                 playlistsInUse: { session.playlistsInUse(excluding: $0) },
                 onPick: { media, slotID in
                     session.setMedia(media, in: slotID)

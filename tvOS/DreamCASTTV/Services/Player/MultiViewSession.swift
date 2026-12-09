@@ -279,6 +279,7 @@ struct MultiViewSlot: Identifiable, Hashable {
 struct MultiViewLaunch: Identifiable {
     let id = UUID()
     var seed: [PlayableMedia] = []
+    var sportsEvents: [SportEvent] = []
 }
 
 #if os(macOS)

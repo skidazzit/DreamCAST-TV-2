@@ -177,6 +177,8 @@ struct SportFrameHome: View {
     @AppStorage("sportFrameFollowedSportsV2") private var followedValue = "Soccer|Basketball|American Football"
     @AppStorage("sportFrameSportOrderV2") private var orderValue = "Soccer|Basketball|American Football|Tennis|Motorsport|Ice Hockey|Cricket"
     @AppStorage("sportFrameLeagueSelectionsV2") private var leagueValue = "{}"
+    @Environment(DeepLinkRouter.self) private var router
+    @State private var showingMultiViewPaywall = false
     @State private var page = 0
     @State private var dayOffset = 0
     @State private var selectedSport = "All Sports"
@@ -434,6 +436,7 @@ struct SportFrameHome: View {
             FullScreenPlayerView(media: media, adopting: sportsPlayback.handle)
                 .environment(sportsPlayback)
         }
+        .paywall(isPresented: $showingMultiViewPaywall, highlight: .multiView)
         .task { await catalog.refresh() }
         .task(id: "\(refreshRequest)|\(dayOffset)|\(followedValue)|\(selectedSport)|\(SportsDBAccess.apiKey)|\(page)|\(scenePhase == .active)") {
             guard page == 0, scenePhase == .active else { return }
@@ -518,11 +521,28 @@ struct SportFrameHome: View {
         }
 
         items.append(TVSidebarRailItem(
+            id: "multiview", title: Text("Multi-View"), icon: "rectangle.split.2x2"
+        ) {
+            openMultiView()
+        })
+        items.append(TVSidebarRailItem(
             id: "settings", title: Text("SportsZone Settings"), icon: "gearshape"
         ) {
             page = 1
         })
         return items
+    }
+
+    private func openMultiView() {
+        guard PremiumManager.shared.isPremium else {
+            showingMultiViewPaywall = true
+            return
+        }
+        let seed = activePlayback.miniMedia.map { [$0] } ?? []
+        let matches = visibleEvents.filter {
+            !SportsZoneScoreRefreshPolicy.isFinal(fixtures.score(for: $0).status)
+        }
+        router.multiViewLaunch = MultiViewLaunch(seed: seed, sportsEvents: matches)
     }
 
     private var hubSelectedRailID: String {

@@ -150,7 +150,7 @@
                         }
                     }
                 }
-                .buttonStyle(MultiViewPickerRowStyle(isSelected: source == .combined))
+                .buttonStyle(TVSelectionRowButtonStyle(isSelected: source == .combined))
                 .focused($focus, equals: .combined)
             }
             ForEach(playlists) { playlist in
@@ -170,7 +170,7 @@
                         }
                     }
                 }
-                .buttonStyle(MultiViewPickerRowStyle(isSelected: source == .playlist(playlist.id)))
+                .buttonStyle(TVSelectionRowButtonStyle(isSelected: source == .playlist(playlist.id)))
                 .focused($focus, equals: .playlist(playlist.id))
             }
         }
@@ -211,7 +211,7 @@
                     Spacer(minLength: 0)
                 }
             }
-            .buttonStyle(MultiViewPickerRowStyle(isSelected: section.id == selectedSectionID))
+            .buttonStyle(TVSelectionRowButtonStyle(isSelected: section.id == selectedSectionID))
             .focused($focus, equals: .section(section.id))
         }
 
@@ -242,7 +242,7 @@
                             }
                         }
                     }
-                    .buttonStyle(MultiViewPickerRowStyle(isSelected: false))
+                    .buttonStyle(TVSelectionRowButtonStyle(isSelected: false))
                     .focused($focus, equals: .channel(channel.id))
                     .overlay(alignment: .leading) {
                         TVFixedFocusIcon(
@@ -364,47 +364,5 @@
     }
 
     // MARK: - Row style
-
-    /// A full-width column row: white fill with black content under focus, a faint
-    /// persistent fill for the selected playlist / category, clear otherwise.
-    /// Mirrors the in-player channel browser's rows so the two read as one idiom.
-    private struct MultiViewPickerRowStyle: ButtonStyle {
-        var isSelected: Bool
-
-        func makeBody(configuration: Configuration) -> some View {
-            StyleBody(configuration: configuration, isSelected: isSelected)
-        }
-
-        struct StyleBody: View {
-            let configuration: ButtonStyleConfiguration
-            let isSelected: Bool
-            @Environment(\.isFocused) private var isFocused
-            @Environment(\.isEnabled) private var isEnabled
-
-            var body: some View {
-                configuration.label
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .opacity(isEnabled ? 1 : 0.45)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(fill, in: .rect(cornerRadius: 14))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 14)
-                            .strokeBorder(isFocused ? TVNeonTheme.iceBlue : .clear,
-                                          lineWidth: isFocused ? 2 : 0)
-                    }
-                    .focusEffectDisabled()
-                    .animation(.easeOut(duration: 0.16), value: isFocused)
-            }
-
-            private var fill: AnyShapeStyle {
-                if isFocused { return AnyShapeStyle(TVNeonTheme.selection) }
-                if isSelected { return AnyShapeStyle(TVNeonTheme.electricBlue.opacity(0.28)) }
-                return AnyShapeStyle(.clear)
-            }
-        }
-    }
 
 #endif
