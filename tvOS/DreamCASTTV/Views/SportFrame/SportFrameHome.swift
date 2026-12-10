@@ -102,13 +102,13 @@ private struct SportsHubMatchCard: View {
                     LinearGradient(colors: [.black.opacity(0.22), .black.opacity(0.49)],
                                    startPoint: .top, endPoint: .bottom)
                     HStack(spacing: 8) {
-                        TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 48)
+                        TVFixedFocusIcon(url: event.homeBadge, systemName: "shield", size: 80)
                         Text(centerLabel)
                             .font(.system(size: 23, weight: .bold).monospacedDigit())
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
                             .frame(maxWidth: .infinity)
-                        TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 48)
+                        TVFixedFocusIcon(url: event.awayBadge, systemName: "shield", size: 80)
                     }
                     .padding(.horizontal, 10)
                     .padding(.top, 12)
