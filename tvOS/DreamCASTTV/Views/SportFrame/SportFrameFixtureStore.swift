@@ -10,8 +10,8 @@ struct SportFrameScore: Equatable {
 
 /// Shared poll rules for the current SportsZone screens.
 enum SportsZoneScoreRefreshPolicy {
-    static let liveInterval: TimeInterval = 160
-    static let premiumInterval: TimeInterval = 160
+    static let liveInterval: TimeInterval = 60
+    static let premiumInterval: TimeInterval = 60
     static let upcomingInterval: TimeInterval = 5 * 60
 
     static func matchStatus(_ status: String?, progress: String?) -> String? {
@@ -77,6 +77,54 @@ enum SportsDBAccess {
     static func remove(account: String = keychainAccount) { SecItemDelete(keyQuery(account) as CFDictionary) }
 }
 
+/// Read-only master API. Never attach a provider credential to these URLs.
+enum SportsZoneMasterAPI {
+    static let base = "https://dreamcast-tv-sports-api.skiblaq.workers.dev"
+
+    static func url(_ path: String, date: String? = nil) -> URL {
+        var parts = URLComponents(string: base + path)!
+        if let date { parts.queryItems = [URLQueryItem(name: "date", value: date)] }
+        return parts.url!
+    }
+
+    static func data(_ path: String, date: String? = nil) async throws -> Data {
+        var request = URLRequest(url: url(path, date: date))
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return data
+    }
+
+    /// Include all UTC dates intersecting the selected local day and its next day.
+    static func dates(for date: Date, includeTomorrow: Bool, calendar: Calendar = .current, now: Date = .now) -> [String] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let start = calendar.startOfDay(for: date)
+        guard let end = calendar.date(byAdding: .day, value: includeTomorrow ? 2 : 1, to: start) else { return [] }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        let lower = utc.date(byAdding: .day, value: -2, to: utc.startOfDay(for: now))!
+        let upper = utc.date(byAdding: .day, value: 7, to: utc.startOfDay(for: now))!
+        var day = utc.startOfDay(for: start)
+        var dates: [String] = []
+        while day < end {
+            if day >= lower && day <= upper { dates.append(formatter.string(from: day)) }
+            day = utc.date(byAdding: .day, value: 1, to: day)!
+        }
+        return dates
+    }
+
+    static func fixtures(date: String) async throws -> [SportEvent] {
+        let payload = try JSONDecoder().decode(DayResponse.self, from: await data("/v1/events", date: date))
+        guard let events = payload.events else { throw URLError(.cannotParseResponse) }
+        return events
+    }
+}
+
 @MainActor
 final class FixtureStore: ObservableObject {
     @Published private(set) var events: [SportEvent] = []
@@ -94,54 +142,44 @@ final class FixtureStore: ObservableObject {
         if !quietly { loading = true; error = nil }
         defer { if !quietly { loading = false } }
         guard !sports.isEmpty else { events = []; eventSports = [:]; nextDayEvents = []; nextDaySports = [:]; return }
-        let day = DateFormatter()
-        day.dateFormat = "yyyy-MM-dd"
-        day.timeZone = .current
         let calendar = Calendar.current
+        let isToday = calendar.isDateInToday(date)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: date) ?? date.addingTimeInterval(86_400)
+        let dates = SportsZoneMasterAPI.dates(for: date, includeTomorrow: isToday)
+        let followed = Set(sports.map { $0.lowercased() })
         var results: [SportEvent] = []
         var sportMap: [String: String] = [:]
         var upcoming: [SportEvent] = []
         var upcomingSports: [String: String] = [:]
-        var failures = 0
-        for sport in sports {
-            if Task.isCancelled { return }
-            // UTC kickoff times can land on the following calendar day.
-            // Fetch both API dates and sort them into the viewer's local day.
-            for requestDate in [date, tomorrow] {
+        guard !dates.isEmpty else {
+            if !quietly { error = "This date is outside the shared sports schedule." }
+            return
+        }
+        do {
+            for requestDate in dates {
                 if Task.isCancelled { return }
-                var parts = URLComponents(string: "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/eventsday.php")!
-                parts.queryItems = [URLQueryItem(name: "d", value: day.string(from: requestDate)),
-                                    URLQueryItem(name: "s", value: sport)]
-                guard let url = parts.url else { failures += 1; continue }
-                do {
-                    let (data, response) = try await URLSession.shared.data(from: url)
-                    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-                    let dayEvents = try JSONDecoder().decode(DayResponse.self, from: data).events ?? []
-                    for event in dayEvents {
-                        if isOnLocalDay(event, date: date, calendar: calendar) {
-                            sportMap[event.idEvent] = sport
-                            results.append(event)
-                        } else if calendar.isDateInToday(date) && isOnLocalDay(event, date: tomorrow, calendar: calendar) {
-                            upcomingSports[event.idEvent] = sport
-                            upcoming.append(event)
-                        }
+                for event in try await SportsZoneMasterAPI.fixtures(date: requestDate) {
+                    guard let sport = event.strSport, followed.contains(sport.lowercased()) else { continue }
+                    if isOnLocalDay(event, date: date, calendar: calendar) {
+                        sportMap[event.idEvent] = sport
+                        results.append(event)
+                    } else if isToday && isOnLocalDay(event, date: tomorrow, calendar: calendar) {
+                        upcomingSports[event.idEvent] = sport
+                        upcoming.append(event)
                     }
-                } catch {
-                    failures += 1
                 }
             }
+        } catch {
+            if !quietly && !Task.isCancelled { self.error = "Could not load shared sports schedules. Last saved data is retained." }
+            return
         }
         if Task.isCancelled { return }
-        // One event may appear under multiple sport labels. Keep its first copy.
         var ids = Set<String>()
         let fetched = results.filter { ids.insert($0.idEvent).inserted }
-        if quietly && failures == sports.count * 2 { return }
         loadedDate = date
-        lastScheduleUpdate = failures < sports.count * 2 ? Date() : nil
+        lastScheduleUpdate = Date()
         if eventFingerprint(events) != eventFingerprint(fetched) { events = fetched }
         if eventSports != sportMap { eventSports = sportMap }
-        if !quietly && failures > 0 { error = failures == sports.count * 2 ? "Could not load sports schedules." : nil }
         var upcomingIDs = Set<String>()
         let nextEvents = calendar.isDateInToday(date) ? upcoming.filter { upcomingIDs.insert($0.idEvent).inserted } : []
         let nextSports = calendar.isDateInToday(date) ? upcomingSports : [:]
@@ -153,7 +191,7 @@ final class FixtureStore: ObservableObject {
         let schedule = scoreUpdates[event.idEvent]
         let live = liveScores[event.idEvent]
         let fixture = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore,
-                                     status: SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress))
+                                     status: event.dreamcastStatus == "awaiting_confirmation" ? "AWAITING_CONFIRMATION" : SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress))
         // A confirmed result takes precedence when feeds update at different times.
         if let result = [live, schedule, fixture].compactMap({ $0 }).first(where: { SportsZoneScoreRefreshPolicy.isFinal($0.status) }) {
             return SportFrameScore(home: result.home ?? live?.home ?? schedule?.home ?? fixture.home,
@@ -162,7 +200,7 @@ final class FixtureStore: ObservableObject {
         }
         return SportFrameScore(home: live?.home ?? schedule?.home ?? event.intHomeScore,
                                away: live?.away ?? schedule?.away ?? event.intAwayScore,
-                               status: live?.status ?? schedule?.status ?? event.strStatus)
+                               status: live?.status ?? schedule?.status ?? fixture.status)
     }
 
     func isLive(_ event: SportEvent) -> Bool {
@@ -172,7 +210,7 @@ final class FixtureStore: ObservableObject {
         let status = (score(for: event).status ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let livePeriods: Set<String> = ["1H", "2H", "HT", "ET", "Q1", "Q2", "Q3", "Q4", "OT", "P1", "P2", "P3"]
-        return status == "LIVE" || status == "IN PLAY" || status.hasPrefix("LIVE ") || livePeriods.contains(status)
+        return status == "LIVE" || status == "IN PLAY" || status.hasPrefix("LIVE ") || livePeriods.contains(status) || status.range(of: #"^IN[0-9]+$"#, options: .regularExpression) != nil
     }
 
     /// A single visible SportsZone page owns this loop. SwiftUI cancels it
@@ -183,119 +221,69 @@ final class FixtureStore: ObservableObject {
         await fetch(sports: sports, date: date)
         guard !Task.isCancelled, !sports.isEmpty else { return }
         let isToday = Calendar.current.isDateInToday(date)
-        if isToday && SportsDBAccess.hasPremiumKey {
-            await refreshLiveScores()
-        }
-        guard !Task.isCancelled else { return }
-
+        if isToday { await refreshLiveScores() }
         var lastSchedule = Date()
         var lastLive = Date()
-        var lastPremium = Date()
-        var verifiedFinalIDs = Set(events.filter {
-            SportsZoneScoreRefreshPolicy.isFinal(score(for: $0).status)
-        }.map(\.idEvent))
-
         while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(5))
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
             guard !Task.isCancelled else { return }
             let now = Date()
-            let scheduleDue = SportsZoneScoreRefreshPolicy.isDue(
-                since: lastSchedule, interval: SportsZoneScoreRefreshPolicy.upcomingInterval, now: now
-            )
-            let liveDue = isToday && events.contains(where: { isLive($0) })
-                && SportsZoneScoreRefreshPolicy.isDue(
-                    since: lastLive, interval: SportsZoneScoreRefreshPolicy.liveInterval, now: now
-                )
-            let premiumDue = isToday && SportsDBAccess.hasPremiumKey
-                && SportsZoneScoreRefreshPolicy.isDue(
-                    since: lastPremium, interval: SportsZoneScoreRefreshPolicy.premiumInterval, now: now
-                )
-
-            if scheduleDue {
+            if SportsZoneScoreRefreshPolicy.isDue(since: lastSchedule, interval: SportsZoneScoreRefreshPolicy.upcomingInterval, now: now) {
                 await fetch(sports: sports, date: date, quietly: true)
                 lastSchedule = now
             }
             guard !Task.isCancelled else { return }
-            if liveDue && !scheduleDue {
-                await refreshScores(sports: sports, date: date)
-            }
-            if liveDue { lastLive = now }
-            guard !Task.isCancelled else { return }
-            if premiumDue {
+            if isToday && SportsZoneScoreRefreshPolicy.isDue(since: lastLive, interval: SportsZoneScoreRefreshPolicy.liveInterval, now: now) {
                 await refreshLiveScores()
-                lastPremium = now
-            }
-            guard !Task.isCancelled else { return }
-
-            // A live match that becomes FINAL gets exactly one last V1 score
-            // check. Never keep polling that finished match every cycle.
-            let finalIDs = Set(events.filter {
-                SportsZoneScoreRefreshPolicy.isFinal(score(for: $0).status)
-            }.map(\.idEvent))
-            // Verify a new final once, even if the API skipped directly
-            // from Scheduled to Final between the five-minute polls.
-            let newlyFinal = finalIDs.subtracting(verifiedFinalIDs)
-            if !newlyFinal.isEmpty {
-                verifiedFinalIDs.formUnion(newlyFinal)
-                await refreshScores(sports: sports, date: date)
-                guard !Task.isCancelled else { return }
+                lastLive = now
             }
         }
     }
 
-    // Refresh scores without changing the event list, card IDs, or loading state.
+    // Retain this entry point for callers outside the main polling loop.
     func refreshScores(sports: [String], date: Date) async {
         guard !sports.isEmpty else { return }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.timeZone = .current
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: date) ?? date.addingTimeInterval(86_400)
         var updates: [String: SportFrameScore] = [:]
-        for sport in sports {
-            for requestDate in [date, tomorrow] {
-                if Task.isCancelled { return }
-                var parts = URLComponents(string: "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/eventsday.php")!
-                parts.queryItems = [URLQueryItem(name: "d", value: formatter.string(from: requestDate)),
-                                    URLQueryItem(name: "s", value: sport)]
-                guard let url = parts.url else { continue }
-                do {
-                    let (data, response) = try await URLSession.shared.data(from: url)
-                    guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
-                    for event in try JSONDecoder().decode(DayResponse.self, from: data).events ?? [] {
-                        updates[event.idEvent] = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore, status: SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress))
-                    }
-                } catch { continue }
+        do {
+            for day in SportsZoneMasterAPI.dates(for: date, includeTomorrow: false) {
+                for event in try await SportsZoneMasterAPI.fixtures(date: day) {
+                    updates[event.idEvent] = SportFrameScore(home: event.intHomeScore, away: event.intAwayScore,
+                        status: event.dreamcastStatus == "awaiting_confirmation" ? "AWAITING_CONFIRMATION" : SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress))
+                }
             }
-        }
+        } catch { return }
         if !Task.isCancelled && !updates.isEmpty && updates != scoreUpdates { scoreUpdates = updates }
     }
 
-    // Premium V2 is polled every 160 seconds by the SportsZone page loop.
     func refreshLiveScores() async {
-        guard SportsDBAccess.hasPremiumKey,
-              let url = URL(string: "https://www.thesportsdb.com/api/v2/json/livescore/all") else { return }
-        var request = URLRequest(url: url)
-        request.setValue(SportsDBAccess.apiKey, forHTTPHeaderField: "X_API_KEY")
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-            let rows = payload.values.compactMap { $0 as? [[String: Any]] }.first ?? []
+            let data = try await SportsZoneMasterAPI.data("/v1/live")
+            guard let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let rows = payload["events"] as? [[String: Any]],
+                  let pending = payload["awaitingConfirmation"] as? [[String: Any]],
+                  let completed = payload["recentResults"] as? [[String: Any]] else { return }
             var scores: [String: SportFrameScore] = [:]
-            for row in rows {
-                let eventID = (row["idEvent"] as? String) ?? (row["idEvent"] as? Int).map { String($0) }
-                guard let eventID else { continue }
-                func field(_ key: String) -> String? {
-                    if let value = row[key] as? String { return value }
-                    if let value = row[key] as? NSNumber { return value.stringValue }
-                    return nil
+            let stale = payload["stale"] as? Bool == true
+            for (group, uncertain) in [(rows, stale), (pending, true), (completed, false)] {
+                for row in group {
+                    func field(_ key: String) -> String? {
+                        if let value = row[key] as? String { return value }
+                        if let value = row[key] as? NSNumber { return value.stringValue }
+                        return nil
+                    }
+                    guard let eventID = field("idEvent") else { continue }
+                    let status = uncertain ? "AWAITING_CONFIRMATION" : SportsZoneScoreRefreshPolicy.matchStatus(field("strStatus"), progress: field("strProgress"))
+                    scores[eventID] = SportFrameScore(home: field("intHomeScore"), away: field("intAwayScore"), status: status)
                 }
-                scores[eventID] = SportFrameScore(home: field("intHomeScore"), away: field("intAwayScore"), status: SportsZoneScoreRefreshPolicy.matchStatus(field("strStatus"), progress: field("strProgress")))
             }
             guard !Task.isCancelled else { return }
+            // Preserve confirmed results even if the rolling master window drops them.
+            for (id, old) in liveScores where scores[id] == nil && SportsZoneScoreRefreshPolicy.isFinal(old.status) {
+                scores[id] = old
+            }
             if scores != liveScores { liveScores = scores }
         } catch {
-            // Keep the last known values during a temporary network failure.
+            // Preserve the last known values during a temporary network failure.
         }
     }
 
@@ -312,7 +300,7 @@ final class FixtureStore: ObservableObject {
 
     private func eventFingerprint(_ events: [SportEvent]) -> [String] {
         events.map {
-            "\($0.idEvent)|\($0.strStatus ?? "")|\($0.strProgress ?? "")|\($0.intHomeScore ?? "")|\($0.intAwayScore ?? "")|\($0.strTimestamp ?? "")"
+            "\($0.idEvent)|\($0.strStatus ?? "")|\($0.strProgress ?? "")|\($0.intHomeScore ?? "")|\($0.intAwayScore ?? "")|\($0.strTimestamp ?? "")|\($0.dreamcastStatus ?? "")"
         }
     }
 }
