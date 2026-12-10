@@ -134,6 +134,7 @@ internal fun SportsHighlightsPanel(
     val linkedVideo = remember(event.videoUrl) {
         event.videoUrl?.let(::youtubeHighlightId)?.let { HighlightVideo(it, event.name) }
     }
+    var sharedVideos by remember(event.id) { mutableStateOf(emptyList<HighlightVideo>()) }
     var videos by remember(query, keyValue) { mutableStateOf(emptyList<HighlightVideo>()) }
     var error by remember(query, keyValue) { mutableStateOf(false) }
     var searching by remember(query, keyValue) { mutableStateOf(true) }
@@ -151,6 +152,18 @@ internal fun SportsHighlightsPanel(
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(event.id, retry) {
+        try {
+            sharedVideos = SportsSchedule().highlights(event).mapNotNull { url ->
+                youtubeHighlightId(url)?.let { HighlightVideo(it, event.name) }
+            }
+        } catch (_: IOException) {
+            // Keep the linked clip and existing YouTube search fallback.
+        } catch (_: JSONException) {
+            // Keep the linked clip and existing YouTube search fallback.
+        }
     }
 
     LaunchedEffect(query, keyValue, retry) {
@@ -202,10 +215,10 @@ internal fun SportsHighlightsPanel(
                 TvActionButton(onClick = { editKey = true }) { Text(stringResource(R.string.sports_youtube_key)) }
                 if (error) TvActionButton(onClick = { retry++ }) { Text(stringResource(R.string.sports_retry)) }
             }
-            val results = (listOfNotNull(linkedVideo) + videos).distinctBy { it.id }
+            val results = (listOfNotNull(linkedVideo) + sharedVideos + videos).distinctBy { it.id }
             val status = when {
                 searching -> R.string.sports_highlights_loading
-                sharedUnavailable -> R.string.sports_youtube_key_needed
+                sharedUnavailable && results.isEmpty() -> R.string.sports_youtube_key_needed
                 error -> R.string.sports_highlights_search_failed
                 results.isEmpty() -> R.string.sports_highlights_empty
                 else -> null

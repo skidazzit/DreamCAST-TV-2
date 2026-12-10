@@ -6,7 +6,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -37,6 +36,7 @@ internal data class SportsEvent(
     val phase: SportsPhase
         get() = when (status.trim().uppercase(Locale.ROOT)) {
             in finalStatuses -> SportsPhase.Finished
+            "AWAITING_CONFIRMATION" -> SportsPhase.AwaitingUpdate
             in liveStatuses -> SportsPhase.Live
             in scheduledStatuses -> if (kickoffPassed) SportsPhase.AwaitingUpdate else SportsPhase.Upcoming
             else -> SportsPhase.Other
@@ -65,19 +65,18 @@ private val scheduledStatuses = setOf("NS", "NOT STARTED", "SCHEDULED", "UPCOMIN
 
 internal data class SportsBroadcaster(val name: String, val logoUrl: String?)
 
-internal class SportsSchedule(private val personalKey: String? = null) {
-    private val proxyUrl = BuildConfig.SPORTSDB_PROXY_URL
-    val hasPersonalKey: Boolean get() = personalKey != null
-    val usesPremium: Boolean get() = hasPersonalKey || proxyUrl.isNotEmpty()
+/** All sports requests read shared snapshots. No provider key or refresh command is sent. */
+internal class SportsSchedule {
+    private data class ScheduleCache(val rows: List<SportsEvent>, val loaded: Instant)
+    private val schedules = mutableMapOf<LocalDate, ScheduleCache>()
 
     suspend fun sports(): List<String> =
-        rows("all_sports.php", "sports").map { it.field("strSport") }.filter(String::isNotBlank).distinct().sorted()
+        rows("/v1/sports", "sports").map { it.field("strSport") }.filter(String::isNotBlank).distinct().sorted()
 
-    suspend fun testConnection(): Boolean =
-        if (usesPremium) rows("all/sports", key = null, v2 = true).isNotEmpty() else sports().isNotEmpty()
+    suspend fun testConnection(): Boolean = masterPayload("/health").optBoolean("ready", false)
 
     suspend fun leagues(): Map<String, Set<String>> =
-        rows("all_leagues.php", "leagues")
+        rows("/v1/leagues", "leagues")
             .map { it.field("strSport") to it.field("strLeague") }
             .filter { (sport, league) -> sport.isNotBlank() && league.isNotBlank() }
             .groupBy({ it.first }, { it.second })
@@ -88,57 +87,74 @@ internal class SportsSchedule(private val personalKey: String? = null) {
         zone: ZoneId = ZoneId.systemDefault(),
         forceLiveRefresh: Boolean = false
     ): List<SportsEvent> {
-        val fixtures = mutableListOf<SportsEvent>()
-        for (utcDate in sportsScheduleUtcDates(date, zone)) {
-            fixtures += utcEvents(utcDate).filter { it.fallsOn(date, zone) }
-        }
         val today = LocalDate.now(zone)
-        val updates = if (usesPremium && (forceLiveRefresh || date in today.minusDays(1)..today && fixtures.isNotEmpty())) {
-            liveUpdates(forceLiveRefresh)
-        } else {
-            emptyMap()
+        val utcToday = LocalDate.now(ZoneOffset.UTC)
+        val fixtures = mutableListOf<SportsEvent>()
+        val dates = sportsScheduleUtcDates(date, zone)
+            .filter { it in utcToday.minusDays(2)..utcToday.plusDays(7) }
+        if (dates.isEmpty()) return emptyList()
+        for (utcDate in dates) {
+            val cached = schedules[utcDate]
+            val fresh = cached != null && cached.loaded.plusSeconds(300) > Instant.now()
+            val day = if (!forceLiveRefresh && fresh) {
+                cached!!.rows
+            } else {
+                utcEvents(utcDate).also { schedules[utcDate] = ScheduleCache(it, Instant.now()) }
+            }
+            fixtures += day.filter { it.fallsOn(date, zone) }
         }
+        schedules.keys.retainAll((utcToday.minusDays(2)..utcToday.plusDays(7)).let { range ->
+            schedules.keys.filter { it in range }.toSet()
+        })
+        val updates = if (date in today.minusDays(1)..today) liveUpdates() else emptyMap()
         return fixtures.groupBy { it.id }.values.map { group ->
             val fixture = group.firstOrNull { it.final } ?: group.first()
             fixture.withLiveUpdate(updates[fixture.id])
         }.sortedWith(compareBy({ it.kickoffInstant() == null }, { it.kickoffInstant() }, { it.name }))
     }
 
-    private suspend fun liveUpdates(forceRefresh: Boolean): Map<String, SportsLiveUpdate> {
-        val liveRows = try {
-            rows("livescore/all", "livescore", v2 = true, forceRefresh = forceRefresh)
-        } catch (error: java.io.IOException) {
-            if (forceRefresh) throw error
-            return emptyMap()
-        } catch (error: org.json.JSONException) {
-            if (forceRefresh) throw error
-            return emptyMap()
+    private suspend fun liveUpdates(): Map<String, SportsLiveUpdate> {
+        val payload = masterPayload("/v1/live")
+        val stale = payload.optBoolean("stale", false)
+        val updates = mutableMapOf<String, SportsLiveUpdate>()
+        for ((key, uncertain) in listOf("events" to stale, "awaitingConfirmation" to true, "recentResults" to false)) {
+            for (row in payload.records(key)) {
+                val id = row.field("idEvent").takeIf { it.isNotBlank() } ?: continue
+                val status = if (uncertain || row.field("dreamcastStatus") == "awaiting_confirmation") {
+                    "AWAITING_CONFIRMATION"
+                } else {
+                    explicitSharedStatus(row.field("strStatus"), row.field("strProgress"))
+                }
+                val previous = updates[id]
+                if (previous?.status in finalStatuses && status !in finalStatuses) continue
+                updates[id] = SportsLiveUpdate(status, row.field("intHomeScore"), row.field("intAwayScore"))
+            }
         }
-        return liveRows.mapNotNull { row ->
-            val id = row.field("idEvent").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val status = confirmedSportsStatus(row.field("strStatus"), row.field("strProgress"))
-                ?: return@mapNotNull null
-            id to SportsLiveUpdate(status, row.field("intHomeScore"), row.field("intAwayScore"))
-        }.toMap()
+        return updates
     }
 
-    private suspend fun utcEvents(date: LocalDate): List<SportsEvent> =
-        rows("eventsday.php?d=$date", "events").mapNotNull { row ->
+    private suspend fun utcEvents(date: LocalDate): List<SportsEvent> {
+        val payload = masterPayload("/v1/events?date=$date")
+        return payload.records("events").mapNotNull { row ->
             val id = row.field("idEvent")
-            val name = row.field("strEvent")
+            val home = row.field("strHomeTeam")
+            val away = row.field("strAwayTeam")
+            val name = row.field("strEvent").ifBlank { listOf(home, away).filter(String::isNotBlank).joinToString(" vs ") }
             if (id.isBlank() || name.isBlank()) return@mapNotNull null
+            val status = explicitSharedStatus(row.field("strStatus"), row.field("strProgress"))
             SportsEvent(
                 id = id,
                 name = name,
                 sport = row.field("strSport"),
                 league = row.field("strLeague"),
                 date = row.field("dateEvent").ifBlank { date.toString() },
-                time = row.field("strTime"),
-                status = row.field("strStatus"),
+                time = row.field("strTime").ifBlank { row.field("strEventTime") },
+                status = if (row.field("dreamcastStatus") == "awaiting_confirmation" ||
+                    (payload.optBoolean("stale", false) && status in liveStatuses)) "AWAITING_CONFIRMATION" else status,
                 homeScore = row.field("intHomeScore"),
                 awayScore = row.field("intAwayScore"),
-                homeTeam = row.field("strHomeTeam"),
-                awayTeam = row.field("strAwayTeam"),
+                homeTeam = home,
+                awayTeam = away,
                 homeBadge = row.artwork("strHomeTeamBadge"),
                 awayBadge = row.artwork("strAwayTeamBadge"),
                 leagueBadge = row.artwork("strLeagueBadge"),
@@ -146,56 +162,81 @@ internal class SportsSchedule(private val personalKey: String? = null) {
                 videoUrl = row.field("strVideo").takeIf(String::isNotBlank)
             )
         }
-
-    suspend fun broadcasters(eventId: String): List<SportsBroadcaster> {
-        val id = URLEncoder.encode(eventId, Charsets.UTF_8.name())
-        return rows("lookuptv.php?id=$id", "tvevent").mapNotNull { row ->
-            val name = row.field("strChannel").takeIf(String::isNotBlank) ?: return@mapNotNull null
-            SportsBroadcaster(name, httpPlaylistUri(row.field("strLogo"))?.toASCIIString())
-        }.distinctBy { networkTokens(it.name) }
     }
 
-    private suspend fun rows(
-        request: String,
-        key: String?,
-        v2: Boolean = false,
-        forceRefresh: Boolean = false
-    ): List<JSONObject> =
-        withContext(Dispatchers.IO) {
-            val baseUrl = when {
-                personalKey != null && v2 -> "https://www.thesportsdb.com/api/v2/json"
-                personalKey != null -> "https://www.thesportsdb.com/api/v1/json/$personalKey"
-                else -> proxyUrl.ifEmpty { "https://www.thesportsdb.com/api/v1/json/123" }
-            }
-            val connection = URL("$baseUrl/$request").openConnection() as HttpURLConnection
+    suspend fun broadcasters(eventId: String): List<SportsBroadcaster> {
+        val today = LocalDate.now(ZoneOffset.UTC)
+        val results = mutableListOf<SportsBroadcaster>()
+        var successful = false
+        var error: Exception? = null
+        for (date in listOf(today, today.plusDays(1))) {
             try {
-                connection.instanceFollowRedirects = false
-                if (personalKey != null && v2) connection.setRequestProperty("X-API-KEY", personalKey)
-                connection.useCaches = false
-                if (forceRefresh) {
-                    connection.setRequestProperty("Cache-Control", "no-cache")
-                    if (personalKey == null) connection.setRequestProperty("X-DreamCAST-Refresh", "live-scores")
+                val payload = masterPayload("/v1/broadcasts?date=$date")
+                for (row in payload.records("tvevents")) {
+                    if (row.field("idEvent") != eventId) continue
+                    val name = listOf("strChannel", "strTVStation", "strTVChannel")
+                        .map { row.field(it) }.firstOrNull { it.isNotBlank() } ?: continue
+                    results += SportsBroadcaster(name, row.artwork("strLogo"))
                 }
-                connection.connectTimeout = 8_000
-                connection.readTimeout = 8_000
-                val status = connection.responseCode
-                if (status != HttpURLConnection.HTTP_OK) throw SportsDbHttpException(status)
-                val payload = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-                // The Premium endpoint's top-level array can use a different name from v1.
-                val lists = if (key == null) {
-                    payload.keys().asSequence().mapNotNull { payload.optJSONArray(it) }.toList()
-                } else {
-                    listOf(payload.optJSONArray(key) ?: if (payload.has(key) && payload.isNull(key)) {
-                        JSONArray()
-                    } else {
-                        throw org.json.JSONException("Unexpected sports response")
-                    })
-                }
-                lists.flatMap { list -> List(list.length()) { list.optJSONObject(it) }.filterNotNull() }
-            } finally {
-                connection.disconnect()
+                successful = true
+            } catch (failure: java.io.IOException) {
+                error = failure
+            } catch (failure: org.json.JSONException) {
+                error = failure
             }
         }
+        if (!successful) throw error ?: java.io.IOException("Shared broadcast listings unavailable")
+        return results.distinctBy { networkTokens(it.name) }
+    }
+
+    /** Exact event-ID matching; callers keep their existing YouTube search fallback. */
+    suspend fun highlights(event: SportsEvent): List<String> {
+        val date = runCatching { LocalDate.parse(event.date) }.getOrNull() ?: return emptyList()
+        val today = LocalDate.now(ZoneOffset.UTC)
+        if (date !in today.minusDays(1)..today) return emptyList()
+        return rows("/v1/highlights?date=$date", "events")
+            .filter { it.field("idEvent") == event.id }
+            .mapNotNull { row ->
+                listOf("strVideo", "strYoutube", "strURL").map { row.field(it) }
+                    .firstOrNull { it.isNotBlank() }
+            }.distinct()
+    }
+
+    private suspend fun rows(path: String, key: String): List<JSONObject> =
+        masterPayload(path).records(key)
+
+    private suspend fun masterPayload(path: String): JSONObject = withContext(Dispatchers.IO) {
+        val connection = URL("https://dreamcast-tv-sports-api.skiblaq.workers.dev$path").openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.connectTimeout = 8_000
+            connection.readTimeout = 12_000
+            val status = connection.responseCode
+            if (status != HttpURLConnection.HTTP_OK) throw SportsDbHttpException(status)
+            connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
+private fun JSONObject.records(key: String): List<JSONObject> {
+    val array = optJSONArray(key) ?: throw org.json.JSONException("Unexpected shared sports response")
+    return List(array.length()) { array.optJSONObject(it) }.filterNotNull()
+}
+
+/** Require explicit provider status, never infer a live match from a clock or score. */
+internal fun explicitSharedStatus(status: String, progress: String): String {
+    val state = status.trim().uppercase(Locale.ROOT)
+    val period = progress.trim().uppercase(Locale.ROOT)
+    return when {
+        state in finalStatuses || period in finalStatuses -> "FT"
+        state == "AWAITING_CONFIRMATION" -> state
+        state in liveStatuses -> state
+        (state.isEmpty() || state in scheduledStatuses) && period in liveStatuses -> period
+        else -> state
+    }
 }
 
 internal fun sportsScheduleUtcDates(date: LocalDate, zone: ZoneId): List<LocalDate> {

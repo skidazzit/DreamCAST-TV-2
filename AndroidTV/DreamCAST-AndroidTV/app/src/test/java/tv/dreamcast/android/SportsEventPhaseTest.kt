@@ -70,6 +70,17 @@ class SportsEventPhaseTest {
     }
 
     @Test
+    fun sharedFeedRequiresExplicitStatusAndRetainsUnconfirmedMatches() {
+        assertEquals("NS", explicitSharedStatus("NS", "32'"))
+        assertEquals("Q2", explicitSharedStatus("NS", "Q2"))
+        assertEquals("FT", explicitSharedStatus("LIVE", "FT"))
+        assertEquals("AWAITING_CONFIRMATION", explicitSharedStatus("AWAITING_CONFIRMATION", "Q2"))
+        val event = SportsEvent("1", "Home vs Away", "Basketball", "NBA", "2026-11-30", "20:00:00", "AWAITING_CONFIRMATION", "42", "39")
+        assertEquals(SportsPhase.AwaitingUpdate, event.phase)
+        assertFalse(event.final)
+    }
+
+    @Test
     fun liveScoresOverrideTheScheduleWithoutRegressingFinishedMatches() {
         val scheduled = SportsEvent("1", "Home vs Away", "Basketball", "NBA", "2026-11-30", "20:00:00", "NS", "", "")
         assertEquals("LIVE", confirmedSportsStatus("", "12:34 - 2nd"))

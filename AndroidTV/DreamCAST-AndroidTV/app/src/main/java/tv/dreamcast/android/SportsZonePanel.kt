@@ -63,8 +63,7 @@ internal fun SportsZonePanel(
     var retry by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val preferences = remember(context) { SportsZonePreferences(context) }
-    val personalApiKey by preferences.personalApiKey.collectAsState(initial = null)
-    val api = remember(personalApiKey) { SportsSchedule(personalApiKey) }
+    val api = remember { SportsSchedule() }
     var manualRefreshPending by remember(date, api) { mutableStateOf(false) }
     val settings by preferences.settings.collectAsState(initial = SportsZoneSettings())
     var settingsOpen by remember { mutableStateOf(false) }
@@ -110,7 +109,7 @@ internal fun SportsZonePanel(
                 } finally {
                     refreshing = false
                 }
-                delay(if (!feedFailed && date == LocalDate.now()) 60_000L else 300_000L)
+                delay(if (date == LocalDate.now()) 60_000L else 300_000L)
             }
         }
     }

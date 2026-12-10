@@ -58,68 +58,6 @@ internal fun SportsZoneSettingsPanel(
     var leagueCatalog by remember { mutableStateOf<Map<String, Set<String>>?>(null) }
     var leaguesFailed by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
-    var editKey by remember { mutableStateOf(false) }
-    var keyInput by remember { mutableStateOf("") }
-    var savingKey by remember { mutableStateOf(false) }
-    val handleBack = LocalAppBack.current
-
-    fun saveKey(value: String?) {
-        if (savingKey) return
-        savingKey = true
-        scope.launch {
-            try {
-                preferences.savePersonalApiKey(value)
-                keyInput = ""
-                editKey = false
-                saveFailed = false
-                check++
-            } catch (_: IOException) {
-                saveFailed = true
-            } catch (_: GeneralSecurityException) {
-                saveFailed = true
-            } catch (_: ProviderException) {
-                saveFailed = true
-            } finally {
-                savingKey = false
-            }
-        }
-    }
-
-    if (editKey) {
-        val close = {
-            keyInput = ""
-            editKey = false
-        }
-        AlertDialog(
-            onDismissRequest = { if (!savingKey) handleBack(close) },
-            title = {
-                DialogCenterShortcut()
-                Text(stringResource(R.string.sports_api_personal_key))
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.sports_api_personal_detail))
-                    OutlinedTextField(
-                        value = keyInput,
-                        onValueChange = { keyInput = it },
-                        modifier = Modifier.fillMaxWidth().tvControlFocus(),
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.sports_api_personal_key)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
-                    )
-                    if (saveFailed) Text(stringResource(R.string.sports_save_failed))
-                }
-            },
-            dismissButton = { TvActionButton(onClick = close, enabled = !savingKey) { Text(stringResource(R.string.clock_cancel)) } },
-            confirmButton = {
-                TvActionButton(onClick = { saveKey(keyInput) }, enabled = !savingKey && validSportsApiKey(keyInput)) {
-                    Text(stringResource(R.string.sports_api_save_key))
-                }
-            }
-        )
-    }
-
     fun persist(change: suspend () -> Unit) {
         scope.launch {
             try {
@@ -137,7 +75,7 @@ internal fun SportsZoneSettingsPanel(
             if (api.testConnection()) R.string.sports_api_connected else R.string.sports_api_unexpected
         } catch (failure: SportsDbHttpException) {
             when (failure.status) {
-                401, 403 -> if (api.hasPersonalKey) R.string.sports_api_invalid_key else R.string.sports_api_unavailable
+                401, 403 -> R.string.sports_api_unavailable
                 429 -> R.string.sports_api_rate_limited
                 else -> R.string.sports_api_unavailable
             }
@@ -173,24 +111,9 @@ internal fun SportsZoneSettingsPanel(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            val tier = when {
-                api.hasPersonalKey -> R.string.sports_api_personal_tier
-                api.usesPremium -> R.string.sports_api_premium
-                else -> R.string.sports_api_free
-            }
-            SportsConnectionCard(tier, connection, date, refreshStatus, refreshing, onRefresh) { check++ }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TvActionButton(onClick = {
-                    saveFailed = false
-                    keyInput = ""
-                    editKey = true
-                }, enabled = !savingKey) { Text(stringResource(R.string.sports_api_personal_key)) }
-                if (api.hasPersonalKey) {
-                    TvActionButton(onClick = { saveKey(null) }, enabled = !savingKey) {
-                        Text(stringResource(R.string.sports_api_remove_key))
-                    }
-                }
-            }
+            SportsConnectionCard(R.string.sports_api_shared, connection, date, refreshStatus, refreshing, onRefresh) { check++ }
+            Text(stringResource(R.string.sports_api_shared_detail), color = TextGrey, fontSize = 12.sp)
+
         }
         item {
             SportsSettingHeader(
