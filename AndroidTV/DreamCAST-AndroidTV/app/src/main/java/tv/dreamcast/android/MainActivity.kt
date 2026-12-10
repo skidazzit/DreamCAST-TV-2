@@ -100,6 +100,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -112,6 +113,8 @@ import java.util.concurrent.TimeUnit
 
 
 class MainActivity : ComponentActivity() {
+    private var remoteActivity by mutableIntStateOf(0)
+    private var windowFocused by mutableStateOf(false)
     private val centerShortcut = RemoteCenterShortcut { super.dispatchKeyEvent(it) }
     private var moveMultiViewInset: (KeyEvent) -> Boolean = { false }
     private var openMiniGuide: () -> Boolean = { false }
@@ -124,12 +127,15 @@ class MainActivity : ComponentActivity() {
                 lifecycle, window, centerShortcut, onExit = ::finishAndRemoveTask,
                 setMiniGuideShortcut = { openMiniGuide = it },
                 setDiagnosticsShortcut = { playbackDiagnosticsShortcut = it },
-                setMultiViewInsetShortcut = { moveMultiViewInset = it }
+                setMultiViewInsetShortcut = { moveMultiViewInset = it },
+                remoteActivity = { remoteActivity },
+                windowFocused = { windowFocused }
             )
         }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        remoteActivity++
         if (moveMultiViewInset(event)) {
             if (event.action == KeyEvent.ACTION_DOWN) centerShortcut.reset()
             return true
@@ -145,6 +151,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        windowFocused = hasFocus
         if (!hasFocus) centerShortcut.reset()
     }
 }
@@ -161,7 +168,9 @@ private fun DreamcastApp(
     onExit: () -> Unit,
     setMiniGuideShortcut: (() -> Boolean) -> Unit,
     setDiagnosticsShortcut: ((Boolean) -> Boolean) -> Unit,
-    setMultiViewInsetShortcut: ((KeyEvent) -> Boolean) -> Unit
+    setMultiViewInsetShortcut: ((KeyEvent) -> Boolean) -> Unit,
+    remoteActivity: () -> Int,
+    windowFocused: () -> Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -266,6 +275,22 @@ private fun DreamcastApp(
     var showMiniGuide by remember { mutableStateOf(false) }
     var showPlaybackDiagnostics by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            val channel = playing
+            if (foreground && windowFocused() && tab == "Live TV" && channel?.kind == MediaKind.Live &&
+                !fullScreen && !playlistSetupOpen && !showExitConfirmation &&
+                channelActions == null && multiViewSeed == null && multiViewSecond == null
+            ) {
+                channel.url to remoteActivity()
+            } else null
+        }.collectLatest { idleSession ->
+            if (idleSession != null) {
+                delay(60_000L)
+                fullScreen = true
+            }
+        }
+    }
     val swapMultiView = {
         multiViewSwapped = !multiViewSwapped
         secondHasAudio = multiViewSwapped

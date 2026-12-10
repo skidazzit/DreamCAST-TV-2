@@ -417,6 +417,7 @@ private fun SportsMatchCard(event: SportsEvent, timeFormat: DateTimeFormatter, w
     val homeColor = lerp(palette.midnight, homeSwatch ?: palette.accent, .57f)
     val awayColor = lerp(palette.midnight, awaySwatch ?: palette.outline.copy(alpha = 1f), .44f)
     val score = sportsScore(event)
+    val badgeSize = (width.value * .25f).toInt().coerceIn(34, 46)
     TvNavigationItem(
         onClick = onClick,
         modifier = Modifier.sportsFocusTarget(event.id).width(width).heightIn(min = 133.dp),
@@ -448,13 +449,13 @@ private fun SportsMatchCard(event: SportsEvent, timeFormat: DateTimeFormatter, w
                     Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 8.dp).padding(top = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SportsTeamBadge(event.homeBadge, 34) { homeSwatch = it }
+                    SportsTeamBadge(event.homeBadge, badgeSize) { homeSwatch = it }
                     Text(
                         score ?: kickoffText(event, timeFormat) ?: stringResource(R.string.sports_tbd),
                         Modifier.weight(1f), color = TextWhite, fontSize = 14.sp, maxLines = 1,
                         fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    SportsTeamBadge(event.awayBadge, 34) { awaySwatch = it }
+                    SportsTeamBadge(event.awayBadge, badgeSize) { awaySwatch = it }
                 }
             }
             Text(event.name, Modifier.padding(horizontal = 3.dp), color = TextWhite, fontSize = 12.sp,

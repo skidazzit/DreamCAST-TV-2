@@ -175,7 +175,7 @@ private fun ProgrammeHero(
     val next = events.firstOrNull { it.start >= (show?.end ?: now) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (channel != null) ChannelLogo(channel.logoUrl, Modifier.size(29.dp))
+            if (channel != null) ChannelLogo(channel.logoUrl, Modifier.size(40.dp))
             Text(
                 channel?.name ?: stringResource(R.string.guide_choose_channel),
                 modifier = Modifier.weight(1f, fill = false),

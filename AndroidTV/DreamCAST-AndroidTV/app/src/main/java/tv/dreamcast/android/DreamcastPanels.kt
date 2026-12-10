@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -369,9 +370,14 @@ internal fun DreamcastSettings(
                                 stringResource(R.string.about_app_summary),
                                 color = TextWhite, fontSize = 13.sp, lineHeight = 18.sp
                             )
-                            Text(stringResource(R.string.about_creator), color = TextWhite, fontSize = 13.sp)
                             SettingsHeading(R.string.about_discord_label)
-                            Text(stringResource(R.string.about_discord_invite), color = TextWhite, fontSize = 13.sp)
+                            val discordInvite = stringResource(R.string.about_discord_invite)
+                            Text(discordInvite, color = TextWhite, fontSize = 13.sp)
+                            Image(
+                                bitmap = remember(discordInvite) { qrCodeBitmap("https://$discordInvite") },
+                                contentDescription = stringResource(R.string.about_discord_qr),
+                                modifier = Modifier.size(120.dp).tvControlFocus().focusable()
+                            )
                             SettingsValue(R.string.settings_android_version, BuildConfig.VERSION_NAME)
                         }
                     }

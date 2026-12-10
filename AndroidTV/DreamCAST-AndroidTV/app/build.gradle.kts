@@ -60,8 +60,8 @@ android {
         applicationId = "tv.dreamcast.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.1.21"
+        versionCode = 23
+        versionName = "0.1.22"
         buildConfigField("String", "SPORTSDB_PROXY_URL", "\"${sportsDbProxyUrl.get()}\"")
     }
     buildTypes {

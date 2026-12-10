@@ -168,7 +168,7 @@ private fun BackupQrDialog(preferences: TvSettingsPreferences, allowDownload: Bo
                         passwordField()
                     }
                     session != null -> {
-                        val image = remember(session.url) { backupQr(session.url) }
+                        val image = remember(session.url) { qrCodeBitmap(session.url) }
                         Image(image, contentDescription = stringResource(R.string.backup_qr_title), modifier = Modifier.size(150.dp))
                         Text(session.url)
                         Text(stringResource(R.string.backup_qr_scan))
@@ -307,7 +307,7 @@ private fun BackupPassword(
     }
 }
 
-private fun backupQr(url: String): androidx.compose.ui.graphics.ImageBitmap {
+internal fun qrCodeBitmap(url: String): androidx.compose.ui.graphics.ImageBitmap {
     val side = 256
     val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, side, side)
     val pixels = IntArray(side * side) {
