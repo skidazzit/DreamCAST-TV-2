@@ -84,7 +84,7 @@
 
         private var header: some View {
             HStack(spacing: 16) {
-                EPGLogoTile(url: channel.logoURL, side: 56, cornerRadius: 14, padding: 6, glyphSize: 22)
+                EPGLogoTile(url: channel.logoURL, side: isCompact ? 72 : 80, cornerRadius: 14, padding: 4, glyphSize: 28)
 
                 Text(channel.name)
                     .font(.system(size: 23, weight: .semibold))

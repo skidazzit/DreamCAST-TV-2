@@ -396,35 +396,7 @@ struct SportFrameHome: View {
                     // player is owned by MainTabView and embedded in its hero.
                     sportsHubPage
                 } else {
-                    VStack(alignment: .leading, spacing: 22) {
-                        // Keep the anchor outside the settings scroll view so the
-                        // root player never follows a scrolled row over the menu.
-                        HStack(alignment: .top, spacing: 40) {
-                            VStack(alignment: .leading, spacing: 14) {
-                                Text("SportsZone Settings")
-                                    .font(.system(size: 36, weight: .bold))
-                                Text("Manage sports, leagues and the sports data connection.")
-                                    .font(.system(size: 21))
-                                    .foregroundStyle(.secondary)
-                                pageButton("Sports Hub", index: 0)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            if activePlayback.miniMedia != nil {
-                                TVEmbeddedPlayerSlot()
-                            }
-                        }
-                        .focusSection()
-
-                        ScrollView {
-                            settingsPage
-                                .font(.system(size: 20))
-                                .padding(4)
-                                .padding(.bottom, 30)
-                        }
-                        .focusSection()
-                    }
-                    .padding(.horizontal, 55)
-                    .padding(.top, 20)
+                    sportsSettingsLayout
                 }
             }
         }
@@ -966,10 +938,48 @@ struct SportFrameHome: View {
         }
     }
 
+    /// Sidebar, scrolling preferences and a fixed player share the same top edge.
+    private var sportsSettingsLayout: some View {
+        HStack(alignment: .top, spacing: TVSidebarRail.paneSpacing) {
+            TVSidebarRail(
+                items: hubRailItems,
+                selectedID: "settings",
+                preserveGeometricEntry: true
+            )
+            GeometryReader { geometry in
+                let playerWidth = min(TVEmbeddedPlayerSlot.picture.videoWidth, geometry.size.width * 0.40)
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text("SportsZone Settings")
+                            .font(.system(size: 32, weight: .bold))
+                        ScrollView {
+                            settingsPage
+                                .font(.system(size: 20))
+                                .padding(4)
+                                .padding(.bottom, 30)
+                        }
+                        .focusSection()
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                    if activePlayback.miniMedia != nil {
+                        TVEmbeddedPlayerSlot(width: playerWidth)
+                            .focusSection()
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 35)
+        .padding(.top, 14)
+        .padding(.bottom, 18)
+    }
+
     private var settingsPage: some View {
         VStack(alignment: .leading, spacing: 22) {
             sportsDBAPISettings
-            Divider()
+            Text("Shared sports data. No personal API key required.")
+                .font(.system(size: 18))
+                .foregroundStyle(.secondary)
 
             Button {
                 sportsFollowExpanded.toggle()
@@ -977,31 +987,36 @@ struct SportFrameHome: View {
                 if !sportsFollowExpanded { focusedControl = nil }
             } label: {
                 HStack(spacing: 18) {
-                    Text("Which sports you follow").font(.system(size: 25, weight: .semibold))
+                    Text(Image(systemName: "star"))
+                        .font(.system(size: 24))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Which sports you follow")
+                            .font(.system(size: 23, weight: .semibold))
+                        Text("\(followedSports.count) selected")
+                            .font(.system(size: 18)).foregroundStyle(.secondary)
+                    }
                     Spacer()
-                    Text("\(followedSports.count) selected")
-                        .font(.system(size: 20)).foregroundStyle(.secondary)
                     Text(Image(systemName: sportsFollowExpanded ? "chevron.up" : "chevron.down"))
                         .font(.system(size: 21, weight: .semibold))
                 }
                 .padding(15)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(TVSelectionRowButtonStyle())
+            .buttonStyle(SportsSettingsRowStyle())
             .focusSection()
 
             if sportsFollowExpanded {
                 HStack {
                     Button("Select All") { followedValue = sportOrder.joined(separator: "|") }
-                        .buttonStyle(TVSelectionRowButtonStyle())
+                        .buttonStyle(SportsSettingsRowStyle())
                         .focused($focusedControl, equals: .selectAll)
                     Button("Select None") { followedValue = "" }
-                        .buttonStyle(TVSelectionRowButtonStyle())
+                        .buttonStyle(SportsSettingsRowStyle())
                         .focused($focusedControl, equals: .selectNone)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .focusSection()
-                LazyVGrid(columns: [.init(.flexible()), .init(.flexible()), .init(.flexible())], spacing: 12) {
+                LazyVGrid(columns: [.init(.adaptive(minimum: 180))], spacing: 12) {
                     ForEach(sportOrder, id: \.self) { sport in
                         let selected = followedSports.contains(sport)
                         Button {
@@ -1017,7 +1032,7 @@ struct SportFrameHome: View {
                             }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(8)
                         }
-                        .buttonStyle(TVSelectionRowButtonStyle())
+                        .buttonStyle(SportsSettingsRowStyle())
                         .focused($focusedControl, equals: .sportSetting(sport))
                     }
                 }
@@ -1036,16 +1051,21 @@ struct SportFrameHome: View {
                         expandedLeagueSport = expandedLeagueSport == sport ? nil : sport
                     } label: {
                         HStack(spacing: 16) {
-                            Text(sport).font(.system(size: 23, weight: .semibold))
+                            Text(Image(systemName: hubSportSymbol(sport)))
+                                .font(.system(size: 24))
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(sport).font(.system(size: 23, weight: .semibold))
+                                let selectedCount = selectedLeagueNames(for: sport, available: leagues).count
+                                Text(leagues.isEmpty ? "No leagues found" : "\(selectedCount) of \(leagues.count) leagues")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(.secondary)
+                            }
                             Spacer()
-                            let selectedCount = selectedLeagueNames(for: sport, available: leagues).count
-                            Text(leagues.isEmpty ? "No leagues found" : "\(selectedCount) of \(leagues.count) leagues")
-                                .foregroundStyle(.secondary)
                             Text(Image(systemName: expandedLeagueSport == sport ? "chevron.up" : "chevron.down"))
                         }
                         .padding(14)
                     }
-                    .buttonStyle(TVSelectionRowButtonStyle())
+                    .buttonStyle(SportsSettingsRowStyle())
 
                     if expandedLeagueSport == sport {
                         if leagues.isEmpty {
@@ -1053,11 +1073,11 @@ struct SportFrameHome: View {
                         } else {
                             HStack {
                                 Button("Select All") { saveLeagueChoices(nil, for: sport) }
-                                    .buttonStyle(TVSelectionRowButtonStyle())
+                                    .buttonStyle(SportsSettingsRowStyle())
                                 Button("Select None") { saveLeagueChoices([], for: sport) }
-                                    .buttonStyle(TVSelectionRowButtonStyle())
+                                    .buttonStyle(SportsSettingsRowStyle())
                             }
-                            LazyVGrid(columns: [.init(.flexible()), .init(.flexible()), .init(.flexible())], spacing: 10) {
+                            LazyVGrid(columns: [.init(.adaptive(minimum: 180))], spacing: 10) {
                                 ForEach(leagues) { league in
                                     let selected = selectedLeagueNames(for: sport, available: leagues)
                                         .contains(league.strLeague)
@@ -1073,7 +1093,7 @@ struct SportFrameHome: View {
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .padding(8)
                                     }
-                                    .buttonStyle(TVSelectionRowButtonStyle())
+                                    .buttonStyle(SportsSettingsRowStyle())
                                 }
                             }
                         }
@@ -1086,69 +1106,43 @@ struct SportFrameHome: View {
     /// First section of the tvOS SportsZone settings page. It tests the
     /// selected tier rather than treating a saved key as proof of access.
     private var sportsDBAPISettings: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Button {
-                apiSettingsExpanded.toggle()
-            } label: {
-                HStack(spacing: 20) {
-                    Text("\(Image(systemName: "network"))  DreamCAST Sports API")
-                        .font(.system(size: 25, weight: .semibold))
-                    Spacer()
-                    Text("Shared")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(accent)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .background(accent.opacity(0.18), in: Capsule())
-                    Image(systemName: apiSettingsExpanded ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 21, weight: .semibold))
-                        .accessibilityHidden(true)
-                }
-                .padding(15)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                Text(Image(systemName: "network"))
+                    .font(.system(size: 25))
+                Text("DreamCAST Sports API")
+                    .font(.system(size: 25, weight: .semibold))
+                Spacer(minLength: 8)
+                Text("Shared")
+                    .font(.system(size: 18, weight: .semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.white.opacity(0.08), in: Capsule())
             }
-            .buttonStyle(TVSelectionRowButtonStyle())
-            .onMoveCommand { direction in
-                guard direction == .up, activePlayback.miniMedia != nil else { return }
-                // The player lives outside this scroll view's focus hierarchy.
-                Task { @MainActor in
-                    backFocus?.requestPlayerFocus()
-                }
+            HStack(spacing: 12) {
+                Image(systemName: apiConnectionStatus.symbol)
+                    .foregroundStyle(apiConnectionStatus.tint)
+                Text(apiConnectionStatus.title)
+                    .font(.system(size: 20))
+                Spacer(minLength: 0)
+                if apiConnectionStatus == .checking { ProgressView() }
             }
-            .accessibilityValue(apiSettingsExpanded ? "Expanded" : "Collapsed")
-
-            if apiSettingsExpanded {
-                HStack(alignment: .center, spacing: 16) {
-                    Image(systemName: apiConnectionStatus.symbol)
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(apiConnectionStatus.tint)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(apiConnectionStatus.title)
-                            .font(.system(size: 20, weight: .semibold))
-                        Text(apiConnectionStatus.detail)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if apiConnectionStatus == .checking { ProgressView() }
-                }
-
-                if let apiLastChecked {
-                    Text("Last checked: \(apiLastChecked.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.system(size: 18))
-                        .foregroundStyle(.secondary)
-                }
-
-                Text("SportsZone uses the shared DreamCAST server. No personal TheSportsDB API key is required.")
+            if let apiLastChecked {
+                Text("Updated: \(apiLastChecked.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.system(size: 18))
                     .foregroundStyle(.secondary)
-                Button("Test Connection") { apiCheckID += 1 }
-                    .disabled(apiConnectionStatus == .checking)
-                    .buttonStyle(TVSelectionRowButtonStyle())
-
             }
+            Button("Test Connection") { apiCheckID += 1 }
+                .buttonStyle(TVSelectionRowButtonStyle())
+                .disabled(apiConnectionStatus == .checking)
         }
-        .padding(24)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
-        // Re-test on entry and on an explicit Test Connection action.
+        .padding(20)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .strokeBorder(.white.opacity(0.15), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
         .task(id: apiCheckID) {
             await checkSportsDBConnection()
         }
@@ -1340,6 +1334,18 @@ private struct HubToolbarStyle: ButtonStyle {
 }
 
 /// Match the app's neon blue focus styling without the old white plate.
+private struct SportsSettingsRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TVSelectionRowButtonStyle().makeBody(configuration: configuration)
+            .background(.white.opacity(0.03), in: RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(.white.opacity(0.14), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
 private struct SportsZonePillStyle: ButtonStyle {
     var isSelected = false
 

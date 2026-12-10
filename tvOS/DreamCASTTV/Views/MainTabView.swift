@@ -496,8 +496,8 @@ struct MainTabView: View {
                                     transparency: visualTransparency,
                                     liquidGlass: visualGlass
                                 )
-                                    .frame(width: TVEmbeddedPlayerSlot.picture.videoWidth, height: TVEmbeddedPlayerSlot.totalHeight)
-                                    .position(x: slot.midX, y: slot.minY + TVEmbeddedPlayerSlot.totalHeight / 2)
+                                    .frame(width: slot.width, height: slot.height)
+                                    .position(x: slot.midX, y: slot.midY)
                                     .opacity(hasVisibleSlot ? 1 : 0)
                                     .allowsHitTesting(hasVisibleSlot)
                                     .accessibilityHidden(!hasVisibleSlot)
@@ -520,6 +520,20 @@ struct MainTabView: View {
                    linkedMedia == nil {
                     TVMiniPlayerDoubleSelect {
                         guard sharedLivePlayback.miniMedia?.id == media.id else { return }
+                        sharedLivePlayback.openFullScreen()
+                    }
+                    .frame(width: 0, height: 0)
+                }
+            }
+            .background {
+                if router.selectedTab == .liveTV, !usesLiveList,
+                   scenePhase == .active, !hasBlockingPresentation,
+                   !blockingOverlayOwnsScreen, !router.isQuickSwitchPresented,
+                   matchMenuEvent == nil, linkedMedia == nil,
+                   sharedLivePlayback.miniMedia != nil,
+                   sharedLivePlayback.fullScreenMedia == nil,
+                   !sharedLivePlayback.guidePreview.isSuspended {
+                    TVGuideIdleFullscreen {
                         sharedLivePlayback.openFullScreen()
                     }
                     .frame(width: 0, height: 0)
@@ -1175,10 +1189,12 @@ struct TVEmbeddedPlayerSlot: View {
     static var totalHeight: CGFloat { picture.height + TVPersistentMiniPlayer.controlsHeight }
 
     var includesControls = true
+    var width: CGFloat = Self.picture.videoWidth
 
     var body: some View {
+        let pictureHeight = width * Self.picture.height / Self.picture.videoWidth
         Color.clear
-            .frame(width: Self.picture.videoWidth, height: includesControls ? Self.totalHeight : Self.picture.height)
+            .frame(width: width, height: pictureHeight + (includesControls ? TVPersistentMiniPlayer.controlsHeight : 0))
             .anchorPreference(key: TVPlayerSlotAnchorKey.self, value: .bounds) { $0 }
             .accessibilityHidden(true)
     }
