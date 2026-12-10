@@ -71,6 +71,7 @@ internal fun SportsZonePanel(
     var sport by remember { mutableStateOf<String?>(null) }
     var selected by remember(date) { mutableStateOf<SportsEvent?>(null) }
     var highlights by remember(date) { mutableStateOf<SportsEvent?>(null) }
+    var openedLeague by remember { mutableStateOf<SportsLeagueRoute?>(null) }
     val event = selected?.let { selection -> events?.firstOrNull { it.id == selection.id } ?: selection }
     val sports = (defaultSports + catalogSports + events.orEmpty().map { it.sport } + settings.followed.sorted())
         .filter(String::isNotBlank).distinct()
@@ -116,7 +117,7 @@ internal fun SportsZonePanel(
     AppBackHandler(enabled = settingsOpen) { settingsOpen = false }
     highlights?.let { fixture ->
         SportsHighlightsPanel(
-            fixture, date, preferences,
+            fixture, fixture.kickoffInstant()?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate() ?: date, preferences,
             onBack = { highlights = null },
             onPlayback = onHighlightsPlayback
         )
@@ -128,6 +129,20 @@ internal fun SportsZonePanel(
             preview = preview,
             onBack = { selected = null },
             onPlay = onPlay
+        )
+        return
+    }
+
+    openedLeague?.let { league ->
+        SportsLeagueDetailPanel(
+            api = api, route = league,
+            currentEvents = feeds.values.flatMap { it.events }.filter {
+                if (validSharedLeagueId(league.id) && validSharedLeagueId(it.leagueId)) it.leagueId == league.id
+                else it.league.equals(league.name, ignoreCase = true) && it.sport.equals(league.sport, ignoreCase = true)
+            },
+            preview = preview,
+            onBack = { openedLeague = null },
+            onEvent = { fixture -> if (fixture.final) highlights = fixture else selected = fixture }
         )
         return
     }
@@ -211,7 +226,8 @@ internal fun SportsZonePanel(
                         onEvent = { fixture ->
                             if (fixture.final) highlights = fixture
                             else selected = fixture
-                        }
+                        },
+                        onLeague = { openedLeague = it }
                     )
                 }
             }

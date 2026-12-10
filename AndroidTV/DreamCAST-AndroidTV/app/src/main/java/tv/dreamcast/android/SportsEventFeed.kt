@@ -85,7 +85,8 @@ internal fun SportsEventFeed(
     onDate: (LocalDate) -> Unit,
     onRefresh: () -> Unit,
     preview: @Composable () -> Unit,
-    onEvent: (SportsEvent) -> Unit
+    onEvent: (SportsEvent) -> Unit,
+    onLeague: (SportsLeagueRoute) -> Unit
 ) {
     val today = LocalDate.now()
     var league by rememberSaveable(date, sport) { mutableStateOf<String?>(null) }
@@ -241,7 +242,9 @@ internal fun SportsEventFeed(
                             SportsShelfTitle(stringResource(R.string.sports_scoreboards, category))
                             SportsHorizontalShelf {
                                 items(competitions, key = { it.key.second }) { (leagueKey, matches) ->
-                                    SportsLeagueCard(leagueKey.second, matches, timeFormat, { move(section, it) }, onEvent)
+                                    SportsLeagueCard(leagueKey.second, matches, timeFormat, { move(section, it) }, onEvent) {
+                                        onLeague(SportsLeagueRoute(matches.firstNotNullOfOrNull { it.leagueId.takeIf(::validSharedLeagueId) }.orEmpty(), leagueKey.second, category, matches.firstNotNullOfOrNull { it.leagueBadge }))
+                                    }
                                 }
                             }
                         }
@@ -475,7 +478,8 @@ private fun SportsLeagueCard(
     events: List<SportsEvent>,
     timeFormat: DateTimeFormatter,
     moveSection: (Int) -> Boolean,
-    onEvent: (SportsEvent) -> Unit
+    onEvent: (SportsEvent) -> Unit,
+    onLeague: () -> Unit
 ) {
     val palette = LocalTvPalette.current
     val shape = RoundedCornerShape(12.dp)
@@ -484,8 +488,15 @@ private fun SportsLeagueCard(
             .padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Row(Modifier.padding(horizontal = 3.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        TvNavigationItem(
+            onClick = onLeague,
+            modifier = Modifier.sportsFocusTarget("league:" + league).fillMaxWidth().heightIn(min = 32.dp)
+                .onPreviewKeyEvent { event ->
+                    event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && moveSection(-1)
+                },
+            padding = PaddingValues(horizontal = 3.dp, vertical = 2.dp),
+            arrangement = Arrangement.spacedBy(6.dp)
+        ) {
             val badge = events.firstNotNullOfOrNull { it.leagueBadge }
             if (badge != null) ChannelLogo(badge, Modifier.size(17.dp), showBackground = false)
             else Icon(Icons.Default.SportsScore, contentDescription = null, tint = palette.accent, modifier = Modifier.size(17.dp))
@@ -498,7 +509,7 @@ private fun SportsLeagueCard(
                 onClick = { onEvent(event) },
                 modifier = Modifier.sportsFocusTarget(event.id).fillMaxWidth().heightIn(min = 29.dp).onPreviewKeyEvent { keyEvent ->
                     keyEvent.type == KeyEventType.KeyDown && when (keyEvent.key) {
-                        Key.DirectionUp -> index == 0 && moveSection(-1)
+                        Key.DirectionUp -> false
                         Key.DirectionDown -> index == fixtures.lastIndex && moveSection(1)
                         else -> false
                     }

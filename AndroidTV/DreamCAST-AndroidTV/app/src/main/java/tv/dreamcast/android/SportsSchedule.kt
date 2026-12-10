@@ -29,7 +29,8 @@ internal data class SportsEvent(
     val leagueBadge: String? = null,
     val timestamp: String = "",
     val videoUrl: String? = null,
-    val kickoffPassed: Boolean = false
+    val kickoffPassed: Boolean = false,
+    val leagueId: String = ""
 ) {
     val final: Boolean get() = phase == SportsPhase.Finished
 
@@ -133,9 +134,11 @@ internal class SportsSchedule {
         return updates
     }
 
-    private suspend fun utcEvents(date: LocalDate): List<SportsEvent> {
-        val payload = masterPayload("/v1/events?date=$date")
-        return payload.records("events").mapNotNull { row ->
+    private suspend fun utcEvents(date: LocalDate): List<SportsEvent> =
+        decodeEvents(masterPayload("/v1/events?date=$date"), date)
+
+    private fun decodeEvents(payload: JSONObject, date: LocalDate): List<SportsEvent> =
+        payload.records("events").mapNotNull { row ->
             val id = row.field("idEvent")
             val home = row.field("strHomeTeam")
             val away = row.field("strAwayTeam")
@@ -159,9 +162,48 @@ internal class SportsSchedule {
                 awayBadge = row.artwork("strAwayTeamBadge"),
                 leagueBadge = row.artwork("strLeagueBadge"),
                 timestamp = row.field("strTimestamp"),
-                videoUrl = row.field("strVideo").takeIf(String::isNotBlank)
+                videoUrl = row.field("strVideo").takeIf(String::isNotBlank),
+                leagueId = row.field("idLeague")
             )
         }
+
+    suspend fun resolveLeagueId(route: SportsLeagueRoute): String? {
+        route.id.takeIf(::validSharedLeagueId)?.let { return it }
+        val matches = rows("/v1/leagues", "leagues").filter {
+            it.field("strLeague").equals(route.name, ignoreCase = true) &&
+                it.field("strSport").equals(route.sport, ignoreCase = true)
+        }.map { it.field("idLeague") }.filter(::validSharedLeagueId).distinct()
+        return matches.singleOrNull()
+    }
+
+    suspend fun leagueSummary(id: String): SportsLeagueSummary {
+        require(validSharedLeagueId(id))
+        val row = rows("/v1/league/$id", "leagues").firstOrNull()
+        return SportsLeagueSummary(
+            row?.field("strCurrentSeason").orEmpty(),
+            row?.artwork("strBadge") ?: row?.artwork("strLogo")
+        )
+    }
+
+    suspend fun leagueFixtures(id: String, past: Boolean): List<SportsEvent> {
+        require(validSharedLeagueId(id))
+        val endpoint = if (past) "past" else "next"
+        val payload = masterPayload("/v1/$endpoint/$id")
+        val events = decodeEvents(payload, LocalDate.now(ZoneOffset.UTC))
+        return events.filter { it.leagueId.isBlank() || it.leagueId == id }
+    }
+
+    suspend fun leagueStandings(id: String): List<SportsStanding> {
+        require(validSharedLeagueId(id))
+        return rows("/v1/standings/$id", "table").mapNotNull { row ->
+            val team = row.field("strTeam").takeIf(String::isNotBlank) ?: return@mapNotNull null
+            SportsStanding(
+                team = team, badge = row.artwork("strBadge"), group = row.field("strGroup"),
+                rank = row.field("intRank"), played = row.field("intPlayed"), wins = row.field("intWin"),
+                draws = row.field("intDraw"), losses = row.field("intLoss"),
+                difference = row.field("intGoalDifference"), points = row.field("intPoints")
+            )
+        }.distinctBy { it.group to it.team }.sortedWith(compareBy({ it.group }, { it.rank.toIntOrNull() ?: Int.MAX_VALUE }))
     }
 
     suspend fun broadcasters(eventId: String): List<SportsBroadcaster> {
