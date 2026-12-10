@@ -18,8 +18,6 @@ struct SportFrameHome: View {
     @State private var expandedLeagueSport: String?
     @State private var selectedEvent: SportEvent?
     @State private var playingMedia: PlayableMedia?
-    @State private var premiumKeyInput = ""
-    @State private var keyMessage: String?
     @FocusState private var focusedControl: FocusControl?
 
     private enum FocusControl: Hashable {
@@ -128,7 +126,7 @@ struct SportFrameHome: View {
         }
         .fullScreenCover(item: $playingMedia) { FullScreenPlayerView(media: $0) }
         .task { await catalog.refresh() }
-        .task(id: "\(dayOffset)|\(followedValue)|\(SportsDBAccess.apiKey)") {
+        .task(id: "\(dayOffset)|\(followedValue)") {
             let selectedDay = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
             await fixtures.fetch(sports: followedSports, date: selectedDay)
         }
@@ -377,16 +375,9 @@ struct SportFrameHome: View {
                     }
                 }
             }
-            Text("TheSportsDB Premium API key (optional)").font(.title2.bold())
-            SecureField("API key", text: $premiumKeyInput)
-            HStack {
-                Button("Save Key") {
-                    keyMessage = SportsDBAccess.save(premiumKeyInput) ? "Key saved securely." : "Could not save the key."
-                    premiumKeyInput = ""
-                }
-                Button("Remove Key") { SportsDBAccess.remove(); keyMessage = "Key removed." }
-            }
-            if let keyMessage { Text(keyMessage).foregroundStyle(.secondary) }
+            Text("DreamCAST Sports API").font(.title2.bold())
+            Text("Shared sports data. No personal API key required.")
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -453,7 +444,7 @@ private struct SportFrameFixtureCard: View {
                 .frame(minWidth: 115, alignment: .trailing)
             }
             Divider().overlay(.white.opacity(0.15))
-            SportFrameFixtureBroadcasters(eventID: event.idEvent)
+            SportFrameFixtureBroadcasters(event: event)
         }
         .padding(22)
         .frame(maxWidth: .infinity, minHeight: 205, alignment: .topLeading)
@@ -477,7 +468,7 @@ private struct SportFrameFixtureCard: View {
     }
 }
 
-private struct SportFrameBroadcaster: Decodable, Identifiable {
+struct SportFrameBroadcaster: Identifiable {
     let id: String?
     let strChannel: String?
     let strLogo: String?
@@ -486,26 +477,44 @@ private struct SportFrameBroadcaster: Decodable, Identifiable {
     var stableID: String { id ?? name }
 }
 
-private struct SportFrameBroadcastResponse: Decodable { let tvevent: [SportFrameBroadcaster]? }
-
 @MainActor
-private enum SportFrameBroadcasts {
-    static func fetch(eventID: String) async -> [SportFrameBroadcaster] {
-        guard let url = URL(string: "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/lookuptv.php?id=\(eventID)") else { return [] }
-        do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 8
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
-            let records = try JSONDecoder().decode(SportFrameBroadcastResponse.self, from: data).tvevent ?? []
-            var seen = Set<String>()
-            return records.filter { seen.insert(ChannelMatcher.normalize($0.name)).inserted }
-        } catch { return [] }
+enum SportFrameBroadcasts {
+    static func fetch(event: SportEvent) async -> [SportFrameBroadcaster] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: .now)
+        let tomorrow = formatter.string(from: Date().addingTimeInterval(86_400))
+        let preferred = event.dateEvent ?? event.startDate.map { formatter.string(from: $0) }
+        let dates = preferred == tomorrow ? [tomorrow, today] : [today, tomorrow]
+        var seen = Set<String>()
+        var results: [SportFrameBroadcaster] = []
+        for date in dates {
+            guard !Task.isCancelled else { return [] }
+            guard let data = try? await SportsZoneMasterAPI.data("/v1/broadcasts", date: date),
+                  let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let records = payload["tvevents"] as? [[String: Any]] else { continue }
+            for row in records {
+                func field(_ key: String) -> String? {
+                    if let value = row[key] as? String { return value }
+                    if let value = row[key] as? NSNumber { return value.stringValue }
+                    return nil
+                }
+                guard field("idEvent") == event.idEvent,
+                      let name = ["strChannel", "strTVStation", "strTVChannel"]
+                        .compactMap({ field($0) }).first(where: { !$0.isEmpty }),
+                      seen.insert(ChannelMatcher.normalize(name)).inserted else { continue }
+                results.append(SportFrameBroadcaster(id: field("idChannel") ?? field("idTV"),
+                                                     strChannel: name, strLogo: nil))
+            }
+        }
+        return results
     }
 }
 
 private struct SportFrameFixtureBroadcasters: View {
-    let eventID: String
+    let event: SportEvent
     @State private var listings: [SportFrameBroadcaster] = []
     @State private var loaded = false
 
@@ -523,9 +532,9 @@ private struct SportFrameFixtureBroadcasters: View {
             }
             if listings.count > 3 { Text("+\(listings.count - 3)").foregroundStyle(.secondary) }
         }
-        .task(id: eventID) {
+        .task(id: event.idEvent) {
             loaded = false
-            listings = await SportFrameBroadcasts.fetch(eventID: eventID)
+            listings = await SportFrameBroadcasts.fetch(event: event)
             loaded = true
         }
     }
@@ -711,7 +720,7 @@ struct SportFrameMatchSheet: View {
         }
         .task(id: event.idEvent) {
             loading = true
-            broadcasters = await SportFrameBroadcasts.fetch(eventID: event.idEvent)
+            broadcasters = await SportFrameBroadcasts.fetch(event: event)
             guard !Task.isCancelled else { return }
             let fixture = makeFixture()
             let matches = await SportsChannelResolver.resolve(

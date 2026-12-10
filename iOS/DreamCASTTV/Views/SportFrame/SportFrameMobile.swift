@@ -18,7 +18,7 @@ private enum SportsDBConnectionStatus: Equatable {
         case .unchecked: "Not checked"
         case .checking: "Checking connection…"
         case .connected: "Connected"
-        case .invalidKey: "Premium key rejected"
+        case .invalidKey: "Access denied"
         case .rateLimited: "Rate limit reached"
         case .unavailable: "Connection failed"
         case .unexpectedResponse: "Unexpected API response"
@@ -27,10 +27,10 @@ private enum SportsDBConnectionStatus: Equatable {
 
     var detail: String {
         switch self {
-        case .unchecked: "Test access to TheSportsDB."
-        case .checking: "Contacting TheSportsDB…"
-        case .connected: "The selected API responded with valid sports data."
-        case .invalidKey: "Check your Premium key or remove it to use Free."
+        case .unchecked: "Test access to the DreamCAST Sports API."
+        case .checking: "Contacting DreamCAST…"
+        case .connected: "The DreamCAST master sports feed is ready."
+        case .invalidKey: "The shared server denied access."
         case .rateLimited: "Too many requests. Try again in a minute."
         case .unavailable: "Check your internet connection and try again."
         case .unexpectedResponse: "The server responded, but the data was not valid."
@@ -97,8 +97,6 @@ struct SportFrameMobile: View {
     private var activePlayback: SportsZonePlaybackSession {
         sharedPlayback ?? sportsPlayback
     }
-    @State private var premiumKey = ""
-    @State private var keyStatus: String?
     @State private var apiConnectionStatus: SportsDBConnectionStatus = .unchecked
     @State private var apiLastChecked: Date?
     /// Incremented after Save/Remove or a manual test to cancel stale checks.
@@ -204,7 +202,7 @@ struct SportFrameMobile: View {
             highlightEvent = nil
             openURL(destination)
         }
-        .task(id: "\(dayOffset)|\(followedValue)|\(SportsDBAccess.apiKey)|\(page)|\(refreshRequest)|\(scenePhase == .active)") {
+        .task(id: "\(dayOffset)|\(followedValue)|\(page)|\(refreshRequest)|\(scenePhase == .active)") {
             guard scenePhase == .active else { return }
             refreshing = true
             if page == 1 {
@@ -551,10 +549,10 @@ struct SportFrameMobile: View {
     private var sportsDBAPISettings: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Label("TheSportsDB API", systemImage: "network")
+                Label("DreamCAST Sports API", systemImage: "network")
                     .font(.title3.weight(.bold))
                 Spacer(minLength: 8)
-                Text(SportsDBAccess.hasPremiumKey ? "Premium" : "Free")
+                Text("Shared")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(DreamCASTVisualSettings.theme.color)
                     .padding(.horizontal, 10)
@@ -585,40 +583,10 @@ struct SportFrameMobile: View {
                     .foregroundStyle(.secondary)
             }
 
-            Text(SportsDBAccess.isUsingBundledKey
-                 ? "Premium key loaded from the build's .env file. To change it, edit .env and rebuild. A key saved below takes priority."
-                 : SportsDBAccess.hasPremiumKey
-                    ? "A Premium key is saved on this device. The status above checks whether v2 access works."
-                    : "Using the public Free API. Add a Premium key to unlock Premium access.")
+            Text("SportsZone uses the shared DreamCAST server. No personal API key is required.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
-            SecureField("Enter Premium API key", text: $premiumKey)
-                .textFieldStyle(.roundedBorder)
-                .textContentType(.password)
-                .foregroundStyle(.primary)
-
-            HStack(spacing: 10) {
-                Button("Save Key") {
-                    if SportsDBAccess.save(premiumKey) {
-                        premiumKey = ""
-                        keyStatus = "Premium key saved."
-                        apiCheckID += 1
-                    } else {
-                        keyStatus = "Enter a valid Premium API key."
-                    }
-                }
-                Button("Remove Key") {
-                    SportsDBAccess.remove()
-                    premiumKey = ""
-                    keyStatus = SportsDBAccess.isUsingBundledKey
-                        ? "Saved key removed. The .env build key remains active."
-                        : "Premium key removed. Using Free API."
-                    apiCheckID += 1
-                }
-                .disabled(!SportsDBAccess.hasSavedKey)
-            }
-            .buttonStyle(.bordered)
             Button {
                 apiCheckID += 1
             } label: {
@@ -628,11 +596,7 @@ struct SportFrameMobile: View {
             .buttonStyle(.bordered)
             .disabled(apiConnectionStatus == .checking)
 
-            if let keyStatus {
-                Text(keyStatus)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+
         }
         .padding(14)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
@@ -648,22 +612,9 @@ struct SportFrameMobile: View {
         apiConnectionStatus = .checking
         apiLastChecked = nil
 
-        // v1 uses the shared Free key 123. Premium v2 accepts the private
-        // API key in a header. Never place that private key in UI or logs.
-        let isPremium = SportsDBAccess.hasPremiumKey
-        let endpoint = isPremium
-            ? "https://www.thesportsdb.com/api/v2/json/all/sports"
-            : "https://www.thesportsdb.com/api/v1/json/123/all_sports.php"
-        guard let url = URL(string: endpoint) else {
-            apiConnectionStatus = .unavailable
-            return
-        }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: SportsZoneMasterAPI.url("/health"))
         request.timeoutInterval = 12
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        if isPremium {
-            request.setValue(SportsDBAccess.apiKey, forHTTPHeaderField: "X-API-KEY")
-        }
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
@@ -676,14 +627,9 @@ struct SportFrameMobile: View {
             switch response.statusCode {
             case 200:
                 let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-                // Both endpoints return a list of sport records, though their
-                // root keys differ. Error JSON must never count as connected.
-                let hasSports = payload?.values.contains {
-                    ($0 as? [[String: Any]])?.isEmpty == false
-                } == true
-                apiConnectionStatus = hasSports ? .connected : .unexpectedResponse
+                apiConnectionStatus = payload?["ready"] as? Bool == true ? .connected : .unexpectedResponse
             case 401, 403:
-                apiConnectionStatus = isPremium ? .invalidKey : .unavailable
+                apiConnectionStatus = .unavailable
             case 429:
                 apiConnectionStatus = .rateLimited
             default:
@@ -767,16 +713,6 @@ struct SportFrameMobile: View {
 
 /// Broadcaster-first channel selection, followed by matches from the EPG.
 /// Kept in the iOS app target so free device signing never needs a widget.
-private struct SportFrameMobileBroadcaster: Decodable, Identifiable {
-    let id: String?
-    let strChannel: String?
-    var name: String { strChannel ?? "TV Channel" }
-    var stableID: String { id ?? name }
-}
-private struct SportFrameMobileBroadcastResponse: Decodable {
-    let tvevent: [SportFrameMobileBroadcaster]?
-}
-
 private struct SportFrameMobileMatchSheet: View {
     let event: SportEvent
     let restriction: ContentRestriction
@@ -784,7 +720,7 @@ private struct SportFrameMobileMatchSheet: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
-    @State private var broadcasters: [SportFrameMobileBroadcaster] = []
+    @State private var broadcasters: [SportFrameBroadcaster] = []
     @State private var selectedBroadcaster: String?
     @State private var matchingBroadcasterChannels: [ResolvedChannel] = []
     @State private var epgChannels: [ResolvedChannel] = []
@@ -880,11 +816,8 @@ private struct SportFrameMobileMatchSheet: View {
         }
         .task(id: event.idEvent) {
             loading = true
-            if let url = URL(string: "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/lookuptv.php?id=\(event.idEvent)"),
-               let (data, _) = try? await URLSession.shared.data(from: url) {
-                broadcasters = (try? JSONDecoder().decode(
-                    SportFrameMobileBroadcastResponse.self, from: data).tvevent) ?? []
-            }
+            broadcasters = await SportFrameBroadcasts.fetch(event: event)
+            guard !Task.isCancelled else { return }
             let fixture = makeFixture()
             let matches = await SportsChannelResolver.resolve(
                 container: modelContext.container,

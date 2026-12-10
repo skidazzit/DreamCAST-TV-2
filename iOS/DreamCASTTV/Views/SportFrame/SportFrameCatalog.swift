@@ -33,10 +33,9 @@ final class SportFrameCatalog: ObservableObject {
     }
 
     func refresh() async {
-        let base = "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/"
         do {
-            async let sportsRequest = URLSession.shared.data(from: URL(string: base + "all_sports.php")!)
-            async let leaguesRequest = URLSession.shared.data(from: URL(string: base + "all_leagues.php")!)
+            async let sportsRequest = URLSession.shared.data(from: SportsZoneMasterAPI.url("/v1/sports"))
+            async let leaguesRequest = URLSession.shared.data(from: SportsZoneMasterAPI.url("/v1/leagues"))
             let (sportData, sportResponse) = try await sportsRequest
             guard (sportResponse as? HTTPURLResponse)?.statusCode == 200
             else { throw URLError(.badServerResponse) }
@@ -88,7 +87,8 @@ final class SportFrameCatalog: ObservableObject {
         guard let resolvedID = idLeague ?? matchingLeague(leagueName, sport: sport)?.idLeague,
               badgeURL(for: leagueName, sport: sport, idLeague: resolvedID) == nil,
               requestedBadges.insert(resolvedID).inserted else { return }
-        guard let url = URL(string: "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/lookupleague.php?id=\(resolvedID)") else { return }
+        guard resolvedID.range(of: #"^[0-9]{1,12}$"#, options: .regularExpression) != nil else { return }
+        let url = SportsZoneMasterAPI.url("/v1/league/" + resolvedID)
         do {
             let (data, response) = try await URLSession.shared.data(from: url)
             guard (response as? HTTPURLResponse)?.statusCode == 200,
