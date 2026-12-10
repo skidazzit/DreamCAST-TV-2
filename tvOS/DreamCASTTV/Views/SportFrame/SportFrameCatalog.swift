@@ -87,7 +87,8 @@ final class SportFrameCatalog: ObservableObject {
         guard let resolvedID = idLeague ?? matchingLeague(leagueName, sport: sport)?.idLeague,
               badgeURL(for: leagueName, sport: sport, idLeague: resolvedID) == nil,
               requestedBadges.insert(resolvedID).inserted else { return }
-        guard let url = URL(string: "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/lookupleague.php?id=\(resolvedID)") else { return }
+        guard resolvedID.range(of: #"^[0-9]{1,12}$"#, options: .regularExpression) != nil else { return }
+        let url = SportsZoneMasterAPI.url("/v1/league/" + resolvedID)
         do {
             let (data, response) = try await URLSession.shared.data(from: url)
             guard (response as? HTTPURLResponse)?.statusCode == 200,
