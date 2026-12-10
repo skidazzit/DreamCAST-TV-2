@@ -16,6 +16,8 @@
         let hero: GuideHeroModel?
         /// Described while focus is outside the guide.
         let settled: EPGChannelRow?
+        var fallback: EPGPreviewTarget? = nil
+        @Environment(SportsZonePlaybackSession.self) private var sharedPlayback: SportsZonePlaybackSession?
 
         @Environment(\.epgHeroLayout) private var layout
 
@@ -24,6 +26,23 @@
                 TimelineView(.everyMinute) { context in
                     EPGHeroInfoContent(channel: channel, now: context.date, isCompact: layout.isCompact)
                 }
+            } else {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 16) {
+                        EPGLogoTile(
+                            url: fallback?.logoURL ?? sharedPlayback?.miniMedia?.posterURL,
+                            side: layout.isCompact ? 72 : 80,
+                            cornerRadius: 14, padding: 4, glyphSize: 28
+                        )
+                        Text(verbatim: fallback?.name ?? sharedPlayback?.miniMedia?.title ?? String(localized: "Live TV"))
+                            .font(.system(size: 23, weight: .semibold))
+                            .lineLimit(2)
+                    }
+                    Text("No programme information")
+                        .font(.system(size: layout.isCompact ? 32 : 40, weight: .bold))
+                        .lineLimit(2)
+                }
+                .foregroundStyle(.white)
             }
         }
     }

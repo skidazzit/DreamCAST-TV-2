@@ -26,11 +26,11 @@ struct SportFrameLeagueDetailTV: View {
     @State private var youtubeUnavailable = false
 
 
-    private let background = Color(red: 0.025, green: 0.055, blue: 0.11)
 
     var body: some View {
         ZStack {
-            background.ignoresSafeArea()
+            // Inherit the app root’s ambient background across navigation.
+            Color.clear
             ScrollView {
                 VStack(alignment: .leading, spacing: 34) {
                     header
@@ -105,9 +105,9 @@ struct SportFrameLeagueDetailTV: View {
                     )
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(TVSettingsActionButtonStyle())
             Button("Back") { onBack() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(TVSettingsActionButtonStyle(prominent: true))
         }
         .padding(.bottom, 20)
         .focusSection()
@@ -116,7 +116,7 @@ struct SportFrameLeagueDetailTV: View {
     private var fixtures: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Live & upcoming matches").font(.system(size: 38, weight: .bold))
-                .focusable()
+                .modifier(LeagueReadOnlyFocus())
             if store.loadingMatches { ProgressView("Loading league matches…") }
             if let error = store.matchError {
                 Text(error).foregroundStyle(.orange)
@@ -136,7 +136,7 @@ struct SportFrameLeagueDetailTV: View {
                         } label: {
                             sportsDBFixture(event)
                         }
-                        .buttonStyle(.card)
+                        .buttonStyle(TVDashboardCardStyle())
                     case .espn(let event):
                         espnFixture(event)
                     }
@@ -144,7 +144,7 @@ struct SportFrameLeagueDetailTV: View {
             }
             if !store.recentResults.isEmpty {
                 Text("Recent results").font(.title2.bold()).foregroundStyle(.secondary)
-                    .focusable()
+                    .modifier(LeagueReadOnlyFocus())
                 recentResultsTable
             }
         }
@@ -156,10 +156,10 @@ struct SportFrameLeagueDetailTV: View {
         VStack(spacing: 0) {
             HStack(spacing: 20) {
                 Text("Matchup").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Score").frame(width: 150)
+                Text("Score").frame(width: 200, alignment: .center)
                 Text("Date & time").frame(width: 210, alignment: .leading)
             }
-            .font(.headline).foregroundStyle(.secondary)
+            .font(.system(size: 21, weight: .semibold)).foregroundStyle(.secondary)
             .padding(.horizontal, 26).padding(.vertical, 18)
 
             ForEach(store.recentResults) { event in
@@ -178,25 +178,29 @@ struct SportFrameLeagueDetailTV: View {
                                 Text("Result")
                             }
                         }
-                        .font(.title3.bold().monospacedDigit())
-                        .frame(width: 150)
+                        .font(.system(size: 28, weight: .semibold).monospacedDigit())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .frame(width: 200, alignment: .center)
 
                         VStack(alignment: .leading, spacing: 5) {
                             Text(event.startDate?.formatted(date: .abbreviated, time: .omitted)
                                  ?? event.dateEvent ?? "Date TBA")
                             Text(event.timeLabel).foregroundStyle(.secondary)
                         }
-                        .font(.subheadline)
+                        .font(.system(size: 21))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                         .frame(width: 210, alignment: .leading)
                     }
                     .padding(.horizontal, 26).padding(.vertical, 14)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .buttonStyle(.card)
+                .buttonStyle(TVDashboardCardStyle())
                 Divider().overlay(.white.opacity(0.10))
             }
         }
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+        .background(TVNeonTheme.glass, in: RoundedRectangle(cornerRadius: 16))
         .focusSection()
     }
 
@@ -221,7 +225,6 @@ struct SportFrameLeagueDetailTV: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, minHeight: 125)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 15))
     }
 
     private func espnFixture(_ event: SportsZoneESPNMatch) -> some View {
@@ -248,7 +251,7 @@ struct SportFrameLeagueDetailTV: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, minHeight: 125)
-        .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 15))
+        .background(TVNeonTheme.glass, in: RoundedRectangle(cornerRadius: 15))
     }
 
     private func team(_ name: String, logo: URL?) -> some View {
@@ -265,7 +268,7 @@ struct SportFrameLeagueDetailTV: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("League standings").font(.system(size: 38, weight: .bold))
-                    .focusable()
+                    .modifier(LeagueReadOnlyFocus())
                 Spacer()
                 if !store.standings.isEmpty {
                     Text("Source: \(store.standingsSource)")
@@ -280,12 +283,12 @@ struct SportFrameLeagueDetailTV: View {
             ForEach(store.tableGroups) { group in
                 VStack(alignment: .leading, spacing: 12) {
                     Text(group.name).font(.title3.bold())
-                        .focusable()
+                        .modifier(LeagueReadOnlyFocus())
                     tableHeader
                     ForEach(group.standings) { row in standing(row) }
                 }
                 .padding(24)
-                .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+                .background(TVNeonTheme.glass, in: RoundedRectangle(cornerRadius: 16))
             }
             if !store.standings.isEmpty
                 && store.standingsSource == "DreamCAST" && store.standings.count <= 5 {
@@ -335,7 +338,7 @@ struct SportFrameLeagueDetailTV: View {
         }
         .font(.system(size: 22))
         .padding(.vertical, 7)
-        .focusable()
+        .modifier(LeagueReadOnlyFocus())
         .overlay(alignment: .top) {
             Rectangle().fill(.white.opacity(0.1)).frame(height: 1)
         }
@@ -344,11 +347,30 @@ struct SportFrameLeagueDetailTV: View {
     private var highlights: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Recent match highlights").font(.system(size: 38, weight: .bold))
-                .focusable()
+                .modifier(LeagueReadOnlyFocus())
             if store.loadingHighlights { ProgressView("Loading highlights…") }
             if let error = store.highlightError { Text(error).foregroundStyle(.orange) }
-            if !store.loadingHighlights && store.highlights.isEmpty && store.highlightError == nil {
-                missing("No recent highlights available from DreamCAST.")
+            if !store.loadingHighlights && store.highlights.isEmpty {
+                if store.highlightError == nil {
+                    missing("No recent video highlights are listed for this league.")
+                }
+                ForEach(Array(store.recentResults.prefix(6))) { event in
+                    Button {
+                        highlightMatch = event
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Find highlights: \(event.name)")
+                                .font(.system(size: 23, weight: .semibold))
+                                .lineLimit(2)
+                            Text(event.dateEvent ?? "")
+                                .font(.system(size: 20))
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(18)
+                    }
+                    .buttonStyle(TVDashboardCardStyle())
+                }
             }
             LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 15) {
                 ForEach(store.highlights) { video in
@@ -372,11 +394,11 @@ struct SportFrameLeagueDetailTV: View {
                                 Text(video.dateLabel).font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Image(systemName: "play.circle.fill").foregroundStyle(.cyan)
+                            Image(systemName: "play.circle.fill").foregroundStyle(TVNeonTheme.iceBlue)
                         }
                         .padding(14)
                     }
-                    .buttonStyle(.card)
+                    .buttonStyle(TVDashboardCardStyle())
                 }
             }
         }
@@ -385,7 +407,20 @@ struct SportFrameLeagueDetailTV: View {
 
     private func missing(_ label: String) -> some View {
         Text(label).font(.title3).foregroundStyle(.secondary).padding(20)
+            .modifier(LeagueReadOnlyFocus())
+    }
+}
+
+/// Read-only rows keep remote navigation without the system's white focus plate.
+private struct LeagueReadOnlyFocus: ViewModifier {
+    @FocusState private var isFocused: Bool
+
+    func body(content: Content) -> some View {
+        content
             .focusable()
+            .focused($isFocused)
+            .dashboardFocusHighlight(isFocused)
+            .focusEffectDisabled()
     }
 }
 

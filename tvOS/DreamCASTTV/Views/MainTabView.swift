@@ -526,11 +526,11 @@ struct MainTabView: View {
                 }
             }
             .background {
-                if router.selectedTab == .liveTV, !usesLiveList,
+                if let media = sharedLivePlayback.miniMedia,
                    scenePhase == .active, !hasBlockingPresentation,
                    !blockingOverlayOwnsScreen, !router.isQuickSwitchPresented,
-                   matchMenuEvent == nil, linkedMedia == nil,
-                   sharedLivePlayback.miniMedia != nil,
+                   linkedMedia == nil,
+                   sharedLivePlayback.failedMediaID != media.id,
                    sharedLivePlayback.fullScreenMedia == nil,
                    !sharedLivePlayback.guidePreview.isSuspended {
                     TVGuideIdleFullscreen {

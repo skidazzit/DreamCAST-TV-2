@@ -178,13 +178,8 @@ nonisolated enum GuidePreviewRetunePolicy {
 
         var body: some View {
             Group {
-                // Both hero branches keep the hero's full height, so the grid
-                // never moves when the preview becomes available or stops
-                // being so. Off leaves a zero-height host, never an empty
-                // view, so the settle task above keeps running.
-                if !mode.showsHero {
-                    Color.clear.frame(height: 0)
-                } else if GuidePreviewPolicy.autoplayStreamsInGuide && mode.playsVideo {
+                // Keep a header even with autoplay off or no programme data.
+                if GuidePreviewPolicy.autoplayStreamsInGuide && mode.playsVideo {
                     EPGPreviewBandContent(
                         target: target,
                         settledRow: settledRow,
@@ -207,7 +202,7 @@ nonisolated enum GuidePreviewRetunePolicy {
                     .equatable()
                 }
             }
-            .environment(\.epgHeroLayout, EPGHeroLayout(mode))
+            .environment(\.epgHeroLayout, EPGHeroLayout(mode.showsHero ? mode : .small))
             .allowsHitTesting(false)
         }
     }

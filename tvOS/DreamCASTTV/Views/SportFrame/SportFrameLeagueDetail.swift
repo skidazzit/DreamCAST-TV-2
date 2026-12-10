@@ -81,6 +81,33 @@ struct SportFrameLeagueHighlight: Identifiable {
                         videoURL: url, thumbnailURL: thumb)
         }
     }
+    /// Normalize the feed before league filtering; highlight envelopes differ
+    /// from schedule envelopes. Unknown schemas are errors, not empty results.
+    static func filteredResponse(_ data: Data, leagueID: String) throws -> Data {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw URLError(.cannotParseResponse)
+        }
+        let keys = ["tvhighlights", "highlights", "events", "videos", "event_highlights", "lookup"]
+        var recognized = false
+        var records: [[String: Any]] = []
+        for key in keys {
+            guard let value = root[key] else { continue }
+            recognized = true
+            if value is NSNull { continue }
+            guard let rows = value as? [[String: Any]] else {
+                throw URLError(.cannotParseResponse)
+            }
+            records.append(contentsOf: rows)
+        }
+        guard recognized else { throw URLError(.cannotParseResponse) }
+        let filtered = records.filter { row in
+            if let id = row["idLeague"] as? String { return id == leagueID }
+            if let id = row["idLeague"] as? NSNumber { return id.stringValue == leagueID }
+            return false
+        }
+        return try JSONSerialization.data(withJSONObject: ["events": filtered])
+    }
+
     /// Only launch a confirmed YouTube URL, never an unrelated host.
     static func isYouTubeVideo(_ url: URL) -> Bool {
         guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
@@ -220,6 +247,9 @@ final class SportFrameLeagueDetailStore: ObservableObject {
             let path = endpoint == "eventsday.php" ? "/v1/events" : "/v1/highlights"
             let data = try await SportsZoneMasterAPI.data(path, date: date)
             guard let leagueID = value("l") else { return data }
+            if endpoint == "eventshighlights.php" {
+                return try SportFrameLeagueHighlight.filteredResponse(data, leagueID: leagueID)
+            }
             guard var payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let rows = payload["events"] as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
             payload["events"] = rows.filter { row in

@@ -441,6 +441,7 @@ struct TVPersistentMiniPlayer: View {
             // below the video, so buttons never cover the broadcast picture.
             GeometryReader { geometry in
                 let pictureHeight = max(0, geometry.size.height - Self.controlsHeight)
+                let controlScale = min(1.15, max(0.8, geometry.size.width / 640))
 
                 VStack(spacing: 0) {
                     // Keep the picture clear of the LIVE badge and channel title.
@@ -454,16 +455,15 @@ struct TVPersistentMiniPlayer: View {
                             .allowsHitTesting(false)
                     }
 
-                    HStack(spacing: 12) {
-                        Spacer(minLength: 0)
-
+                    HStack(spacing: 10 * controlScale) {
                         Button {
                             session.openFullScreen()
                         } label: {
                             miniPlayerActionLabel(
                                 session.pendingFullScreenRequest ? "Opening…" : "Full Screen",
                                 symbol: "arrow.up.left.and.arrow.down.right",
-                                focused: focusedAction == .fullScreen
+                                focused: focusedAction == .fullScreen,
+                                scale: controlScale
                             )
                         }
                         .buttonStyle(.borderless)
@@ -477,7 +477,8 @@ struct TVPersistentMiniPlayer: View {
                             miniPlayerActionLabel(
                                 "Restart",
                                 symbol: "arrow.clockwise",
-                                focused: focusedAction == .restart
+                                focused: focusedAction == .restart,
+                                scale: controlScale
                             )
                         }
                         .buttonStyle(.borderless)
@@ -492,7 +493,8 @@ struct TVPersistentMiniPlayer: View {
                             miniPlayerActionLabel(
                                 "Stop",
                                 symbol: "stop.fill",
-                                focused: focusedAction == .stop
+                                focused: focusedAction == .stop,
+                                scale: controlScale
                             )
                         }
                         .buttonStyle(.borderless)
@@ -546,17 +548,21 @@ struct TVPersistentMiniPlayer: View {
     }
 
     /// A visible focused state is required when tvOS's white focus plate is
-    /// disabled. Keep a fixed-size symbol and highlight the full button only.
+    /// disabled. Scale the controls to the player and highlight each full button.
     private func miniPlayerActionLabel(
         _ title: LocalizedStringKey,
         symbol: String,
-        focused: Bool
+        focused: Bool,
+        scale: CGFloat
     ) -> some View {
-        TVFixedButtonLabel(title: title, systemName: symbol, iconSize: 20)
-            .font(.system(size: 18, weight: .semibold))
+        TVFixedButtonLabel(title: title, systemName: symbol, iconSize: 22 * scale)
+            .font(.system(size: 20 * scale, weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(height: 48)
+            .padding(.horizontal, 8 * scale)
+            .frame(maxWidth: .infinity)
+            .frame(height: min(50, 46 * scale))
             .background {
                 RoundedRectangle(cornerRadius: 13)
                     .fill(focused ? TVNeonTheme.panelGradient(theme) : panelFill)

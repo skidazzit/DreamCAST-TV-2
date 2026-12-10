@@ -2,7 +2,8 @@
 import SwiftUI
 import UIKit
 
-/// Observes remote activity without consuming the guide's focus or button events.
+/// Opens the active mini player after 60 seconds without consuming remote input.
+/// Mounted at the app root so the countdown follows playback across all tabs.
 struct TVGuideIdleFullscreen: UIViewRepresentable {
     let openFullScreen: () -> Void
 

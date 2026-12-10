@@ -148,6 +148,7 @@
                     previewVideo
                 }
             }
+            .frame(maxWidth: .infinity)
             .frame(height: layout.height)
             // The video remains its original 16:9 size; a separate footer
             // reserves room for buttons beneath it, above the guide rows.
@@ -162,8 +163,12 @@
         }
 
         private var previewInfo: some View {
-            EPGHeroInfo(hero: hero, settled: settledRow)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            ZStack(alignment: .bottomLeading) {
+                // A concrete flexible view reserves this column even without data.
+                Color.clear
+                EPGHeroInfo(hero: hero, settled: settledRow, fallback: target)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
 
         private var previewVideo: some View {
