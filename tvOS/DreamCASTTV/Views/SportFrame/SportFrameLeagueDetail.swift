@@ -151,7 +151,7 @@ final class SportFrameLeagueDetailStore: ObservableObject {
     @Published private(set) var liveUpcoming: [SportEvent] = []
     @Published private(set) var recentResults: [SportEvent] = []
     @Published private(set) var standings: [SportFrameLeagueStanding] = []
-    @Published private(set) var standingsSource = "TheSportsDB"
+    @Published private(set) var standingsSource = "DreamCAST"
     @Published private(set) var espnMatches: [SportsZoneESPNMatch] = []
     @Published private(set) var highlights: [SportFrameLeagueHighlight] = []
     @Published private(set) var season: String?
@@ -200,19 +200,36 @@ final class SportFrameLeagueDetailStore: ObservableObject {
         _ = await (schedule, table, video)
     }
 
+    /// All TheSportsDB reads use shared snapshots. A missing snapshot is not
+    /// an instruction to query the provider directly.
     private static func request(_ endpoint: String, query: [URLQueryItem]) async throws -> Data {
-        guard var components = URLComponents(string:
-            "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/\(endpoint)"
-        ) else { throw URLError(.badURL) }
-        components.queryItems = query
-        guard let url = components.url else { throw URLError(.badURL) }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 12
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw URLError(.badServerResponse)
+        func value(_ name: String) -> String? { query.first { $0.name == name }?.value }
+        func id(_ name: String) throws -> String {
+            guard let id = value(name), id.range(of: #"^[0-9]{1,12}$"#, options: .regularExpression) != nil else {
+                throw URLError(.badURL)
+            }
+            return id
         }
-        return data
+        switch endpoint {
+        case "eventsnextleague.php": return try await SportsZoneMasterAPI.data("/v1/next/" + id("id"))
+        case "eventspastleague.php": return try await SportsZoneMasterAPI.data("/v1/past/" + id("id"))
+        case "lookuptable.php": return try await SportsZoneMasterAPI.data("/v1/standings/" + id("l"))
+        case "lookupleague.php": return try await SportsZoneMasterAPI.data("/v1/league/" + id("id"))
+        case "eventsday.php", "eventshighlights.php":
+            guard let date = value("d") else { throw URLError(.badURL) }
+            let path = endpoint == "eventsday.php" ? "/v1/events" : "/v1/highlights"
+            let data = try await SportsZoneMasterAPI.data(path, date: date)
+            guard let leagueID = value("l") else { return data }
+            guard var payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let rows = payload["events"] as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
+            payload["events"] = rows.filter { row in
+                if let raw = row["idLeague"] as? String { return raw == leagueID }
+                if let raw = row["idLeague"] as? NSNumber { return raw.stringValue == leagueID }
+                return false
+            }
+            return try JSONSerialization.data(withJSONObject: payload)
+        default: throw URLError(.unsupportedURL)
+        }
     }
 
     private func loadMatches(leagueID: String, espn: SportsZoneESPNLeague?) async {
@@ -247,8 +264,9 @@ final class SportFrameLeagueDetailStore: ObservableObject {
             .sorted(by: SportEvent.oldestFirst)
             .prefix(10).map { $0 }
 
-        recentResults = Array(pastEvents
-            .filter { !$0.isLive && !$0.isUpcoming }
+        var resultIDs = Set<String>()
+        recentResults = Array((current + pastEvents)
+            .filter { SportsZoneScoreRefreshPolicy.isFinal(SportsZoneScoreRefreshPolicy.matchStatus($0.strStatus, progress: $0.strProgress)) && resultIDs.insert($0.idEvent).inserted }
             .sorted(by: SportEvent.newestFirst)
             .prefix(4))
             .sorted(by: SportEvent.oldestFirst)
@@ -276,7 +294,7 @@ final class SportFrameLeagueDetailStore: ObservableObject {
                 .prefix(10).map { $0 }
         }
         if today == nil && next == nil && past == nil && espnMatches.isEmpty {
-            matchError = "Could not load league matches. Pull down to retry."
+            matchError = "Shared league matches are not ready. Try refreshing later."
         }
     }
 
@@ -294,7 +312,7 @@ final class SportFrameLeagueDetailStore: ObservableObject {
             standings = (try? JSONDecoder().decode(SportFrameLeagueTableResponse.self, from: table).table) ?? []
         } else {
             standings = []
-            tableError = "Could not load standings. Try refreshing."
+            tableError = "Shared standings are not ready or not supported for this league."
         }
         if let lookup, let info = (try? JSONDecoder().decode(
             SportFrameLeagueLookupResponse.self, from: lookup
@@ -303,7 +321,7 @@ final class SportFrameLeagueDetailStore: ObservableObject {
             badgeURL = [info.strBadge, info.strLogo].compactMap { $0 }
                 .first { !$0.isEmpty }.flatMap(URL.init(string:))
         }
-        standingsSource = "TheSportsDB"
+        standingsSource = "DreamCAST"
         // Free API tables can stop at five entries. ESPN fills known leagues
         // only when it returns a more complete set of teams.
         if standings.count < 8, let espn {
@@ -335,36 +353,11 @@ final class SportFrameLeagueDetailStore: ObservableObject {
             return url
         }
 
-        // Premium supports an exact event-ID highlight lookup.
-        if SportsDBAccess.hasPremiumKey, Int(event.idEvent) != nil,
-           let url = URL(string:
-                "https://www.thesportsdb.com/api/v2/json/lookup/event_highlights/\(event.idEvent)") {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 10
-            request.setValue(SportsDBAccess.apiKey, forHTTPHeaderField: "X-API-KEY")
-            if let response = try? await URLSession.shared.data(for: request),
-               (response.1 as? HTTPURLResponse)?.statusCode == 200 {
-                let clips = SportFrameLeagueHighlight.decode(
-                    response.0, fallbackDate: event.dateEvent ?? ""
-                )
-                if let video = clips.first(where: { SportFrameLeagueHighlight.isYouTubeVideo($0.videoURL) }) {
-                    return video.videoURL
-                }
-            }
-        }
-
-        // The public v1 API lists highlights by match day, not event ID.
-        if let date = event.dateEvent {
-            var query = [URLQueryItem(name: "d", value: date)]
-            if let leagueID = event.idLeague, !leagueID.isEmpty {
-                query.append(URLQueryItem(name: "l", value: leagueID))
-            }
-            if let data = try? await Self.request("eventshighlights.php", query: query) {
-                let clips = SportFrameLeagueHighlight.decode(data, fallbackDate: date)
-                if let video = SportFrameLeagueHighlight.videoURL(for: event, in: clips) {
-                    return video
-                }
-            }
+        // The shared highlights feed covers today and yesterday in UTC.
+        if let date = event.dateEvent,
+           let data = try? await Self.request("eventshighlights.php", query: [URLQueryItem(name: "d", value: date)]) {
+            let clips = SportFrameLeagueHighlight.decode(data, fallbackDate: date)
+            if let video = SportFrameLeagueHighlight.videoURL(for: event, in: clips) { return video }
         }
 
         return SportFrameLeagueHighlight.searchURL(for: event)
@@ -380,15 +373,14 @@ final class SportFrameLeagueDetailStore: ObservableObject {
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.dateFormat = "yyyy-MM-dd"
         let calendar = Calendar(identifier: .gregorian)
-        let days = (0..<7).compactMap { offset -> String? in
+        let days = (0..<2).compactMap { offset -> String? in
             guard let date = calendar.date(byAdding: .day, value: -offset, to: .now) else { return nil }
             return formatter.string(from: date)
         }
         var found: [SportFrameLeagueHighlight] = []
         var seen = Set<String>()
         var successfulResponses = 0
-        // Two requests at a time limits traffic, while showing fetched clips as
-        // soon as a pair finishes. The Free API may have just two clips per day.
+        // The master stores two UTC dates. Filter by league before displaying.
         for offset in stride(from: 0, to: days.count, by: 2) {
             guard !Task.isCancelled else { return }
             let firstDate = days[offset]
@@ -597,8 +589,8 @@ struct SportFrameLeagueDetail: View {
                     .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
                 }
             }
-            if !store.standings.isEmpty && store.standingsSource == "TheSportsDB" && !SportsDBAccess.hasPremiumKey {
-                Text("The Free API may show only the first five table rows.")
+            if !store.standings.isEmpty && store.standingsSource == "DreamCAST" && store.standings.count <= 5 {
+                Text("Shared standings may be incomplete.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

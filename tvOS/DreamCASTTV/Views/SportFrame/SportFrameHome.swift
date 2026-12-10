@@ -18,7 +18,7 @@ private enum SportsZoneAPIConnectionStatus: Equatable {
         case .unchecked: "Not checked"
         case .checking: "Checking connection…"
         case .connected: "Connected"
-        case .invalidKey: "Premium key rejected"
+        case .invalidKey: "Access denied"
         case .rateLimited: "Rate limit reached"
         case .unavailable: "Connection failed"
         case .unexpectedResponse: "Unexpected API response"
@@ -27,10 +27,10 @@ private enum SportsZoneAPIConnectionStatus: Equatable {
 
     var detail: String {
         switch self {
-        case .unchecked: "Test access to TheSportsDB."
-        case .checking: "Contacting TheSportsDB…"
+        case .unchecked: "Test access to the DreamCAST Sports API."
+        case .checking: "Contacting DreamCAST…"
         case .connected: "The DreamCAST master sports feed is ready."
-        case .invalidKey: "Check your key or remove it to switch to Free."
+        case .invalidKey: "The shared server denied access."
         case .rateLimited: "Too many requests. Try again shortly."
         case .unavailable: "Check your connection and try again."
         case .unexpectedResponse: "The server returned data we could not verify."
@@ -197,8 +197,6 @@ struct SportFrameHome: View {
         sharedPlayback ?? sportsPlayback
     }
     @State private var pendingMedia: PlayableMedia?
-    @State private var premiumKeyInput = ""
-    @State private var keyMessage: String?
     @State private var apiConnectionStatus: SportsZoneAPIConnectionStatus = .unchecked
     @State private var apiLastChecked: Date?
     /// A new ID cancels the previous test when changing or checking the key.
@@ -1140,45 +1138,17 @@ struct SportFrameHome: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Text("Shared scores and schedules do not require a personal API key. The optional key below is for league details, broadcast listings, artwork and highlights until those features move to the shared server.")
+                Text("SportsZone uses the shared DreamCAST server. No personal TheSportsDB API key is required.")
                     .foregroundStyle(.secondary)
-
-                SecureField("Optional legacy API key", text: $premiumKeyInput)
-                    .textContentType(.password)
-
-                HStack(spacing: 16) {
-                    Button("Save Key") {
-                        if SportsDBAccess.save(premiumKeyInput) {
-                            premiumKeyInput = ""
-                            keyMessage = "Premium key saved."
-                            apiCheckID += 1
-                        } else {
-                            keyMessage = "Enter a valid Premium API key."
-                        }
-                    }
-                    Button("Remove Key") {
-                        SportsDBAccess.remove()
-                        premiumKeyInput = ""
-                        keyMessage = "Legacy key removed. Shared scores and schedules are unchanged."
-                        apiCheckID += 1
-                    }
-                    Button("Test Connection") {
-                        apiCheckID += 1
-                    }
+                Button("Test Connection") { apiCheckID += 1 }
                     .disabled(apiConnectionStatus == .checking)
-                }
-                .buttonStyle(TVSelectionRowButtonStyle())
-                .focusSection()
+                    .buttonStyle(TVSelectionRowButtonStyle())
 
-                if let keyMessage {
-                    Text(keyMessage).foregroundStyle(.secondary)
-                }
             }
         }
         .padding(24)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 20))
-        // The panel is mounted only on the Settings page. Re-test on entry,
-        // and after Save, Remove, or an explicit Test Connection action.
+        // Re-test on entry and on an explicit Test Connection action.
         .task(id: apiCheckID) {
             await checkSportsDBConnection()
         }
@@ -1441,7 +1411,7 @@ private struct SportFrameFixtureCard: View {
                 .frame(minWidth: 115, alignment: .trailing)
             }
             Divider().overlay(.white.opacity(0.15))
-            SportFrameFixtureBroadcasters(eventID: event.idEvent)
+            SportFrameFixtureBroadcasters(event: event)
         }
         .padding(22)
         .frame(maxWidth: .infinity, minHeight: 205, alignment: .topLeading)
@@ -1465,7 +1435,7 @@ private struct SportFrameFixtureCard: View {
     }
 }
 
-private struct SportFrameBroadcaster: Decodable, Identifiable {
+private struct SportFrameBroadcaster: Identifiable {
     let id: String?
     let strChannel: String?
     let strLogo: String?
@@ -1474,26 +1444,44 @@ private struct SportFrameBroadcaster: Decodable, Identifiable {
     var stableID: String { id ?? name }
 }
 
-private struct SportFrameBroadcastResponse: Decodable { let tvevent: [SportFrameBroadcaster]? }
-
 @MainActor
 private enum SportFrameBroadcasts {
-    static func fetch(eventID: String) async -> [SportFrameBroadcaster] {
-        guard let url = URL(string: "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/lookuptv.php?id=\(eventID)") else { return [] }
-        do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 8
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
-            let records = try JSONDecoder().decode(SportFrameBroadcastResponse.self, from: data).tvevent ?? []
-            var seen = Set<String>()
-            return records.filter { seen.insert(ChannelMatcher.normalize($0.name)).inserted }
-        } catch { return [] }
+    static func fetch(event: SportEvent) async -> [SportFrameBroadcaster] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: .now)
+        let tomorrow = formatter.string(from: Date().addingTimeInterval(86_400))
+        let preferred = event.dateEvent ?? event.startDate.map { formatter.string(from: $0) }
+        let dates = preferred == tomorrow ? [tomorrow, today] : [today, tomorrow]
+        var seen = Set<String>()
+        var results: [SportFrameBroadcaster] = []
+        for date in dates {
+            guard !Task.isCancelled else { return [] }
+            guard let data = try? await SportsZoneMasterAPI.data("/v1/broadcasts", date: date),
+                  let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let records = payload["tvevents"] as? [[String: Any]] else { continue }
+            for row in records {
+                func field(_ key: String) -> String? {
+                    if let value = row[key] as? String { return value }
+                    if let value = row[key] as? NSNumber { return value.stringValue }
+                    return nil
+                }
+                guard field("idEvent") == event.idEvent,
+                      let name = ["strChannel", "strTVStation", "strTVChannel"]
+                        .compactMap({ field($0) }).first(where: { !$0.isEmpty }),
+                      seen.insert(ChannelMatcher.normalize(name)).inserted else { continue }
+                results.append(SportFrameBroadcaster(id: field("idChannel") ?? field("idTV"),
+                                                     strChannel: name, strLogo: nil))
+            }
+        }
+        return results
     }
 }
 
 private struct SportFrameFixtureBroadcasters: View {
-    let eventID: String
+    let event: SportEvent
     @State private var listings: [SportFrameBroadcaster] = []
     @State private var loaded = false
 
@@ -1511,9 +1499,9 @@ private struct SportFrameFixtureBroadcasters: View {
             }
             if listings.count > 3 { Text("+\(listings.count - 3)").foregroundStyle(.secondary) }
         }
-        .task(id: eventID) {
+        .task(id: event.idEvent) {
             loaded = false
-            listings = await SportFrameBroadcasts.fetch(eventID: eventID)
+            listings = await SportFrameBroadcasts.fetch(event: event)
             loaded = true
         }
     }
@@ -1815,7 +1803,7 @@ struct SportFrameMatchSheet: View {
         }
         .task(id: event.idEvent) {
             loading = true
-            broadcasters = await SportFrameBroadcasts.fetch(eventID: event.idEvent)
+            broadcasters = await SportFrameBroadcasts.fetch(event: event)
             guard !Task.isCancelled else { return }
             let fixture = makeFixture()
             let matches = await SportsChannelResolver.resolve(
