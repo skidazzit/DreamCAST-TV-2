@@ -275,22 +275,6 @@ private fun DreamcastApp(
     var showMiniGuide by remember { mutableStateOf(false) }
     var showPlaybackDiagnostics by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        snapshotFlow {
-            val channel = playing
-            if (foreground && windowFocused() && tab == "Live TV" && channel?.kind == MediaKind.Live &&
-                !fullScreen && !playlistSetupOpen && !showExitConfirmation &&
-                channelActions == null && multiViewSeed == null && multiViewSecond == null
-            ) {
-                channel.url to remoteActivity()
-            } else null
-        }.collectLatest { idleSession ->
-            if (idleSession != null) {
-                delay(60_000L)
-                fullScreen = true
-            }
-        }
-    }
     val swapMultiView = {
         multiViewSwapped = !multiViewSwapped
         secondHasAudio = multiViewSwapped
@@ -856,6 +840,23 @@ private fun DreamcastApp(
             )
         }
         val preview: @Composable () -> Unit = {
+            LaunchedEffect(Unit) {
+                fun idleSession(): Pair<String, Int>? {
+                    val channel = playing ?: return null
+                    return if (foreground && windowFocused() && !fullScreen && !playlistSetupOpen &&
+                        !showExitConfirmation && channelActions == null && multiViewSeed == null && multiViewSecond == null
+                    ) {
+                        channel.url to remoteActivity()
+                    } else null
+                }
+
+                snapshotFlow { idleSession() }.collectLatest { session ->
+                    if (session != null) {
+                        delay(60_000L)
+                        if (session == idleSession()) fullScreen = true
+                    }
+                }
+            }
             SharedPreview(
                 playing = playing != null,
                 video = videoSurface,

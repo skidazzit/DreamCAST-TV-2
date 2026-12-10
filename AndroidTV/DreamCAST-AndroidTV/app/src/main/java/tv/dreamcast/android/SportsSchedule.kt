@@ -236,12 +236,7 @@ internal class SportsSchedule {
         val date = runCatching { LocalDate.parse(event.date) }.getOrNull() ?: return emptyList()
         val today = LocalDate.now(ZoneOffset.UTC)
         if (date !in today.minusDays(1)..today) return emptyList()
-        return rows("/v1/highlights?date=$date", "events")
-            .filter { it.field("idEvent") == event.id }
-            .mapNotNull { row ->
-                listOf("strVideo", "strYoutube", "strURL").map { row.field(it) }
-                    .firstOrNull { it.isNotBlank() }
-            }.distinct()
+        return decodeSharedHighlightUrls(masterPayload("/v1/highlights?date=$date"), event.id)
     }
 
     private suspend fun rows(path: String, key: String): List<JSONObject> =
@@ -261,6 +256,19 @@ internal class SportsSchedule {
             connection.disconnect()
         }
     }
+}
+
+internal fun decodeSharedHighlightUrls(payload: JSONObject, eventId: String): List<String> {
+    if (eventId.isBlank()) return emptyList()
+    return listOf("tvhighlights", "highlights", "events", "videos", "event_highlights", "lookup")
+        .asSequence()
+        .mapNotNull(payload::optJSONArray)
+        .flatMap { array -> (0 until array.length()).asSequence().mapNotNull(array::optJSONObject) }
+        .filter { it.field("idEvent") == eventId }
+        .flatMap { row -> sequenceOf(row.field("strVideo"), row.field("strYoutube"), row.field("strURL")) }
+        .filter(String::isNotBlank)
+        .distinct()
+        .toList()
 }
 
 private fun JSONObject.records(key: String): List<JSONObject> {

@@ -128,10 +128,13 @@ internal fun SportsHighlightsPanel(
     val context = LocalContext.current
     val palette = LocalTvPalette.current
     val keyValue by preferences.youtubeApiKey.collectAsState(initial = null)
-    val query = remember(event.name, event.league, date) {
-        listOf(event.name, event.league, date.toString(), "highlights").filter(String::isNotBlank).joinToString(" ")
+    val query = remember(event, date) {
+        val match = if (event.homeTeam.isNotBlank() && event.awayTeam.isNotBlank()) {
+            "${event.homeTeam} vs ${event.awayTeam}"
+        } else event.name
+        listOf(match, event.league, date.toString(), "highlights").filter(String::isNotBlank).joinToString(" ")
     }
-    val linkedVideo = remember(event.videoUrl) {
+    val linkedVideo = remember(event.videoUrl, event.name) {
         event.videoUrl?.let(::youtubeHighlightId)?.let { HighlightVideo(it, event.name) }
     }
     var sharedVideos by remember(event.id) { mutableStateOf(emptyList<HighlightVideo>()) }
@@ -154,24 +157,24 @@ internal fun SportsHighlightsPanel(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(event.id, retry) {
-        try {
-            sharedVideos = SportsSchedule().highlights(event).mapNotNull { url ->
-                youtubeHighlightId(url)?.let { HighlightVideo(it, event.name) }
-            }
-        } catch (_: IOException) {
-            // Keep the linked clip and existing YouTube search fallback.
-        } catch (_: JSONException) {
-            // Keep the linked clip and existing YouTube search fallback.
-        }
-    }
-
-    LaunchedEffect(query, keyValue, retry) {
+    LaunchedEffect(event.id, event.date, query, keyValue, linkedVideo, retry) {
         searching = true
         error = false
         sharedUnavailable = false
+        videos = emptyList()
         try {
-            videos = searchHighlights(query, keyValue)
+            sharedVideos = try {
+                SportsSchedule().highlights(event).mapNotNull { url ->
+                    youtubeHighlightId(url)?.let { HighlightVideo(it, event.name) }
+                }
+            } catch (_: IOException) {
+                emptyList()
+            } catch (_: JSONException) {
+                emptyList()
+            }
+            if (linkedVideo == null && sharedVideos.isEmpty()) {
+                videos = searchHighlights(query, keyValue)
+            }
         } catch (_: YouTubeSearchUnavailable) {
             sharedUnavailable = true
         } catch (_: IOException) {
@@ -204,7 +207,7 @@ internal fun SportsHighlightsPanel(
                 Text(stringResource(R.string.sports_match_back))
             }
             TvActionButton(onClick = { openOnYouTube(context, query, selected?.id) }) {
-                Text(stringResource(R.string.sports_highlights_open))
+                Text(stringResource(if (selected == null) R.string.sports_highlights_search_youtube else R.string.sports_highlights_open))
             }
         }
         val video = selected
