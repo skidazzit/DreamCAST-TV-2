@@ -78,14 +78,24 @@ internal fun SportsLeagueDetailPanel(
     var summary by remember(route) { mutableStateOf<SportsLeagueSummary?>(null) }
     var next by remember(route) { mutableStateOf(emptyList<SportsEvent>()) }
     var past by remember(route) { mutableStateOf(emptyList<SportsEvent>()) }
-    var standings by remember(route) { mutableStateOf(emptyList<SportsStanding>()) }
+    var sharedStandings by remember(route) { mutableStateOf(emptyList<SportsStanding>()) }
+    var espnStandings by remember(route) { mutableStateOf(emptyList<SportsStanding>()) }
+    var espnMatches by remember(route) { mutableStateOf(emptyList<EspnMatch>()) }
+    val espnLeague = remember(route) { EspnLeague.map(route.name, route.sport) }
+    val tableChoice = remember(sharedStandings, espnStandings) { chooseLeagueTable(sharedStandings, espnStandings) }
+    val standings = tableChoice.rows
     var loading by remember(route) { mutableStateOf(true) }
     var unavailable by remember(route) { mutableStateOf(false) }
     var partial by remember(route) { mutableStateOf(false) }
     var retry by remember(route) { mutableIntStateOf(0) }
     var now by remember(route) { mutableStateOf(Instant.now()) }
     val merged = remember(currentEvents, next, past) { mergedLeagueEvents(currentEvents, next, past) }
-    val upcoming = remember(merged, now) { leagueUpcoming(merged, now) }
+    val upcoming = remember(merged, now, espnMatches) {
+        val shared = leagueUpcoming(merged, now)
+        val fallback = if (shared.size < 4) missingEspnFixtures(merged, espnMatches) else emptyList()
+        leagueUpcoming(shared + fallback, now)
+    }
+    val latestEvents by rememberUpdatedState(currentEvents)
     val results = remember(merged) { leagueResults(merged) }
     val groups = remember(standings) { standings.groupBy { it.group } }
     val soccer = route.sport.equals("Soccer", ignoreCase = true)
@@ -113,8 +123,24 @@ internal fun SportsLeagueDetailPanel(
                     if (a != null) summary = a
                     if (b != null) next = b
                     if (c != null) past = c
-                    if (d != null) standings = d
+                    if (d != null) sharedStandings = d
                     partial = a == null || b == null || c == null || d == null
+                }
+            }
+            if (espnLeague != null) {
+                coroutineScope {
+                    val fallbackTable = async {
+                        if (sharedStandings.size < 8) AndroidEspnFallback.standings(espnLeague) else emptyList()
+                    }
+                    val fallbackMatches = async {
+                        val shared = mergedLeagueEvents(latestEvents, next, past)
+                        if (leagueUpcoming(shared, Instant.now()).size < 4) AndroidEspnFallback.matches(espnLeague, route)
+                        else emptyList()
+                    }
+                    val newTable = fallbackTable.await()
+                    val newMatches = fallbackMatches.await()
+                    if (newTable.isNotEmpty() || sharedStandings.size >= 8) espnStandings = newTable
+                    espnMatches = newMatches
                 }
             }
             loading = false
@@ -146,7 +172,8 @@ internal fun SportsLeagueDetailPanel(
             item { LeagueSectionTitle(stringResource(R.string.sports_league_upcoming)) }
             if (upcoming.isEmpty() && !loading) item { LeagueEmpty() }
             items(upcoming, key = { "upcoming:" + it.id }) { event ->
-                LeagueMatchRow(event) { onEvent(event) }
+                if (event.id.startsWith("espn:")) EspnLeagueMatchRow(event)
+                else LeagueMatchRow(event) { onEvent(event) }
             }
             item { LeagueSectionTitle(stringResource(R.string.sports_league_results)) }
             if (results.isEmpty() && !loading) item { LeagueEmpty() }
@@ -154,16 +181,28 @@ internal fun SportsLeagueDetailPanel(
                 LeagueMatchRow(event) { onEvent(event) }
             }
             item { LeagueSectionTitle(stringResource(R.string.sports_league_standings)) }
-            if (!soccer) item {
-                Text(stringResource(R.string.sports_league_table_unsupported), color = TextGrey, fontSize = 13.sp)
-            } else if (standings.isEmpty() && !loading) item { LeagueEmpty() }
+            if (standings.isEmpty() && !loading) {
+                if (!soccer && espnLeague == null) item {
+                    Text(stringResource(R.string.sports_league_table_unsupported), color = TextGrey, fontSize = 13.sp)
+                } else item { LeagueEmpty() }
+            }
+            val recordColumns = tableChoice.source == "ESPN" && espnLeague?.recordColumns == true
+            val drawLabel = when {
+                tableChoice.source == "ESPN" && espnLeague?.sport == "hockey" -> "OTL"
+                tableChoice.source == "ESPN" && espnLeague?.sport == "football" -> "T"
+                else -> "D"
+            }
             if (standings.isNotEmpty()) {
-                item { Text("DreamCAST • " + stringResource(R.string.sports_league_table_partial), color = TextGrey, fontSize = 12.sp) }
+                item {
+                    Text(stringResource(R.string.sports_league_source, tableChoice.source) +
+                        (if (tableChoice.source == "DreamCAST" && standings.size <= 5) " • " + stringResource(R.string.sports_league_table_partial) else ""),
+                        color = TextGrey, fontSize = 12.sp)
+                }
             }
             groups.forEach { (group, rows) ->
                 if (group.isNotBlank()) item(key = "group:" + group) { LeagueSectionTitle(group) }
                 item(key = "header:" + group) {
-                    StandingColumns("#", "Team", listOf("P", "W", "D", "L", "GD", "Pts"), null)
+                    StandingColumns("#", "Team", listOf("P", "W", drawLabel, "L", if (recordColumns) "PCT" else "GD", if (recordColumns) "GB" else "Pts"), null)
                 }
                 items(rows, key = { "table:" + group + ":" + it.team }) { row ->
                     var focused by remember { mutableStateOf(false) }
@@ -215,7 +254,35 @@ private fun LeagueMatchRow(event: SportsEvent, onClick: () -> Unit) {
             if (event.homeScore.isNotBlank() && event.awayScore.isNotBlank()) {
                 Text(event.homeScore + " – " + event.awayScore, fontWeight = FontWeight.Bold)
             }
-            Text(stringResource(event.phase.label), color = if (event.phase == SportsPhase.Live) palette.accent else TextGrey, fontSize = 11.sp)
+            Text(stringResource(event.phase.label) + " • DreamCAST", color = if (event.phase == SportsPhase.Live) palette.accent else TextGrey, fontSize = 11.sp)
+        }
+    }
+}
+
+/** Read-only ESPN row, like tvOS. No ESPN ID is sent to DreamCAST channel matching. */
+@Composable
+private fun EspnLeagueMatchRow(event: SportsEvent) {
+    val palette = LocalTvPalette.current
+    var focused by remember(event.id) { mutableStateOf(false) }
+    val kickoff = event.kickoffInstant()?.atZone(ZoneId.systemDefault())?.let {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).format(it)
+    } ?: event.date
+    Row(Modifier.fillMaxWidth().background(palette.raised, RoundedCornerShape(6.dp))
+        .border(1.dp, if (focused) palette.accent else palette.outline, RoundedCornerShape(6.dp))
+        .onFocusChanged { focused = it.isFocused }.focusable().padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChannelLogo(event.homeBadge, Modifier.size(32.dp), showBackground = false)
+        ChannelLogo(event.awayBadge, Modifier.size(32.dp), showBackground = false)
+        Column(Modifier.weight(1f)) {
+            Text(event.name, fontSize = 14.sp, color = TextWhite, maxLines = 2)
+            Text(kickoff, fontSize = 11.sp, color = TextGrey)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            if (event.homeScore.isNotBlank() && event.awayScore.isNotBlank()) {
+                Text(event.homeScore + " – " + event.awayScore, color = TextWhite, fontWeight = FontWeight.Bold)
+            }
+            Text(stringResource(event.phase.label) + " • ESPN", fontSize = 11.sp,
+                color = if (event.phase == SportsPhase.Live) palette.accent else TextGrey)
         }
     }
 }
