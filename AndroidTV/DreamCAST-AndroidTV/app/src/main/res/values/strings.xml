@@ -56,9 +56,6 @@
     <string name="sports_api">DreamCAST Sports API</string>
     <string name="sports_api_shared">Shared</string>
     <string name="sports_api_shared_detail">Shared sports data. No personal API key required.</string>
-    <string name="sports_api_free">Free</string>
-    <string name="sports_api_premium">Premium</string>
-    <string name="sports_api_invalid_key">TheSportsDB rejected the Premium key.</string>
     <string name="sports_api_rate_limited">DreamCAST rate limit reached. Try again later.</string>
     <string name="sports_api_checking">Checking connection…</string>
     <string name="sports_api_connected">Connected to DreamCAST</string>
@@ -102,7 +99,7 @@
     <string name="sports_highlights_search_failed">YouTube search failed. Check the API key or try again.</string>
     <string name="sports_highlights_empty">No embeddable highlights found for this match.</string>
     <string name="sports_highlights_embed_failed">Could not load the embedded player. Choose Open in YouTube.</string>
-    <string name="sports_refresh_api">Refresh events from TheSportsDB</string>
+    <string name="sports_refresh_api">Refresh events from DreamCAST</string>
     <string name="sports_feed_refreshing">Refreshing…</string>
     <string name="sports_feed_updated">Updated %1$s</string>
     <string name="sports_feed_date_status">%1$s · %2$s</string>
@@ -132,9 +129,6 @@
     <string name="player_diagnostics_playing">Playing</string>
     <string name="player_diagnostics_ready">Ready</string>
     <string name="player_diagnostics_idle">Idle</string>
-    <string name="sports_api_personal_key">Personal API key</string>
-    <string name="sports_api_personal_tier">Personal Premium</string>
-    <string name="sports_api_personal_detail">Enter your TheSportsDB Premium key to use it on this device. Remove it to return to the shared service.</string>
     <string name="sports_api_save_key">Save key</string>
     <string name="sports_api_remove_key">Remove key</string>
     <string name="player_video_fit">Fit</string>

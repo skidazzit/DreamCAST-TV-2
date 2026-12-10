@@ -123,6 +123,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            LaunchedEffect(Unit) {
+                SportsZonePreferences(applicationContext).removeLegacySportsCredential()
+            }
             DreamcastApp(
                 lifecycle, window, centerShortcut, onExit = ::finishAndRemoveTask,
                 setMiniGuideShortcut = { openMiniGuide = it },

@@ -20,15 +20,10 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val Context.sportsStore by preferencesDataStore("sports_zone")
-private val apiKeyCiphertext = stringPreferencesKey("api_key_ciphertext")
 private val youtubeKeyCiphertext = stringPreferencesKey("youtube_key_ciphertext")
 private const val youtubeKeyAlias = "dreamcast.youtube.v1"
 internal fun validYoutubeKey(value: String) = value.trim().matches(Regex("[A-Za-z0-9_-]{20,128}"))
-private const val sportsKeyAlias = "dreamcast.sportsdb.v1"
 private const val nonceSize = 12
-private val sportsApiKeyPattern = Regex("[A-Za-z0-9]{4,128}")
-
-internal fun validSportsApiKey(value: String): Boolean = sportsApiKeyPattern.matches(value.trim())
 
 private val sportsKey = stringSetPreferencesKey("followed_sports")
 internal val defaultSports = listOf("Soccer", "Basketball", "American Football", "Tennis", "Motorsport", "Ice Hockey", "Cricket")
@@ -50,7 +45,6 @@ internal class SportsZonePreferences(context: Context) {
         )
     }
 
-    val personalApiKey = keyFlow(apiKeyCiphertext, sportsKeyAlias, ::validSportsApiKey)
     val youtubeApiKey = keyFlow(youtubeKeyCiphertext, youtubeKeyAlias, ::validYoutubeKey)
 
     private fun keyFlow(storageKey: androidx.datastore.preferences.core.Preferences.Key<String>, alias: String, valid: (String) -> Boolean) = store.data.catch { failure ->
@@ -73,7 +67,23 @@ internal class SportsZonePreferences(context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun savePersonalApiKey(value: String?) = saveKey(value, apiKeyCiphertext, sportsKeyAlias, ::validSportsApiKey)
+    /** Idempotent cleanup of the retired credential, not the separate YouTube key. */
+    suspend fun removeLegacySportsCredential() = withContext(Dispatchers.IO) {
+        try {
+            val retired = stringPreferencesKey("api_key_ciphertext")
+            store.edit { if (it.contains(retired)) it.remove(retired) }
+            val keys = java.security.KeyStore.getInstance("AndroidKeyStore")
+            keys.load(null)
+            if (keys.containsAlias("dreamcast.sportsdb.v1")) keys.deleteEntry("dreamcast.sportsdb.v1")
+        } catch (_: IOException) {
+            // Retry on the next launch; do not block playback.
+        } catch (_: GeneralSecurityException) {
+            // Keystore may be unavailable until the device is unlocked.
+        } catch (_: ProviderException) {
+            // Keep SportsZone and the player usable if the device keystore fails.
+        }
+    }
+
     suspend fun saveYoutubeApiKey(value: String?) = saveKey(value, youtubeKeyCiphertext, youtubeKeyAlias, ::validYoutubeKey)
 
     private suspend fun saveKey(value: String?, storageKey: androidx.datastore.preferences.core.Preferences.Key<String>, alias: String, valid: (String) -> Boolean) {
