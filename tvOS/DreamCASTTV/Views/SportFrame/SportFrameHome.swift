@@ -29,7 +29,7 @@ private enum SportsZoneAPIConnectionStatus: Equatable {
         switch self {
         case .unchecked: "Test access to TheSportsDB."
         case .checking: "Contacting TheSportsDB…"
-        case .connected: "The selected API returned valid sports data."
+        case .connected: "The DreamCAST master sports feed is ready."
         case .invalidKey: "Check your key or remove it to switch to Free."
         case .rateLimited: "Too many requests. Try again shortly."
         case .unavailable: "Check your connection and try again."
@@ -438,7 +438,7 @@ struct SportFrameHome: View {
         }
         .paywall(isPresented: $showingMultiViewPaywall, highlight: .multiView)
         .task { await catalog.refresh() }
-        .task(id: "\(refreshRequest)|\(dayOffset)|\(followedValue)|\(selectedSport)|\(SportsDBAccess.apiKey)|\(page)|\(scenePhase == .active)") {
+        .task(id: "\(refreshRequest)|\(dayOffset)|\(followedValue)|\(selectedSport)|\(page)|\(scenePhase == .active)") {
             guard page == 0, scenePhase == .active else { return }
             let selectedDay = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
             await fixtures.pollSportsZone(sports: sportsForHub, date: selectedDay)
@@ -1077,10 +1077,10 @@ struct SportFrameHome: View {
                 apiSettingsExpanded.toggle()
             } label: {
                 HStack(spacing: 20) {
-                    Label("TheSportsDB API", systemImage: "network")
+                    Label("DreamCAST Sports API", systemImage: "network")
                         .font(.largeTitle.bold())
                     Spacer()
-                    Text(SportsDBAccess.hasPremiumKey ? "Premium" : "Free")
+                    Text("Shared")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(accent)
                         .padding(.horizontal, 18)
@@ -1117,12 +1117,10 @@ struct SportFrameHome: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Text(SportsDBAccess.hasPremiumKey
-                     ? "A Premium key is saved. The status above checks whether v2 access works."
-                     : "Using the public Free API. Save a Premium key to test v2 access.")
+                Text("Shared scores and schedules do not require a personal API key. The optional key below is for league details, broadcast listings, artwork and highlights until those features move to the shared server.")
                     .foregroundStyle(.secondary)
 
-                SecureField("Premium API key", text: $premiumKeyInput)
+                SecureField("Optional legacy API key", text: $premiumKeyInput)
                     .textContentType(.password)
 
                 HStack(spacing: 16) {
@@ -1138,7 +1136,7 @@ struct SportFrameHome: View {
                     Button("Remove Key") {
                         SportsDBAccess.remove()
                         premiumKeyInput = ""
-                        keyMessage = "Premium key removed. Using Free API."
+                        keyMessage = "Legacy key removed. Shared scores and schedules are unchanged."
                         apiCheckID += 1
                     }
                     Button("Test Connection") {
@@ -1168,23 +1166,9 @@ struct SportFrameHome: View {
         apiConnectionStatus = .checking
         apiLastChecked = nil
 
-        // The public v1 API uses key 123. Premium v2 requires a private key
-        // in the X-API-KEY header. Never show or log the saved key.
-        let isPremium = SportsDBAccess.hasPremiumKey
-        let endpoint = isPremium
-            ? "https://www.thesportsdb.com/api/v2/json/all/sports"
-            : "https://www.thesportsdb.com/api/v1/json/123/all_sports.php"
-        guard let url = URL(string: endpoint) else {
-            apiConnectionStatus = .unavailable
-            return
-        }
-
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: SportsZoneMasterAPI.url("/health"))
         request.timeoutInterval = 12
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        if isPremium {
-            request.setValue(SportsDBAccess.apiKey, forHTTPHeaderField: "X-API-KEY")
-        }
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
@@ -1198,14 +1182,9 @@ struct SportFrameHome: View {
             switch response.statusCode {
             case 200:
                 let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-                // Reject error messages and empty payloads even if the server
-                // replied 200. Both tiers return a list of sports.
-                let hasSports = payload?.values.contains {
-                    ($0 as? [[String: Any]])?.isEmpty == false
-                } == true
-                apiConnectionStatus = hasSports ? .connected : .unexpectedResponse
+                apiConnectionStatus = payload?["ready"] as? Bool == true ? .connected : .unexpectedResponse
             case 401, 403:
-                apiConnectionStatus = isPremium ? .invalidKey : .unavailable
+                apiConnectionStatus = .unavailable
             case 429:
                 apiConnectionStatus = .rateLimited
             default:
