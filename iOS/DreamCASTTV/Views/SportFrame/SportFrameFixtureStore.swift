@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import Security
 
 struct SportFrameScore: Equatable {
     let home: String?
@@ -121,6 +122,16 @@ final class FixtureStore: ObservableObject {
     @Published private(set) var loadedDate: Date?
     @Published private(set) var loading = false
     @Published private(set) var error: String?
+
+    // Delete only the retired personal sports credential. Never touch the YouTube account.
+    init() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.skidazzit.dreamcasttv2.sportsdb",
+            kSecAttrAccount as String: "sportFrameSportsDBPremiumKey"
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
 
     func fetch(sports: [String], date: Date, quietly: Bool = false) async {
         if !quietly { loading = true; error = nil }

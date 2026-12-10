@@ -34,22 +34,16 @@ enum SportsZoneScoreRefreshPolicy {
     }
 }
 
-enum SportsDBAccess {
-    private static let keychainAccount = "sportFrameSportsDBPremiumKey"
-
-    static var hasPremiumKey: Bool { loadKey() != nil }
-    static var apiKey: String { loadKey() ?? "123" }
-
-    static let youtubeAccount = "sportFrameYouTubeKey"
-
-    private static func keyQuery(_ account: String) -> [String: Any] {
+/// Keep the existing YouTube Keychain account so saved YouTube keys survive upgrades.
+enum SportsZoneYouTubeCredentials {
+    private static func keyQuery() -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "com.skidazzit.dreamcasttv2.sportsdb",
-         kSecAttrAccount as String: account]
+         kSecAttrAccount as String: "sportFrameYouTubeKey"]
     }
 
-    static func loadKey(account: String = keychainAccount) -> String? {
-        var query = keyQuery(account)
+    static func loadKey() -> String? {
+        var query = keyQuery()
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
@@ -58,23 +52,21 @@ enum SportsDBAccess {
         return String(data: data, encoding: .utf8)
     }
 
-    static func save(_ key: String, account: String = keychainAccount) -> Bool {
+    static func save(_ key: String) -> Bool {
         let cleaned = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        let allowed = account == youtubeAccount ? "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" : "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-        guard !cleaned.isEmpty, cleaned.unicodeScalars.allSatisfy({
-            CharacterSet(charactersIn: allowed).contains($0)
-        }) else { return false }
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+        guard !cleaned.isEmpty, cleaned.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
         let values: [String: Any] = [kSecValueData as String: Data(cleaned.utf8),
                                      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-        let status = SecItemUpdate(keyQuery(account) as CFDictionary, values as CFDictionary)
+        let status = SecItemUpdate(keyQuery() as CFDictionary, values as CFDictionary)
         if status == errSecSuccess { return true }
         guard status == errSecItemNotFound else { return false }
-        var query = keyQuery(account)
+        var query = keyQuery()
         query.merge(values) { _, new in new }
         return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
     }
 
-    static func remove(account: String = keychainAccount) { SecItemDelete(keyQuery(account) as CFDictionary) }
+    static func remove() { SecItemDelete(keyQuery() as CFDictionary) }
 }
 
 /// Read-only master API. Never attach a provider credential to these URLs.
@@ -137,6 +129,16 @@ final class FixtureStore: ObservableObject {
     @Published private(set) var loadedDate: Date?
     @Published private(set) var loading = false
     @Published private(set) var error: String?
+
+    // Delete only the retired personal sports credential. Never touch the YouTube account.
+    init() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.skidazzit.dreamcasttv2.sportsdb",
+            kSecAttrAccount as String: "sportFrameSportsDBPremiumKey"
+        ]
+        SecItemDelete(query as CFDictionary)
+    }
 
     func fetch(sports: [String], date: Date, quietly: Bool = false) async {
         if !quietly { loading = true; error = nil }

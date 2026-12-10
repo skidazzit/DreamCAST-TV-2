@@ -215,7 +215,7 @@ struct SportFrameLeagueDetailTV: View {
                 } else {
                     Text(event.timeLabel).font(.title3.bold())
                 }
-                Text(live ? "LIVE" : (matchScore.status ?? "TheSportsDB"))
+                Text(live ? "LIVE" : (matchScore.status ?? "DreamCAST"))
                     .font(.subheadline).foregroundStyle(live ? .green : .secondary)
             }
         }
@@ -275,7 +275,7 @@ struct SportFrameLeagueDetailTV: View {
             if store.loadingStandings { ProgressView("Loading standings…") }
             if let error = store.tableError { Text(error).foregroundStyle(.orange) }
             if !store.loadingStandings && store.standings.isEmpty && store.tableError == nil {
-                missing("No table available from TheSportsDB or ESPN for this league.")
+                missing("No table available from DreamCAST or ESPN for this league.")
             }
             ForEach(store.tableGroups) { group in
                 VStack(alignment: .leading, spacing: 12) {
@@ -348,7 +348,7 @@ struct SportFrameLeagueDetailTV: View {
             if store.loadingHighlights { ProgressView("Loading highlights…") }
             if let error = store.highlightError { Text(error).foregroundStyle(.orange) }
             if !store.loadingHighlights && store.highlights.isEmpty && store.highlightError == nil {
-                missing("No recent highlights available from TheSportsDB.")
+                missing("No recent highlights available from DreamCAST.")
             }
             LazyVGrid(columns: [.init(.flexible()), .init(.flexible())], spacing: 15) {
                 ForEach(store.highlights) { video in
@@ -477,13 +477,13 @@ struct TVMatchHighlights: View {
                 SecureField("YouTube Data API key", text: $input)
                 if !keyError.isEmpty { Text(keyError) }
                 Button("Save key") {
-                    if SportsDBAccess.save(input, account: SportsDBAccess.youtubeAccount) {
+                    if SportsZoneYouTubeCredentials.save(input) {
                         editKey = false
                         retry += 1
                     } else { keyError = "Couldn’t save this key." }
                 }
                 Button("Use shared search") {
-                    SportsDBAccess.remove(account: SportsDBAccess.youtubeAccount)
+                    SportsZoneYouTubeCredentials.remove()
                     editKey = false
                     retry += 1
                 }
@@ -521,7 +521,7 @@ struct TVMatchHighlights: View {
     }
 
     private func search() async {
-        let key = SportsDBAccess.loadKey(account: SportsDBAccess.youtubeAccount)
+        let key = SportsZoneYouTubeCredentials.loadKey()
         var url = URLComponents()
         url.scheme = "https"
         url.host = key == nil ? "dreamcast-sports-proxy.onrender.com" : "www.googleapis.com"
