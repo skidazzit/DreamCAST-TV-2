@@ -468,51 +468,6 @@ private struct SportFrameFixtureCard: View {
     }
 }
 
-struct SportFrameBroadcaster: Identifiable {
-    let id: String?
-    let strChannel: String?
-    let strLogo: String?
-    var name: String { strChannel ?? "TV Channel" }
-    var logoURL: URL? { strLogo.flatMap(URL.init(string:)) }
-    var stableID: String { id ?? name }
-}
-
-@MainActor
-enum SportFrameBroadcasts {
-    static func fetch(event: SportEvent) async -> [SportFrameBroadcaster] {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM-dd"
-        let today = formatter.string(from: .now)
-        let tomorrow = formatter.string(from: Date().addingTimeInterval(86_400))
-        let preferred = event.dateEvent ?? event.startDate.map { formatter.string(from: $0) }
-        let dates = preferred == tomorrow ? [tomorrow, today] : [today, tomorrow]
-        var seen = Set<String>()
-        var results: [SportFrameBroadcaster] = []
-        for date in dates {
-            guard !Task.isCancelled else { return [] }
-            guard let data = try? await SportsZoneMasterAPI.data("/v1/broadcasts", date: date),
-                  let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  let records = payload["tvevents"] as? [[String: Any]] else { continue }
-            for row in records {
-                func field(_ key: String) -> String? {
-                    if let value = row[key] as? String { return value }
-                    if let value = row[key] as? NSNumber { return value.stringValue }
-                    return nil
-                }
-                guard field("idEvent") == event.idEvent,
-                      let name = ["strChannel", "strTVStation", "strTVChannel"]
-                        .compactMap({ field($0) }).first(where: { !$0.isEmpty }),
-                      seen.insert(ChannelMatcher.normalize(name)).inserted else { continue }
-                results.append(SportFrameBroadcaster(id: field("idChannel") ?? field("idTV"),
-                                                     strChannel: name, strLogo: nil))
-            }
-        }
-        return results
-    }
-}
-
 private struct SportFrameFixtureBroadcasters: View {
     let event: SportEvent
     @State private var listings: [SportFrameBroadcaster] = []
