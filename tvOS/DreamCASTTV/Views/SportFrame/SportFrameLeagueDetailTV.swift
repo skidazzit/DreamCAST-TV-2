@@ -288,8 +288,8 @@ struct SportFrameLeagueDetailTV: View {
                 .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
             }
             if !store.standings.isEmpty
-                && store.standingsSource == "TheSportsDB" && !SportsDBAccess.hasPremiumKey {
-                Text("The Free API may show only five table rows.")
+                && store.standingsSource == "DreamCAST" && store.standings.count <= 5 {
+                Text("Shared standings may be incomplete.")
                     .foregroundStyle(.secondary).font(.subheadline)
             }
         }
