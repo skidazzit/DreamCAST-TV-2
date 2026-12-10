@@ -33,10 +33,9 @@ final class SportFrameCatalog: ObservableObject {
     }
 
     func refresh() async {
-        let base = "https://www.thesportsdb.com/api/v1/json/\(SportsDBAccess.apiKey)/"
         do {
-            async let sportsRequest = URLSession.shared.data(from: URL(string: base + "all_sports.php")!)
-            async let leaguesRequest = URLSession.shared.data(from: URL(string: base + "all_leagues.php")!)
+            async let sportsRequest = URLSession.shared.data(from: SportsZoneMasterAPI.url("/v1/sports"))
+            async let leaguesRequest = URLSession.shared.data(from: SportsZoneMasterAPI.url("/v1/leagues"))
             let (sportData, sportResponse) = try await sportsRequest
             guard (sportResponse as? HTTPURLResponse)?.statusCode == 200
             else { throw URLError(.badServerResponse) }
