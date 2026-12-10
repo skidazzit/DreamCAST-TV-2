@@ -508,6 +508,7 @@ struct TVPersistentMiniPlayer: View {
                         }
                     }
                     .background(panelFill)
+                    .focusSection()
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
                 .clipped()

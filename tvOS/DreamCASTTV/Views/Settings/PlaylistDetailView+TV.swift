@@ -61,7 +61,7 @@ import SwiftData
                             // Only the assigned provider can be selected here.
                             XtreamProviderPicker(serverURL: $editServerURL)
                         } else {
-                            TVSettingsField(title: serverURLFieldTitle, placeholder: serverURLFieldTitle, text: $editServerURL, contentType: .URL)
+                            TVSettingsField(title: serverURLFieldTitle, placeholder: isM3U ? "Playlist URL" : (isStalker ? "Portal URL" : (playlist.sourceType == .webdav ? "Share URL" : "Server URL")), text: $editServerURL, contentType: .URL)
                         }
                         if isM3U {
                             TVSettingsField(title: "EPG URL (optional)", placeholder: "EPG URL", text: $editEPGURL, contentType: .URL)

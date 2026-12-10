@@ -189,7 +189,10 @@
             var body: some View {
                 let shape = RoundedRectangle(cornerRadius: cornerRadius)
                 label
-                    .background(DreamCASTDisplayColors.surface, in: shape)
+                    .background {
+                        shape.fill(focused ? AnyShapeStyle(TVNeonTheme.selection)
+                                   : AnyShapeStyle(DreamCASTDisplayColors.surface))
+                    }
                     .overlay {
                         shape.strokeBorder(
                             DreamCASTVisualSettings.theme.selectionAccent.opacity(focused ? 1 : 0.36),
@@ -202,16 +205,15 @@
         }
     }
 
-    /// Show a themed row while browsing and a native text field while editing.
+    /// Native fields open the tvOS keyboard directly when selected.
     struct TVSettingsField: View {
         let title: LocalizedStringKey
-        let placeholder: LocalizedStringKey
+        let placeholder: LocalizedStringResource
         @Binding var text: String
         var isSecure: Bool = false
         var contentType: UITextContentType?
         var whiteText = false
-        @State private var isEditing = false
-        @State private var draft = ""
+        @State private var editingRequest = 0
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
@@ -223,8 +225,7 @@
                     .padding(.horizontal, TVSettingsMetrics.rowHPadding)
 
                 Button {
-                    draft = text
-                    isEditing = true
+                    editingRequest += 1
                 } label: {
                     Group {
                         if text.isEmpty {
@@ -238,39 +239,25 @@
                     .lineLimit(1)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
                 .buttonStyle(TVPlaylistFieldButtonStyle())
-                .focusEffectDisabled()
+                .background(alignment: .topLeading) {
+                    TVTransparentTextField(
+                        placeholder: String(localized: placeholder),
+                        text: $text,
+                        isSecure: isSecure,
+                        contentType: contentType,
+                        editingRequest: editingRequest
+                    )
+                    .frame(width: 1, height: 1)
+                    .opacity(0.01)
+                    .clipped()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
                 .accessibilityLabel(Text(title))
                 .accessibilityValue(Text(verbatim: isSecure ? "" : text))
-                .sheet(isPresented: $isEditing, onDismiss: { draft = "" }) {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text(title).font(.title2.bold())
-                        Group {
-                            if isSecure {
-                                SecureField(placeholder, text: $draft)
-                            } else {
-                                TextField(placeholder, text: $draft)
-                            }
-                        }
-                        .textContentType(contentType)
-                        .autocorrectionDisabled()
-                        .onSubmit(save)
-                        HStack {
-                            Button("Done", action: save)
-                            Button("Cancel") { isEditing = false }
-                        }
-                    }
-                    .frame(maxWidth: 780)
-                    .padding(40)
-                }
             }
-        }
-
-        private func save() {
-            text = draft
-            isEditing = false
         }
     }
 

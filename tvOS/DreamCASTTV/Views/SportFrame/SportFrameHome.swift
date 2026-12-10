@@ -171,6 +171,7 @@ struct SportFrameHome: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.contentRestriction) private var restriction
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(TVBackFocusCoordinator.self) private var backFocus: TVBackFocusCoordinator?
     @StateObject private var fixtures = FixtureStore()
     @State private var refreshRequest = 0
     @StateObject private var catalog = SportFrameCatalog()
@@ -397,20 +398,35 @@ struct SportFrameHome: View {
                     // player is owned by MainTabView and embedded in its hero.
                     sportsHubPage
                 } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 26) {
-                            header
-                            if activePlayback.miniMedia != nil {
-                                HStack {
-                                    Spacer()
-                                    TVEmbeddedPlayerSlot()
-                                }
+                    VStack(alignment: .leading, spacing: 22) {
+                        // Keep the anchor outside the settings scroll view so the
+                        // root player never follows a scrolled row over the menu.
+                        HStack(alignment: .top, spacing: 40) {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("SportsZone Settings")
+                                    .font(.system(size: 36, weight: .bold))
+                                Text("Manage sports, leagues and the sports data connection.")
+                                    .font(.system(size: 21))
+                                    .foregroundStyle(.secondary)
+                                pageButton("Sports Hub", index: 0)
                             }
-                            settingsPage
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if activePlayback.miniMedia != nil {
+                                TVEmbeddedPlayerSlot()
+                            }
                         }
-                        .padding(.horizontal, 55)
-                        .padding(.vertical, 28)
+                        .focusSection()
+
+                        ScrollView {
+                            settingsPage
+                                .font(.system(size: 20))
+                                .padding(4)
+                                .padding(.bottom, 30)
+                        }
+                        .focusSection()
                     }
+                    .padding(.horizontal, 55)
+                    .padding(.top, 20)
                 }
             }
         }
@@ -963,26 +979,26 @@ struct SportFrameHome: View {
                 if !sportsFollowExpanded { focusedControl = nil }
             } label: {
                 HStack(spacing: 18) {
-                    Text("Which sports you follow").font(.largeTitle.bold())
+                    Text("Which sports you follow").font(.system(size: 25, weight: .semibold))
                     Spacer()
                     Text("\(followedSports.count) selected")
-                        .font(.title3).foregroundStyle(.secondary)
+                        .font(.system(size: 20)).foregroundStyle(.secondary)
                     Text(Image(systemName: sportsFollowExpanded ? "chevron.up" : "chevron.down"))
-                        .font(.title2)
+                        .font(.system(size: 21, weight: .semibold))
                 }
                 .padding(15)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(SportsZonePillStyle())
+            .buttonStyle(TVSelectionRowButtonStyle())
             .focusSection()
 
             if sportsFollowExpanded {
                 HStack {
                     Button("Select All") { followedValue = sportOrder.joined(separator: "|") }
-                        .buttonStyle(SportsZonePillStyle())
+                        .buttonStyle(TVSelectionRowButtonStyle())
                         .focused($focusedControl, equals: .selectAll)
                     Button("Select None") { followedValue = "" }
-                        .buttonStyle(SportsZonePillStyle())
+                        .buttonStyle(TVSelectionRowButtonStyle())
                         .focused($focusedControl, equals: .selectNone)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1003,13 +1019,13 @@ struct SportFrameHome: View {
                             }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(8)
                         }
-                        .buttonStyle(SportsZonePillStyle())
+                        .buttonStyle(TVSelectionRowButtonStyle())
                         .focused($focusedControl, equals: .sportSetting(sport))
                     }
                 }
                 .focusSection()
             }
-            Text("Which leagues you follow").font(.largeTitle.bold()).padding(.top, 22)
+            Text("Which leagues you follow").font(.system(size: 25, weight: .semibold)).padding(.top, 22)
             Text("Choose a sport to pick its leagues. All leagues are followed until you change them.")
                 .foregroundStyle(.secondary)
             if let message = catalog.message {
@@ -1022,7 +1038,7 @@ struct SportFrameHome: View {
                         expandedLeagueSport = expandedLeagueSport == sport ? nil : sport
                     } label: {
                         HStack(spacing: 16) {
-                            Text(sport).font(.title2.bold())
+                            Text(sport).font(.system(size: 23, weight: .semibold))
                             Spacer()
                             let selectedCount = selectedLeagueNames(for: sport, available: leagues).count
                             Text(leagues.isEmpty ? "No leagues found" : "\(selectedCount) of \(leagues.count) leagues")
@@ -1031,7 +1047,7 @@ struct SportFrameHome: View {
                         }
                         .padding(14)
                     }
-                    .buttonStyle(SportsZonePillStyle())
+                    .buttonStyle(TVSelectionRowButtonStyle())
 
                     if expandedLeagueSport == sport {
                         if leagues.isEmpty {
@@ -1039,9 +1055,9 @@ struct SportFrameHome: View {
                         } else {
                             HStack {
                                 Button("Select All") { saveLeagueChoices(nil, for: sport) }
-                                    .buttonStyle(SportsZonePillStyle())
+                                    .buttonStyle(TVSelectionRowButtonStyle())
                                 Button("Select None") { saveLeagueChoices([], for: sport) }
-                                    .buttonStyle(SportsZonePillStyle())
+                                    .buttonStyle(TVSelectionRowButtonStyle())
                             }
                             LazyVGrid(columns: [.init(.flexible()), .init(.flexible()), .init(.flexible())], spacing: 10) {
                                 ForEach(leagues) { league in
@@ -1059,7 +1075,7 @@ struct SportFrameHome: View {
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .padding(8)
                                     }
-                                    .buttonStyle(SportsZonePillStyle())
+                                    .buttonStyle(TVSelectionRowButtonStyle())
                                 }
                             }
                         }
@@ -1077,33 +1093,40 @@ struct SportFrameHome: View {
                 apiSettingsExpanded.toggle()
             } label: {
                 HStack(spacing: 20) {
-                    Label("DreamCAST Sports API", systemImage: "network")
-                        .font(.largeTitle.bold())
+                    Text("\(Image(systemName: "network"))  DreamCAST Sports API")
+                        .font(.system(size: 25, weight: .semibold))
                     Spacer()
                     Text("Shared")
-                        .font(.title3.weight(.semibold))
+                        .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(accent)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 10)
                         .background(accent.opacity(0.18), in: Capsule())
                     Image(systemName: apiSettingsExpanded ? "chevron.up" : "chevron.down")
-                        .font(.title2)
+                        .font(.system(size: 21, weight: .semibold))
                         .accessibilityHidden(true)
                 }
                 .padding(15)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(SportsZonePillStyle())
+            .buttonStyle(TVSelectionRowButtonStyle())
+            .onMoveCommand { direction in
+                guard direction == .up, activePlayback.miniMedia != nil else { return }
+                // The player lives outside this scroll view's focus hierarchy.
+                Task { @MainActor in
+                    backFocus?.requestPlayerFocus()
+                }
+            }
             .accessibilityValue(apiSettingsExpanded ? "Expanded" : "Collapsed")
 
             if apiSettingsExpanded {
                 HStack(alignment: .center, spacing: 16) {
                     Image(systemName: apiConnectionStatus.symbol)
-                        .font(.title2)
+                        .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(apiConnectionStatus.tint)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(apiConnectionStatus.title)
-                            .font(.title3.weight(.semibold))
+                            .font(.system(size: 20, weight: .semibold))
                         Text(apiConnectionStatus.detail)
                             .foregroundStyle(.secondary)
                     }
@@ -1113,7 +1136,7 @@ struct SportFrameHome: View {
 
                 if let apiLastChecked {
                     Text("Last checked: \(apiLastChecked.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.subheadline)
+                        .font(.system(size: 18))
                         .foregroundStyle(.secondary)
                 }
 
@@ -1144,7 +1167,7 @@ struct SportFrameHome: View {
                     }
                     .disabled(apiConnectionStatus == .checking)
                 }
-                .buttonStyle(SportsZonePillStyle())
+                .buttonStyle(TVSelectionRowButtonStyle())
                 .focusSection()
 
                 if let keyMessage {

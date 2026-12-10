@@ -968,11 +968,21 @@ struct MainTabView: View {
     private func handleWidgetLink(_ link: DeepLink) {
         switch WidgetLinkResolver.resolve(link, in: modelContext, restriction: contentRestriction) {
         case let .play(media):
-            // Mirrors the in-app play paths: external player hand-off first,
-            // then a player window (macOS) or a full-screen cover.
+            #if os(tvOS)
+                // Top Shelf playback replaces the persistent mini player. A
+                // separate cover otherwise leaves its decoder and audio running.
+                sharedLivePlayback.close()
+            #endif
             if ExternalPlayback.open(media) { return }
             #if os(macOS)
                 MacPlayerWindowRouter.shared.play(media, using: openWindow)
+            #elseif os(tvOS)
+                if media.isLive {
+                    sharedLivePlayback.matchedChannels = []
+                    sharedLivePlayback.tune(media, previewMode: .off)
+                } else {
+                    linkedMedia = media
+                }
             #else
                 linkedMedia = media
             #endif

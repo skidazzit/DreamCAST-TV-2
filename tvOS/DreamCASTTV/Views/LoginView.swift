@@ -276,13 +276,20 @@ struct LoginView: View {
                         .padding(.horizontal, TVSettingsMetrics.rowHPadding)
                     }
 
-                    Picker("Playlist Type", selection: $sourceType) {
+                    HStack(spacing: 8) {
                         ForEach(LoginSourceType.allCases, id: \.self) { type in
-                            Text(type.title).tag(type)
+                            Button {
+                                sourceType = type
+                            } label: {
+                                Text(type.title)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(TVSelectionRowButtonStyle(isSelected: sourceType == type))
+                            .accessibilityAddTraits(sourceType == type ? .isSelected : [])
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .environment(\.colorScheme, .dark)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Playlist Type")
                     .padding(.horizontal, TVSettingsMetrics.rowHPadding)
 
                     VStack(spacing: 24) {
