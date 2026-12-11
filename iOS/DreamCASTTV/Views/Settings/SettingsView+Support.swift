@@ -78,6 +78,27 @@ import SwiftUI
                     Spacer()
                 }
 
+                if let url = SupportInfo.discordURL {
+                    Link(destination: url) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("Join Discord", systemImage: "bubble.left.and.bubble.right")
+                                .font(.headline)
+                            Image("DreamCASTDiscordQR")
+                                .resizable()
+                                .interpolation(.none)
+                                .scaledToFit()
+                                .frame(width: 180, height: 180)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .accessibilityLabel("Scan to join DreamCAST TV on Discord")
+                            Text(verbatim: SupportInfo.discord)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 6)
+                    }
+                }
+
                 NavigationLink {
                     CreditsView()
                 } label: {

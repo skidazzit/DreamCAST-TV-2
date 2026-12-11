@@ -14,7 +14,7 @@ nonisolated enum SupportInfo {
     static let website = "https://github.com/skidazzit/DreamCAST-TV-2"
     static let issues = "https://github.com/skidazzit/DreamCAST-TV-2/issues"
     static let email = "" // No DreamCAST TV support email is configured.
-    static let discord = "" // Do not route fork users to the upstream community.
+    static let discord = "https://discord.gg/4D3CnT8c2"
 
     /// App Store listing, and the deep link that opens straight to the
     /// write-a-review composer (`?action=write-review`).
@@ -27,7 +27,7 @@ nonisolated enum SupportInfo {
 
     /// Scheme-stripped forms for compact on-screen display.
     static let websiteDisplay = "github.com/skidazzit/DreamCAST-TV-2"
-    static let discordDisplay = ""
+    static let discordDisplay = "discord.gg/4D3CnT8c2"
     static let appStoreDisplay = ""
     static let recorderGuideDisplay = "Recorder setup guide"
 

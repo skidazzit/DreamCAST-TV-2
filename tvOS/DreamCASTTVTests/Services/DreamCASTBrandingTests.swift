@@ -15,7 +15,7 @@ struct DreamCASTBrandingTests {
     @Test func forkDoesNotSendReviewsToUpstreamListing() {
         #expect(SupportInfo.appStoreReviewURL == nil)
         #expect(SupportInfo.emailURL == nil)
-        #expect(SupportInfo.discordURL == nil)
+        #expect(SupportInfo.discordURL?.absoluteString == "https://discord.gg/4D3CnT8c2")
     }
 
     @Test func upstreamCodeStillReceivesCredit() {
