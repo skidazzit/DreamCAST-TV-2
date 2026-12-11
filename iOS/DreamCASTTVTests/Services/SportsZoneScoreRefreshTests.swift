@@ -50,4 +50,34 @@ struct SportsZoneScoreRefreshTests {
         }
         #expect(!SportsZoneScoreRefreshPolicy.isFinal(nil))
     }
+    @Test func overdueFixturesRespectEndBoundaryAndLiveStatus() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let end = start.addingTimeInterval(7200)
+        #expect(!SportsZoneScoreRefreshPolicy.isOverdue(
+            start: start, end: end, sport: "Soccer", status: "AWAITING_CONFIRMATION", now: end.addingTimeInterval(-1)
+        ))
+        #expect(SportsZoneScoreRefreshPolicy.isOverdue(
+            start: start, end: end, sport: "Soccer", status: "AWAITING_CONFIRMATION", now: end
+        ))
+        for status in ["LIVE", "Q4", "Postponed", "Cancelled"] {
+            #expect(!SportsZoneScoreRefreshPolicy.isOverdue(
+                start: start, end: end, sport: "Soccer", status: status, now: end.addingTimeInterval(3600)
+            ))
+        }
+    }
+
+    @Test func missingEndUsesSportWindowWithoutInventingFinalScores() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(SportsZoneScoreRefreshPolicy.isOverdue(
+            start: start, end: nil, sport: "Soccer", status: "NS", now: start.addingTimeInterval(9000)
+        ))
+        #expect(!SportsZoneScoreRefreshPolicy.isOverdue(
+            start: start, end: nil, sport: "American Football", status: "NS", now: start.addingTimeInterval(9000)
+        ))
+        #expect(!SportsZoneScoreRefreshPolicy.isOverdue(
+            start: nil, end: nil, sport: "Soccer", status: "NS", now: start
+        ))
+        #expect(!SportsZoneScoreRefreshPolicy.isFinal("AWAITING_CONFIRMATION"))
+    }
+
 }

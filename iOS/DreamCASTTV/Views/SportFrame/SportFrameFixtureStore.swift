@@ -51,6 +51,22 @@ enum SportsZoneScoreRefreshPolicy {
         return periods.contains(status) || status.hasPrefix("LIVE ") || status.range(of: #"^IN[0-9]+$"#, options: .regularExpression) != nil
     }
 
+    /// Presentation override for fixtures whose provider never confirms a result.
+    /// Completion windows are app policy, not a claim about a final score.
+    static func isOverdue(start: Date?, end: Date?, sport: String?, status: String?, now: Date) -> Bool {
+        guard let start, start <= now, !isInPlay(status) else { return false }
+        let normalizedStatus = normalized(status)
+        guard isScheduled(status) || normalizedStatus == "AWAITING_CONFIRMATION" else { return false }
+        let hours: Double = switch (sport ?? "").lowercased() {
+        case "soccer", "football": 2.5
+        case "american football", "baseball": 4
+        case "tennis", "cricket", "golf", "motorsport", "motorsports": 8
+        default: 3
+        }
+        let deadline = end.flatMap { $0 >= start ? $0 : nil } ?? start.addingTimeInterval(hours * 3600)
+        return now >= deadline
+    }
+
     /// Require a confirmed final status. A missing LIVE marker alone does not
     /// prove the match has finished; it could have been postponed or paused.
     static func isFinal(_ raw: String?) -> Bool {
@@ -200,6 +216,15 @@ final class FixtureStore: ObservableObject {
 
     func isFinal(_ event: SportEvent) -> Bool {
         SportsZoneScoreRefreshPolicy.isFinal(score(for: event).status)
+    }
+
+    /// Includes overdue unconfirmed fixtures without changing provider scores or finality.
+    func isCompleted(_ event: SportEvent, now: Date = .now) -> Bool {
+        isFinal(event) || SportsZoneScoreRefreshPolicy.isOverdue(
+            start: event.startDate, end: event.scheduledEndDate,
+            sport: eventSports[event.idEvent] ?? event.strSport,
+            status: score(for: event).status, now: now
+        )
     }
 
     func isLive(_ event: SportEvent) -> Bool {

@@ -210,47 +210,8 @@ struct SettingsView: View {
             NavigationStack(path: $path) {
                 List {
                     #if os(iOS)
-                    Section {
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 10) {
-                                ForEach(
-                                    [SettingsCategory.player, .liveTV, .epg,
-                                     .library, .appearance, .storage, .playlists],
-                                    id: \.self
-                                ) { category in
-                                    NavigationLink {
-                                        SettingsCategoryDestination(category: category)
-                                            .dreamCASTPageTheme()
-                                    } label: {
-                                        // Use the same neutral icon, label, glass and
-                                        // outline treatment as the bottom tab dock.
-                                        VStack(spacing: 4) {
-                                            Image(systemName: category.systemImage)
-                                                .font(.system(size: 19, weight: .semibold))
-                                            Text(category.title)
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .lineLimit(2)
-                                                .minimumScaleFactor(0.8)
-                                                .multilineTextAlignment(.center)
-                                        }
-                                        .foregroundStyle(.primary)
-                                        .frame(width: 95, height: 74)
-                                        .dreamCASTGlass(radius: 15)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 8)
-                        }
-                        .scrollIndicators(.hidden)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10))
-                        .listRowBackground(Color.clear)
-                    } header: {
-                        Text("Quick Settings")
-                            .foregroundStyle(DreamCASTMobileTheme.iceBlue)
-                    }
-                    #endif
+                        MobileSettingsMenuContent(hasConnectedServices: hasConnectedServices)
+                    #else
                     ForEach(SettingsCategory.grouped(hasConnectedServices: hasConnectedServices), id: \.group) { entry in
                         Section {
                             ForEach(entry.categories) { category in
@@ -262,11 +223,9 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    #if os(iOS)
-                        DreamCASTBackupSettingsSection()
-                    #endif
                     HelpFeedbackSection()
                     AboutSection()
+                    #endif
                 }
                 #if os(macOS)
                 .listStyle(.inset(alternatesRowBackgrounds: true))

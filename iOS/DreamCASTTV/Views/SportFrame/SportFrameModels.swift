@@ -22,6 +22,32 @@ struct SportEvent: Decodable, Identifiable {
     var strVideo: String? = nil
     var dreamcastStatus: String? = nil
     var strEventTime: String? = nil
+    var strTimeEnd: String? = nil
+    var dateEventEnd: String? = nil
+    var strTimestampEnd: String? = nil
+
+    /// Prefer a supplied UTC end time; otherwise use the app's completion window.
+    var scheduledEndDate: Date? {
+        if let strTimestampEnd {
+            let formatter = ISO8601DateFormatter()
+            if let date = formatter.date(from: strTimestampEnd) { return date }
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = formatter.date(from: strTimestampEnd) { return date }
+        }
+        if let strTimeEnd, let date = dateEventEnd ?? dateEvent {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.dateFormat = strTimeEnd.count == 5 ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd HH:mm:ss"
+            if let end = formatter.date(from: "\(date) \(strTimeEnd)") {
+                if let startDate, end < startDate {
+                    return end.addingTimeInterval(24 * 60 * 60)
+                }
+                return end
+            }
+        }
+        return nil
+    }
 
     var id: String { idEvent }
 

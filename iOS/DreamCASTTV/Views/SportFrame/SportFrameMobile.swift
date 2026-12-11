@@ -156,7 +156,10 @@ struct SportFrameMobile: View {
                         header
                         switch page {
                         case 1: settingsPage
-                        default: matchesPage
+                        default:
+                            TimelineView(.periodic(from: .now, by: 60)) { _ in
+                                matchesPage
+                            }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -336,16 +339,38 @@ struct SportFrameMobile: View {
 
     private var matchesPage: some View {
         LazyVStack(alignment: .leading, spacing: 16) {
-            Text("Happening now & coming up")
-                .font(.headline)
-                .foregroundStyle(.secondary)
             if fixtures.loading { ProgressView("Loading matches…") }
             if let error = fixtures.error { Text(error).foregroundStyle(.orange) }
             if shownEvents.isEmpty && !fixtures.loading {
                 ContentUnavailableView("No Matches", systemImage: "sportscourt",
                                        description: Text("Choose more sports or another date."))
             }
-            let groups = Dictionary(grouping: shownEvents, by: \.league)
+            let events = shownEvents
+            let active = events.filter { !fixtures.isCompleted($0) }
+            let finished = events.filter { fixtures.isCompleted($0) }
+            if !active.isEmpty {
+                Text("Happening now & coming up")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                matchLeagueGroups(active, finished: false)
+            }
+            if !finished.isEmpty {
+                Text("Completed matches")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 12)
+                matchLeagueGroups(finished, finished: true)
+            }
+        }
+    }
+
+    /// Keep confirmed results in their own league groups as score feeds refresh.
+    private func matchLeagueGroups(_ events: [SportEvent], finished: Bool) -> some View {
+        let expansionKey: (String) -> String = { league in
+            "\(finished ? "finished" : "active"):\(league)"
+        }
+        return LazyVStack(alignment: .leading, spacing: 16) {
+            let groups = Dictionary(grouping: events, by: \.league)
             ForEach(groups.keys.sorted { lhs, rhs in
                 let left = groups[lhs]?.first?.startDate ?? .distantFuture
                 let right = groups[rhs]?.first?.startDate ?? .distantFuture
@@ -398,7 +423,7 @@ struct SportFrameMobile: View {
                     }
 
                     ForEach(
-                        expandedLeagues.contains(league)
+                        expandedLeagues.contains(expansionKey(league))
                             ? (groups[league] ?? [])
                             : Array((groups[league] ?? []).prefix(5))
                     ) { event in
@@ -409,15 +434,15 @@ struct SportFrameMobile: View {
                     }
                     if (groups[league]?.count ?? 0) > 5 {
                         Button {
-                            if expandedLeagues.contains(league) {
-                                expandedLeagues.remove(league)
+                            if expandedLeagues.contains(expansionKey(league)) {
+                                expandedLeagues.remove(expansionKey(league))
                             } else {
-                                expandedLeagues.insert(league)
+                                expandedLeagues.insert(expansionKey(league))
                             }
                         } label: {
                             Label(
-                                expandedLeagues.contains(league) ? "Show fewer matches" : "Show all \(groups[league]?.count ?? 0) matches",
-                                systemImage: expandedLeagues.contains(league) ? "chevron.up" : "chevron.down"
+                                expandedLeagues.contains(expansionKey(league)) ? "Show fewer matches" : "Show all \(groups[league]?.count ?? 0) matches",
+                                systemImage: expandedLeagues.contains(expansionKey(league)) ? "chevron.up" : "chevron.down"
                             )
                             .font(.subheadline.weight(.medium))
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -446,7 +471,7 @@ struct SportFrameMobile: View {
                 } else {
                     Text(event.timeLabel).font(.subheadline.weight(.semibold))
                 }
-                Text(isLive ? "LIVE" : SportsZoneScoreRefreshPolicy.isScheduled(score.status)
+                Text(fixtures.isCompleted(event) && !fixtures.isFinal(event) ? "Completed" : isLive ? "LIVE" : score.status == "AWAITING_CONFIRMATION" ? "Awaiting update" : SportsZoneScoreRefreshPolicy.isScheduled(score.status)
                      ? ((event.startDate ?? .distantFuture) <= .now ? "Awaiting update" : "Scheduled")
                      : (score.status ?? "Scheduled"))
                     .font(.caption2)
