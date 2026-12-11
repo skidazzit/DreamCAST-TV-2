@@ -53,8 +53,8 @@ internal fun leagueUpcoming(events: List<SportsEvent>, now: Instant): List<Sport
         !it.final && (it.phase == SportsPhase.Live || it.phase == SportsPhase.Upcoming || it.phase == SportsPhase.AwaitingUpdate)
     }.sortedWith(compareBy({ it.kickoffInstant() ?: Instant.MAX }, { it.id })).take(10)
 
-internal fun leagueResults(events: List<SportsEvent>): List<SportsEvent> =
-    events.filter { it.final }.sortedWith(compareByDescending<SportsEvent> { it.kickoffInstant() ?: Instant.MIN }.thenBy { it.id })
+internal fun leagueResults(events: List<SportsEvent>, now: Instant = Instant.now()): List<SportsEvent> =
+    events.map { it.withKickoffStatus(now) }.filter { it.completed }.sortedWith(compareByDescending<SportsEvent> { it.kickoffInstant() ?: Instant.MIN }.thenBy { it.id })
         .take(10)
 
 private suspend fun <T> leagueRead(block: suspend () -> T): T? = try {
@@ -99,14 +99,14 @@ internal fun SportsLeagueDetailPanel(
         leagueUpcoming(shared + fallback, now)
     }
     val latestEvents by rememberUpdatedState(currentEvents)
-    val results = remember(merged) { leagueResults(merged) }
+    val results = remember(merged, now) { leagueResults(merged, now) }
     val groups = remember(standings) { standings.groupBy { it.group } }
     val soccer = route.sport.equals("Soccer", ignoreCase = true)
 
     AppBackHandler(enabled = true, onBack = onBack)
     LaunchedEffect(route) { backFocus.requestFocus() }
     LaunchedEffect(route) {
-        while (true) { now = Instant.now(); delay(15_000) }
+        while (true) { now = Instant.now(); delay(60_000) }
     }
     LaunchedEffect(api, route, retry) {
         while (true) {
@@ -279,7 +279,7 @@ private fun LeagueFixtureCard(event: SportsEvent, modifier: Modifier, onClick: (
     val kickoff = event.kickoffInstant()?.atZone(ZoneId.systemDefault())?.let {
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(it)
     } ?: event.time.ifBlank { event.date }.ifBlank { stringResource(R.string.sports_tbd) }
-    val score = event.homeScore.takeIf { it.isNotBlank() && event.awayScore.isNotBlank() }
+    val score = event.homeScore.takeIf { !event.completionOverdue && it.isNotBlank() && event.awayScore.isNotBlank() }
         ?.let { stringResource(R.string.sports_score, it, event.awayScore) }
     val content: @Composable RowScope.() -> Unit = {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

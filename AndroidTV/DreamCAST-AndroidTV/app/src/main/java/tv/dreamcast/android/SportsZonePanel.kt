@@ -142,7 +142,7 @@ internal fun SportsZonePanel(
             },
             preview = preview,
             onBack = { openedLeague = null },
-            onEvent = { fixture -> if (fixture.final) highlights = fixture else selected = fixture }
+            onEvent = { fixture -> if (fixture.completed) highlights = fixture else selected = fixture }
         )
         return
     }
@@ -224,7 +224,7 @@ internal fun SportsZonePanel(
                         onRefresh = requestRefresh,
                         preview = previewPane,
                         onEvent = { fixture ->
-                            if (fixture.final) highlights = fixture
+                            if (fixture.completed) highlights = fixture
                             else selected = fixture
                         },
                         onLeague = { openedLeague = it }

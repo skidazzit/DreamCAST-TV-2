@@ -30,16 +30,20 @@ internal data class SportsEvent(
     val timestamp: String = "",
     val videoUrl: String? = null,
     val kickoffPassed: Boolean = false,
-    val leagueId: String = ""
+    val leagueId: String = "",
+    val endTimestamp: String = "",
+    val endDate: String = "",
+    val endTime: String = "",
+    val completionOverdue: Boolean = false
 ) {
-    val final: Boolean get() = phase == SportsPhase.Finished
+    val final: Boolean get() = status.trim().uppercase(Locale.ROOT) in finalStatuses
+    val completed: Boolean get() = final || completionOverdue
 
     val phase: SportsPhase
         get() = when (status.trim().uppercase(Locale.ROOT)) {
             in finalStatuses -> SportsPhase.Finished
-            "AWAITING_CONFIRMATION" -> SportsPhase.AwaitingUpdate
+            in scheduledStatuses, "", "AWAITING_CONFIRMATION" -> if (completionOverdue) SportsPhase.Finished else if (kickoffPassed || status.trim().equals("AWAITING_CONFIRMATION", true)) SportsPhase.AwaitingUpdate else SportsPhase.Upcoming
             in liveStatuses -> SportsPhase.Live
-            in scheduledStatuses -> if (kickoffPassed) SportsPhase.AwaitingUpdate else SportsPhase.Upcoming
             else -> SportsPhase.Other
         }
 }
@@ -62,7 +66,8 @@ private val liveStatuses = setOf(
     "IN1", "IN2", "IN3", "IN4", "IN5", "IN6", "IN7", "IN8", "IN9",
     "S1", "S2", "S3", "S4", "S5"
 )
-private val scheduledStatuses = setOf("NS", "NOT STARTED", "SCHEDULED", "UPCOMING", "TBD", "TIME TBD")
+private val scheduledStatuses = setOf("NS", "NOT STARTED", "SCHEDULED", "UPCOMING", "TIMED", "TBD", "TIME TBD")
+private val completionEligible = setOf("", "NS", "NOT STARTED", "SCHEDULED", "UPCOMING", "TIMED", "AWAITING_CONFIRMATION")
 
 internal data class SportsBroadcaster(val name: String, val logoUrl: String?)
 
@@ -163,7 +168,10 @@ internal class SportsSchedule {
                 leagueBadge = row.artwork("strLeagueBadge"),
                 timestamp = row.field("strTimestamp"),
                 videoUrl = row.field("strVideo").takeIf(String::isNotBlank),
-                leagueId = row.field("idLeague")
+                leagueId = row.field("idLeague"),
+                endTimestamp = row.field("strTimestampEnd"),
+                endDate = row.field("dateEventEnd"),
+                endTime = row.field("strTimeEnd")
             )
         }
 
@@ -303,14 +311,50 @@ internal data class SportsLiveUpdate(val status: String, val homeScore: String, 
 internal fun SportsEvent.withLiveUpdate(update: SportsLiveUpdate?): SportsEvent =
     if (update == null || final) this else copy(
         status = update.status,
+        completionOverdue = false,
         homeScore = update.homeScore.ifBlank { homeScore },
         awayScore = update.awayScore.ifBlank { awayScore }
     )
 
+/** UI-only completion. Keep the original provider status and score untouched. */
 internal fun SportsEvent.withKickoffStatus(now: Instant): SportsEvent {
-    if (phase != SportsPhase.Upcoming) return this
-    val kickoff = kickoffInstant() ?: return this
-    return if (kickoff <= now) copy(kickoffPassed = true) else this
+    val normalized = status.trim().uppercase(Locale.ROOT)
+    val kickoff = kickoffInstant()
+    val passed = kickoff != null && kickoff <= now
+    val eligible = normalized in completionEligible
+    val deadline = if (eligible && kickoff != null) {
+        scheduledEndInstant(kickoff) ?: kickoff.plusSeconds(
+            when (sport.trim().lowercase(Locale.ROOT)) {
+                "soccer", "football" -> 9_000L
+                "american football", "baseball" -> 14_400L
+                "tennis", "cricket", "golf", "motorsport", "motorsports" -> 28_800L
+                else -> 10_800L
+            }
+        )
+    } else null
+    return copy(kickoffPassed = passed, completionOverdue = passed && deadline != null && now >= deadline)
+}
+
+private fun SportsEvent.scheduledEndInstant(start: Instant): Instant? {
+    if (endTimestamp.isNotBlank()) {
+        val normalized = endTimestamp.replace(' ', 'T')
+        val timestamp = runCatching { Instant.parse(normalized) }.getOrNull()
+            ?: runCatching { java.time.OffsetDateTime.parse(normalized).toInstant() }.getOrNull()
+            ?: runCatching { java.time.LocalDateTime.parse(normalized).toInstant(ZoneOffset.UTC) }.getOrNull()
+        if (timestamp != null && timestamp >= start) return timestamp
+    }
+    if (endTime.isNotBlank()) {
+        val end = runCatching {
+            val day = LocalDate.parse(endDate.ifBlank { date })
+            val time = java.time.LocalTime.parse(endTime)
+            day.atTime(time).toInstant(ZoneOffset.UTC)
+        }.getOrNull()
+        if (end != null) {
+            val adjusted = if (end < start && endDate.isBlank()) end.plusSeconds(86_400) else end
+            if (adjusted >= start) return adjusted
+        }
+    }
+    return null
 }
 
 private val liveProgress = Regex("""\d{1,3}(?:(?:[:.]\d{2})(?:\s*-\s*\S.*)?|(?:\+\d{1,2})?['′]?)""")

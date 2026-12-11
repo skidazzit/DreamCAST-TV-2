@@ -83,7 +83,7 @@
     <string name="sports_scoreboards">%1$s scoreboards</string>
     <string name="sports_league_label">League</string>
     <string name="sports_phase_upcoming">Upcoming</string>
-    <string name="sports_phase_finished">Finished</string>
+    <string name="sports_phase_finished">Completed</string>
     <string name="sports_phase_other">Other statuses</string>
     <string name="sports_phase_all">All events</string>
     <string name="sports_all_leagues">All leagues</string>
@@ -357,7 +357,7 @@
     <string name="appearance_show">Show</string>
     <string name="appearance_hide">Hide</string>
     <string name="sports_league_upcoming">Live &amp; upcoming matches</string>
-    <string name="sports_league_results">Recent results</string>
+    <string name="sports_league_results">Completed matches</string>
     <string name="sports_league_standings">League standings</string>
     <string name="sports_league_highlights">Recent match highlights</string>
     <string name="sports_league_partial">Some league data is not cached yet. Available matches are retained.</string>

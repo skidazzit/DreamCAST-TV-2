@@ -94,7 +94,7 @@ internal fun SportsEventFeed(
     val leagues = events.map { it.league }.filter(String::isNotBlank).distinct().sorted()
     val now by produceState(Instant.now()) {
         while (true) {
-            delay(15_000)
+            delay(60_000)
             value = Instant.now()
         }
     }
