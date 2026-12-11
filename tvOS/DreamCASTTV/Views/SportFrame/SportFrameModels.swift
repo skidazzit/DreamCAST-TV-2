@@ -23,6 +23,37 @@ struct SportEvent: Decodable, Identifiable {
     var dreamcastStatus: String? = nil
     var strEventTime: String? = nil
 
+    var strTimeEnd: String? = nil
+    var dateEventEnd: String? = nil
+    var strTimestampEnd: String? = nil
+
+    /// End time takes precedence when valid. Date-less end times can cross midnight.
+    var scheduledEndDate: Date? {
+        guard let start = startDate else { return nil }
+        if let timestamp = strTimestampEnd, !timestamp.isEmpty {
+            let text = timestamp.replacingOccurrences(of: " ", with: "T")
+            for candidate in [text, text + "Z"] {
+                let iso = ISO8601DateFormatter()
+                for options: ISO8601DateFormatter.Options in [.withInternetDateTime, [.withInternetDateTime, .withFractionalSeconds]] {
+                    iso.formatOptions = options
+                    if let end = iso.date(from: candidate), end >= start { return end }
+                }
+            }
+        }
+        if let time = strTimeEnd, let date = dateEventEnd ?? dateEvent {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.isLenient = false
+            formatter.dateFormat = time.count == 5 ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd HH:mm:ss"
+            if let end = formatter.date(from: "\(date) \(time)") {
+                let adjusted = end < start && dateEventEnd == nil ? end.addingTimeInterval(86400) : end
+                if adjusted >= start { return adjusted }
+            }
+        }
+        return nil
+    }
+
     var id: String { idEvent }
 
     /// Sort full kickoff timestamps, newest first. Unknown dates go last.

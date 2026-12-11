@@ -177,6 +177,7 @@ enum SportFrameLeagueMatch: Identifiable {
 final class SportFrameLeagueDetailStore: ObservableObject {
     @Published private(set) var liveUpcoming: [SportEvent] = []
     @Published private(set) var recentResults: [SportEvent] = []
+    private var leagueCandidates: [SportEvent] = []
     @Published private(set) var standings: [SportFrameLeagueStanding] = []
     @Published private(set) var standingsSource = "DreamCAST"
     @Published private(set) var espnMatches: [SportsZoneESPNMatch] = []
@@ -201,6 +202,24 @@ final class SportFrameLeagueDetailStore: ObservableObject {
                 if lhs != rhs { return lhs < rhs }
                 return left.id < right.id
             }
+    }
+
+    /// Local classification only; never writes an inferred final status back to a provider.
+    func recheckCompletion(scores: FixtureStore? = nil, now: Date = .now) {
+        func completed(_ event: SportEvent) -> Bool {
+            if let scores { return scores.isCompleted(event, now: now) }
+            let status = event.dreamcastStatus == "awaiting_confirmation" ? "AWAITING_CONFIRMATION" :
+                SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress)
+            return SportsZoneScoreRefreshPolicy.isFinal(status) || SportsZoneScoreRefreshPolicy.isOverdue(
+                start: event.startDate, end: event.scheduledEndDate, sport: event.strSport, status: status, now: now)
+        }
+        let active = leagueCandidates.filter { event in
+            guard !completed(event) else { return false }
+            let status = scores?.score(for: event).status ?? (event.dreamcastStatus == "awaiting_confirmation" ? "AWAITING_CONFIRMATION" : SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress))
+            return SportsZoneScoreRefreshPolicy.isInPlay(status) || SportsZoneScoreRefreshPolicy.isScheduled(status) || status == "AWAITING_CONFIRMATION" || event.isUpcoming
+        }.sorted(by: SportEvent.oldestFirst)
+        liveUpcoming = Array(active.prefix(10))
+        recentResults = Array(leagueCandidates.filter(completed).sorted(by: SportEvent.newestFirst).prefix(4)).sorted(by: SportEvent.oldestFirst)
     }
 
     var tableGroups: [SportFrameLeagueTableGroup] {
@@ -288,18 +307,18 @@ final class SportFrameLeagueDetailStore: ObservableObject {
         let current = events(from: today)
         let future = events(from: next)
         let pastEvents = events(from: past)
-        var seen = Set<String>()
-        liveUpcoming = (current + future)
-            .filter { seen.insert($0.idEvent).inserted && ($0.isLive || $0.isUpcoming) }
-            .sorted(by: SportEvent.oldestFirst)
-            .prefix(10).map { $0 }
-
-        var resultIDs = Set<String>()
-        recentResults = Array((current + pastEvents)
-            .filter { SportsZoneScoreRefreshPolicy.isFinal(SportsZoneScoreRefreshPolicy.matchStatus($0.strStatus, progress: $0.strProgress)) && resultIDs.insert($0.idEvent).inserted }
-            .sorted(by: SportEvent.newestFirst)
-            .prefix(4))
-            .sorted(by: SportEvent.oldestFirst)
+        if today != nil || next != nil || past != nil {
+            var byID = Dictionary(uniqueKeysWithValues: leagueCandidates.map { ($0.idEvent, $0) })
+            // Older cached finals cannot be replaced by an unconfirmed record.
+            for event in pastEvents + future + current {
+                if let old = byID[event.idEvent], SportsZoneScoreRefreshPolicy.isFinal(SportsZoneScoreRefreshPolicy.matchStatus(old.strStatus, progress: old.strProgress)),
+                   !SportsZoneScoreRefreshPolicy.isFinal(SportsZoneScoreRefreshPolicy.matchStatus(event.strStatus, progress: event.strProgress)) { continue }
+                byID[event.idEvent] = event
+            }
+            let oldest = Date().addingTimeInterval(-14 * 86400)
+            leagueCandidates = byID.values.filter { ($0.startDate ?? .distantFuture) >= oldest }
+        }
+        recheckCompletion()
         espnMatches = []
         // The Free API may return one next match. Fill sparse fixtures from
         // ESPN without changing TheSportsDB IDs used for broadcaster lookups.

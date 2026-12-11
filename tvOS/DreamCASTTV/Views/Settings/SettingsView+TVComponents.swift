@@ -92,7 +92,6 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 16) {
                     TVSettingsSectionLabel("DreamCAST TV")
                     tvHelpText("DreamCAST TV is an IPTV player for Apple TV. Add a playlist from your provider to browse the live TV guide, save favorite channels, follow fixtures and scores in SportsZone, and watch multiple channels at once with Multi-View.")
-                    tvHelpText("Created by SKiDazzit.")
                     TVSettingsSectionLabel("Join Discord")
                     VStack(alignment: .leading, spacing: 12) {
                         Image("DreamCASTDiscordQR")

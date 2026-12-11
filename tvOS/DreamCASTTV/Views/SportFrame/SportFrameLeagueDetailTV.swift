@@ -56,6 +56,10 @@ struct SportFrameLeagueDetailTV: View {
                 leagueID: league.leagueID, leagueName: league.leagueName,
                 sport: league.sport
             )
+            while !Task.isCancelled {
+                store.recheckCompletion(scores: scores)
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            }
         }
         .onExitCommand {
             onBack()
@@ -143,7 +147,7 @@ struct SportFrameLeagueDetailTV: View {
                 }
             }
             if !store.recentResults.isEmpty {
-                Text("Recent results").font(.title2.bold()).foregroundStyle(.secondary)
+                Text("Completed matches").font(.title2.bold()).foregroundStyle(.secondary)
                     .modifier(LeagueReadOnlyFocus())
                 recentResultsTable
             }
@@ -172,7 +176,9 @@ struct SportFrameLeagueDetailTV: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                         Group {
-                            if let home = scores.score(for: event).home, let away = scores.score(for: event).away {
+                            if !scores.isFinal(event) {
+                                Text("Completed")
+                            } else if let home = scores.score(for: event).home, let away = scores.score(for: event).away {
                                 Text("\(home) – \(away)")
                             } else {
                                 Text("Result")

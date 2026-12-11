@@ -40,7 +40,7 @@ enum SportsZoneScoreRefreshPolicy {
     }
 
     static func isScheduled(_ raw: String?) -> Bool {
-        ["", "NS", "NOT STARTED", "SCHEDULED", "TIMED"].contains(normalized(raw))
+        ["", "NS", "NOT STARTED", "SCHEDULED", "TIMED", "UPCOMING"].contains(normalized(raw))
     }
 
     static func isInPlay(_ raw: String?) -> Bool {
@@ -220,7 +220,11 @@ final class FixtureStore: ObservableObject {
 
     /// Includes overdue unconfirmed fixtures without changing provider scores or finality.
     func isCompleted(_ event: SportEvent, now: Date = .now) -> Bool {
-        isFinal(event) || SportsZoneScoreRefreshPolicy.isOverdue(
+        let providerStatus = (event.strStatus ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if ["PST", "POSTPONED", "CANC", "CANCELLED", "CANCELED", "SUSP", "SUSPENDED", "ABD", "ABANDONED"].contains(providerStatus) {
+            return isFinal(event)
+        }
+        return isFinal(event) || SportsZoneScoreRefreshPolicy.isOverdue(
             start: event.startDate, end: event.scheduledEndDate,
             sport: eventSports[event.idEvent] ?? event.strSport,
             status: score(for: event).status, now: now

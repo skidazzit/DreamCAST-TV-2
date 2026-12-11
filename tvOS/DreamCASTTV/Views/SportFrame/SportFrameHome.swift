@@ -78,6 +78,7 @@ private struct SportsHubMatchCard: View {
 
     private var centerLabel: String {
         if badge == "Upcoming" { return event.timeLabel }
+        if badge == "Completed", !SportsZoneScoreRefreshPolicy.isFinal(score.status) { return "—" }
         guard let home = score.home?.trimmingCharacters(in: .whitespacesAndNewlines),
               let away = score.away?.trimmingCharacters(in: .whitespacesAndNewlines),
               !home.isEmpty, !away.isEmpty else { return "—" }
@@ -394,7 +395,9 @@ struct SportFrameHome: View {
                 } else if page == 0 {
                     // The mockup's stable two-column SportsZone hub. The
                     // player is owned by MainTabView and embedded in its hero.
-                    sportsHubPage
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        sportsHubPage(now: context.date)
+                    }
                 } else {
                     sportsSettingsLayout
                 }
@@ -526,7 +529,7 @@ struct SportFrameHome: View {
         }
         let seed = activePlayback.miniMedia.map { [$0] } ?? []
         let matches = visibleEvents.filter {
-            !SportsZoneScoreRefreshPolicy.isFinal(fixtures.score(for: $0).status)
+            !fixtures.isCompleted($0)
         }
         router.multiViewLaunch = MultiViewLaunch(seed: seed, sportsEvents: matches)
     }
@@ -536,13 +539,14 @@ struct SportFrameHome: View {
             (selectedSport == "All Sports" ? "all" : "sport:" + selectedSport)
     }
 
-    private var sportsHubPage: some View {
+    private func sportsHubPage(now: Date) -> some View {
         let selectedDate = Calendar.current.date(byAdding: .day, value: dayOffset, to: .now) ?? .now
         let events = fixtures.loadedDate.map { Calendar.current.isDate($0, inSameDayAs: selectedDate) } == true
             ? visibleEvents : []
         let live = events.filter { fixtures.isLive($0) }
-        let remaining = events.filter { !fixtures.isLive($0) }
-        let upcoming = remaining.filter { ($0.startDate ?? .distantFuture) > .now && !SportsZoneScoreRefreshPolicy.isFinal(fixtures.score(for: $0).status) }
+        let remaining = events.filter { !fixtures.isLive($0) && !fixtures.isCompleted($0, now: now) }
+        let upcoming = remaining.filter { ($0.startDate ?? .distantFuture) > now }
+        let completed = events.filter { fixtures.isCompleted($0, now: now) }
         return HStack(alignment: .top, spacing: TVSidebarRail.paneSpacing) {
             TVSidebarRail(
                 items: hubRailItems,
@@ -566,6 +570,9 @@ struct SportFrameHome: View {
                         }
                         if dayOffset >= 0 || !upcoming.isEmpty {
                             matchShelf("Coming Up", events: upcoming, badge: "Upcoming")
+                        }
+                        if !completed.isEmpty {
+                            matchShelf("Completed matches", events: completed, badge: "Completed")
                         }
                         if dayOffset < 0 && events.isEmpty && !fixtures.loading {
                             Text("No matches").foregroundStyle(.secondary)
@@ -658,6 +665,8 @@ struct SportFrameHome: View {
                 HStack(spacing: 6) {
                     if SportsZoneScoreRefreshPolicy.isFinal(score.status) {
                         Text("FT").font(.caption.bold())
+                    } else if fixtures.isCompleted(event) {
+                        Text("Completed").font(.caption.bold())
                     }
                     if let home = score.home, let away = score.away {
                         Text(home + "–" + away)

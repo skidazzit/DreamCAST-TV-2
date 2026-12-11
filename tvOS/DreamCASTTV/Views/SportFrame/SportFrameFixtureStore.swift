@@ -16,11 +16,44 @@ enum SportsZoneScoreRefreshPolicy {
 
     static func matchStatus(_ status: String?, progress: String?) -> String? {
         if !isFinal(status), isFinal(progress) { return progress }
+        if isScheduled(status), isInPlay(progress) { return progress }
         return status
     }
 
     static func isDue(since previous: Date, interval: TimeInterval, now: Date) -> Bool {
         now.timeIntervalSince(previous) >= interval
+    }
+
+    private static func normalized(_ raw: String?) -> String {
+        (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    }
+
+    static func isScheduled(_ raw: String?) -> Bool {
+        ["", "NS", "NOT STARTED", "SCHEDULED", "TIMED", "UPCOMING"].contains(normalized(raw))
+    }
+
+    static func isInPlay(_ raw: String?) -> Bool {
+        let status = normalized(raw)
+        let periods = ["LIVE", "IN PLAY", "IN-PLAY", "IN PROGRESS", "1H", "2H", "HT",
+                       "ET", "Q1", "Q2", "Q3", "Q4", "OT", "P1", "P2", "P3",
+                       "1Q", "2Q", "3Q", "4Q", "HALFTIME", "HALF TIME"]
+        return periods.contains(status) || status.hasPrefix("LIVE ") || status.range(of: #"^IN[0-9]+$"#, options: .regularExpression) != nil
+    }
+
+    /// Presentation override for fixtures whose provider never confirms a result.
+    /// Completion windows are app policy, not a claim about a final score.
+    static func isOverdue(start: Date?, end: Date?, sport: String?, status: String?, now: Date) -> Bool {
+        guard let start, start <= now, !isInPlay(status) else { return false }
+        let normalizedStatus = normalized(status)
+        guard isScheduled(status) || normalizedStatus == "AWAITING_CONFIRMATION" else { return false }
+        let hours: Double = switch (sport ?? "").lowercased() {
+        case "soccer", "football": 2.5
+        case "american football", "baseball": 4
+        case "tennis", "cricket", "golf", "motorsport", "motorsports": 8
+        default: 3
+        }
+        let deadline = end.flatMap { $0 >= start ? $0 : nil } ?? start.addingTimeInterval(hours * 3600)
+        return now >= deadline
     }
 
     /// Require a confirmed final status. A missing LIVE marker alone does not
@@ -205,14 +238,28 @@ final class FixtureStore: ObservableObject {
                                status: live?.status ?? schedule?.status ?? fixture.status)
     }
 
+    func isFinal(_ event: SportEvent) -> Bool {
+        SportsZoneScoreRefreshPolicy.isFinal(score(for: event).status)
+    }
+
+    /// Includes overdue unconfirmed fixtures without changing provider scores or finality.
+    func isCompleted(_ event: SportEvent, now: Date = .now) -> Bool {
+        let providerStatus = (event.strStatus ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if ["PST", "POSTPONED", "CANC", "CANCELLED", "CANCELED", "SUSP", "SUSPENDED", "ABD", "ABANDONED"].contains(providerStatus) {
+            return isFinal(event)
+        }
+        return isFinal(event) || SportsZoneScoreRefreshPolicy.isOverdue(
+            start: event.startDate, end: event.scheduledEndDate,
+            sport: eventSports[event.idEvent] ?? event.strSport,
+            status: score(for: event).status, now: now
+        )
+    }
+
     func isLive(_ event: SportEvent) -> Bool {
         // The live-score endpoint also returns scheduled fixtures. Require a
         // real in-play status and never label a future kickoff as live.
         if let startDate = event.startDate, startDate > Date() { return false }
-        let status = (score(for: event).status ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let livePeriods: Set<String> = ["1H", "2H", "HT", "ET", "Q1", "Q2", "Q3", "Q4", "OT", "P1", "P2", "P3"]
-        return status == "LIVE" || status == "IN PLAY" || status.hasPrefix("LIVE ") || livePeriods.contains(status) || status.range(of: #"^IN[0-9]+$"#, options: .regularExpression) != nil
+        return SportsZoneScoreRefreshPolicy.isInPlay(score(for: event).status)
     }
 
     /// A single visible SportsZone page owns this loop. SwiftUI cancels it
