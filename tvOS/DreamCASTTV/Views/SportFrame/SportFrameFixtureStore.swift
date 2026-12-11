@@ -349,7 +349,7 @@ final class FixtureStore: ObservableObject {
 
     private func eventFingerprint(_ events: [SportEvent]) -> [String] {
         events.map {
-            "\($0.idEvent)|\($0.strStatus ?? "")|\($0.strProgress ?? "")|\($0.intHomeScore ?? "")|\($0.intAwayScore ?? "")|\($0.strTimestamp ?? "")|\($0.dreamcastStatus ?? "")"
+            "\($0.idEvent)|\($0.strStatus ?? "")|\($0.strProgress ?? "")|\($0.intHomeScore ?? "")|\($0.intAwayScore ?? "")|\($0.strTimestamp ?? "")|\($0.dreamcastStatus ?? "")|\($0.dateEvent ?? "")|\($0.strTime ?? "")|\($0.strTimestampEnd ?? "")|\($0.dateEventEnd ?? "")|\($0.strTimeEnd ?? "")"
         }
     }
 }

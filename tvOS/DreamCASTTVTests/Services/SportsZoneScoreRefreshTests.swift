@@ -4,12 +4,12 @@ import Testing
 
 @MainActor
 struct SportsZoneScoreRefreshTests {
-    @Test func liveAndPremiumScoresRefreshEvery160Seconds() {
+    @Test func liveAndPremiumScoresRefreshEvery60Seconds() {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
-        let early = start.addingTimeInterval(159)
-        let due = start.addingTimeInterval(160)
-        #expect(SportsZoneScoreRefreshPolicy.liveInterval == 160)
-        #expect(SportsZoneScoreRefreshPolicy.premiumInterval == 160)
+        let early = start.addingTimeInterval(59)
+        let due = start.addingTimeInterval(60)
+        #expect(SportsZoneScoreRefreshPolicy.liveInterval == 60)
+        #expect(SportsZoneScoreRefreshPolicy.premiumInterval == 60)
         for interval in [SportsZoneScoreRefreshPolicy.liveInterval, SportsZoneScoreRefreshPolicy.premiumInterval] {
             #expect(!SportsZoneScoreRefreshPolicy.isDue(since: start, interval: interval, now: early))
             #expect(SportsZoneScoreRefreshPolicy.isDue(since: start, interval: interval, now: due))
@@ -47,5 +47,19 @@ struct SportsZoneScoreRefreshTests {
             #expect(!SportsZoneScoreRefreshPolicy.isFinal(status))
         }
         #expect(!SportsZoneScoreRefreshPolicy.isFinal(nil))
+    }
+    @Test func overdueCompletionPreservesProviderStatus() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        for status in ["NS", "AWAITING_CONFIRMATION"] {
+            #expect(!SportsZoneScoreRefreshPolicy.isOverdue(start: start, end: nil, sport: "Soccer", status: status, now: start.addingTimeInterval(8999)))
+            #expect(SportsZoneScoreRefreshPolicy.isOverdue(start: start, end: nil, sport: "Soccer", status: status, now: start.addingTimeInterval(9000)))
+            #expect(!SportsZoneScoreRefreshPolicy.isFinal(status))
+        }
+        for status in ["LIVE", "Q4", "Postponed", "Cancelled"] {
+            #expect(!SportsZoneScoreRefreshPolicy.isOverdue(start: start, end: nil, sport: "Soccer", status: status, now: start.addingTimeInterval(30000)))
+        }
+        let end = start.addingTimeInterval(7200)
+        #expect(SportsZoneScoreRefreshPolicy.isOverdue(start: start, end: end, sport: "Soccer", status: "NS", now: end))
+        #expect(!SportsZoneScoreRefreshPolicy.isOverdue(start: start, end: nil, sport: "Baseball", status: "NS", now: end))
     }
 }
