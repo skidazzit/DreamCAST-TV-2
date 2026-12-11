@@ -280,6 +280,7 @@ struct MultiViewLaunch: Identifiable {
     let id = UUID()
     var seed: [PlayableMedia] = []
     var sportsEvents: [SportEvent] = []
+    var showControlsOnLaunch = false
 }
 
 #if os(macOS)

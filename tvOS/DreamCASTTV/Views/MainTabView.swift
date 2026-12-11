@@ -313,7 +313,11 @@ struct MainTabView: View {
                 handleDeepLink(url)
             }
         #if !os(macOS)
-            .fullScreenCover(item: $linkedMedia) { media in
+            .fullScreenCover(item: $linkedMedia, onDismiss: {
+                #if os(tvOS)
+                    router.finishPlayerMultiViewHandoff()
+                #endif
+            }) { media in
                 FullScreenPlayerView(media: media)
             }
         #endif
@@ -517,9 +521,12 @@ struct MainTabView: View {
                    sharedLivePlayback.fullScreenMedia == nil,
                    sharedLivePlayback.failedMediaID != media.id,
                    !sharedLivePlayback.guidePreview.isSuspended,
-                   linkedMedia == nil {
+                   linkedMedia == nil,
+                   !blockingOverlayOwnsScreen, !router.isQuickSwitchPresented,
+                   router.pendingPlayerMultiView == nil {
                     TVMiniPlayerDoubleSelect {
-                        guard sharedLivePlayback.miniMedia?.id == media.id else { return }
+                        guard !blockingOverlayOwnsScreen, router.pendingPlayerMultiView == nil,
+                              sharedLivePlayback.miniMedia?.id == media.id else { return }
                         sharedLivePlayback.openFullScreen()
                     }
                     .frame(width: 0, height: 0)
@@ -529,6 +536,7 @@ struct MainTabView: View {
                 if let media = sharedLivePlayback.miniMedia,
                    scenePhase == .active, !hasBlockingPresentation,
                    !blockingOverlayOwnsScreen, !router.isQuickSwitchPresented,
+                   router.pendingPlayerMultiView == nil,
                    linkedMedia == nil,
                    sharedLivePlayback.failedMediaID != media.id,
                    sharedLivePlayback.fullScreenMedia == nil,
@@ -555,6 +563,7 @@ struct MainTabView: View {
                 set: { sharedLivePlayback.fullScreenMedia = $0 }
             ), onDismiss: {
                 sharedLivePlayback.returnedFromFullScreen()
+                router.finishPlayerMultiViewHandoff()
             }) { media in
                 FullScreenPlayerView(media: media, adopting: sharedLivePlayback.handle)
                     .environment(sharedLivePlayback)
@@ -574,6 +583,7 @@ struct MainTabView: View {
                     MultiViewScreen(
                         seed: launch.seed,
                         sportsEvents: launch.sportsEvents,
+                        showControlsOnLaunch: launch.showControlsOnLaunch,
                         onClose: { router.multiViewLaunch = nil }
                     )
                     // A launch's own id, so a grid started from a channel is a

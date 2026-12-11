@@ -205,6 +205,7 @@ struct LiveTVView: View {
                     // UIKit has removed the full-screen video host. The guide
                     // can now reclaim its live player without a new request.
                     guidePreview.fullScreenDidClose()
+                    router.finishPlayerMultiViewHandoff()
                 #endif
             }) { media in
                 #if os(tvOS)

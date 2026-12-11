@@ -421,6 +421,7 @@ struct SportFrameHome: View {
             set: { sportsPlayback.fullScreenMedia = $0 }
         ), onDismiss: {
             sportsPlayback.returnedFromFullScreen()
+            router.finishPlayerMultiViewHandoff()
         }) { media in
             FullScreenPlayerView(media: media, adopting: sportsPlayback.handle)
                 .environment(sportsPlayback)

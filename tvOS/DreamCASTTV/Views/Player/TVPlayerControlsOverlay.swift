@@ -500,7 +500,7 @@
             }
             // The root owns Multi-View. Dismiss the full-screen player instead
             // of presenting a second player over an active full-screen session.
-            router.multiViewLaunch = MultiViewLaunch(seed: [media])
+            router.queuePlayerMultiView(media)
             dismissPlayer()
         }
 

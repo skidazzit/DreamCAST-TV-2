@@ -153,14 +153,17 @@ struct MultiViewScreen: View {
     /// presented, where `dismiss` has nothing to act on.
     private let onClose: (() -> Void)?
     private let sportsEvents: [SportEvent]
+    private let showControlsOnLaunch: Bool
 
     /// - Parameters:
     ///   - seed: channels to start with. Empty tiles prompt for a channel, so
     ///     opening Multi-View cold is a valid entry.
     ///   - onClose: supplied by an overlay host; omitted when presented.
-    init(seed: [PlayableMedia] = [], sportsEvents: [SportEvent] = [], onClose: (() -> Void)? = nil) {
+    init(seed: [PlayableMedia] = [], sportsEvents: [SportEvent] = [], showControlsOnLaunch: Bool = false, onClose: (() -> Void)? = nil) {
         self.onClose = onClose
         self.sportsEvents = sportsEvents
+        self.showControlsOnLaunch = showControlsOnLaunch
+        if showControlsOnLaunch { _isChromeVisible = State(initialValue: true) }
         let stored = UserDefaults.standard.integer(forKey: MultiViewLayout.storageKey)
         let fitting = MultiViewLayout.fitting(seed.count)
         let layout = MultiViewLayout(rawValue: max(stored, fitting.rawValue)) ?? fitting
@@ -232,7 +235,15 @@ struct MultiViewScreen: View {
                 ScreenOccupancy.shared.notePlayerAppeared()
                 configureAudioSession()
                 adoptQueuedChannels()
-                landInitialFocus()
+                #if os(tvOS)
+                    if showControlsOnLaunch {
+                        showTVControls()
+                    } else {
+                        landInitialFocus()
+                    }
+                #else
+                    landInitialFocus()
+                #endif
                 scheduleChromeHide()
             }
             .onChange(of: session.layout) { _, layout in
@@ -291,15 +302,11 @@ struct MultiViewScreen: View {
             }
         #if os(tvOS)
             // Only reached when the picker isn't presented — its own cover handles
-            // Menu while it is up. With the controls showing, Menu puts them away
-            // rather than tearing the whole grid down.
+            // Menu while it is up. With the controls showing, Menu closes the grid.
             .onExitCommand {
-                // Pinned controls can't be dismissed, so Menu closes Multi-View
-                // rather than doing nothing.
+                // Back reveals the controls, then closes Multi-View.
                 if !showsChrome {
                     showTVControls()
-                } else if !controlsArePinned {
-                    hideChrome()
                 } else {
                     close()
                 }
@@ -479,6 +486,7 @@ struct MultiViewScreen: View {
                 guard isChromeVisible else { return }
                 focusedTile = nil
                 resetFocus(in: focusScope)
+                isCloseFocused = true
             }
         }
 

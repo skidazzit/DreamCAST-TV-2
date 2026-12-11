@@ -95,6 +95,19 @@ final class DeepLinkRouter {
         /// when it was started from a channel's long-press menu rather than the
         /// rail button.
         var multiViewLaunch: MultiViewLaunch?
+        // Mount the grid only after the player's presentation has closed.
+        private(set) var pendingPlayerMultiView: MultiViewLaunch?
+
+        func queuePlayerMultiView(_ media: PlayableMedia) {
+            guard media.isLive, pendingPlayerMultiView == nil else { return }
+            pendingPlayerMultiView = MultiViewLaunch(seed: [media], showControlsOnLaunch: true)
+        }
+
+        func finishPlayerMultiViewHandoff() {
+            guard let launch = pendingPlayerMultiView else { return }
+            pendingPlayerMultiView = nil
+            multiViewLaunch = launch
+        }
 
         var isMultiViewPresented: Bool {
             multiViewLaunch != nil
