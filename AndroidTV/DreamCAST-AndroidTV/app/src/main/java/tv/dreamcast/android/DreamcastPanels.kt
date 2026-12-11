@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -374,9 +375,9 @@ internal fun DreamcastSettings(
                             val discordInvite = stringResource(R.string.about_discord_invite)
                             Text(discordInvite, color = TextWhite, fontSize = 13.sp)
                             Image(
-                                bitmap = remember(discordInvite) { qrCodeBitmap("https://$discordInvite") },
+                                painter = painterResource(R.drawable.dreamcast_discord_qr),
                                 contentDescription = stringResource(R.string.about_discord_qr),
-                                modifier = Modifier.size(120.dp).tvControlFocus().focusable()
+                                modifier = Modifier.size(160.dp).tvControlFocus().focusable()
                             )
                             SettingsValue(R.string.settings_android_version, BuildConfig.VERSION_NAME)
                         }
