@@ -334,7 +334,7 @@ private fun DreamcastApp(
             }
         }
         setMiniGuideShortcut {
-            if (!fullScreen || showMiniGuide || showExitConfirmation) {
+            if (!fullScreen || showMiniGuide || showExitConfirmation || multiViewSeed != null || multiViewSecond != null) {
                 false
             } else {
                 pendingMinimize?.cancel()
@@ -346,7 +346,7 @@ private fun DreamcastApp(
             }
         }
         setDiagnosticsShortcut { toggle ->
-            if (!fullScreen || playing == null || showMiniGuide || showExitConfirmation) {
+            if (!fullScreen || playing == null || showMiniGuide || showExitConfirmation || multiViewSeed != null || multiViewSecond != null) {
                 false
             } else {
                 if (toggle) {
@@ -986,7 +986,13 @@ private fun DreamcastApp(
                     onSwap = swapMultiView,
                     modifier = Modifier.zIndex(if (primaryIsInset) 1f else 2f),
                     onAudioChanged = { secondHasAudio = it },
-                    onClose = { multiViewSecond = null },
+                    onClose = {
+                        multiViewExpanded = false
+                        multiViewSecond = null
+                        showPlaybackDiagnostics = false
+                        showMiniGuide = false
+                        lastBackAt = null
+                    },
                     primaryVideo = videoSurface,
                     secondaryVideo = { modifier ->
                         MultiViewSecondaryVideo(second, tvSettings, renderers, secondHasAudio, modifier)
