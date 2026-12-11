@@ -37,7 +37,7 @@ internal data class SportsEvent(
     val completionOverdue: Boolean = false
 ) {
     val final: Boolean get() = status.trim().uppercase(Locale.ROOT) in finalStatuses
-    val completed: Boolean get() = final || completionOverdue
+    val completed: Boolean get() = phase == SportsPhase.Finished
 
     val phase: SportsPhase
         get() = when (status.trim().uppercase(Locale.ROOT)) {
@@ -322,7 +322,8 @@ internal fun SportsEvent.withKickoffStatus(now: Instant): SportsEvent {
     val kickoff = kickoffInstant()
     val passed = kickoff != null && kickoff <= now
     val eligible = normalized in completionEligible
-    val deadline = if (eligible && kickoff != null) {
+    if (!eligible) return if (completionOverdue) copy(completionOverdue = false) else this
+    val deadline = if (kickoff != null) {
         scheduledEndInstant(kickoff) ?: kickoff.plusSeconds(
             when (sport.trim().lowercase(Locale.ROOT)) {
                 "soccer", "football" -> 9_000L
