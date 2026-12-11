@@ -32,6 +32,7 @@
         case quality
         case hue
         case favorite
+        case multiView
         case record
         case panelClose
         case episode(String)

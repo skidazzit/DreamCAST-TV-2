@@ -58,6 +58,9 @@
         /// not stay one tab away.
         @Environment(\.contentRestriction) var restriction
         @Environment(SportsZonePlaybackSession.self) var sportsZonePlayback: SportsZonePlaybackSession?
+        @Environment(DeepLinkRouter.self) private var multiViewRouter: DeepLinkRouter?
+        @Environment(\.dismiss) private var dismissPlayer
+        @State private var showingMultiViewPaywall = false
 
         // Resolved SwiftData backing for the active stream.
         @State var episode: Episode?
@@ -111,6 +114,7 @@
                 .padding(.horizontal, 80)
                 .padding(.bottom, 56)
             }
+            .paywall(isPresented: $showingMultiViewPaywall, highlight: .multiView)
             .defaultFocus($focus, .transport)
             .tvRemoteMoveCommand { direction in
                 // While scrubbing, left/right step the playhead; vertical moves
@@ -396,6 +400,12 @@
                 sourcesButton
                 qualityButton
                 hueButton
+                if canLaunchMultiView {
+                    circleButton(systemImage: "rectangle.split.2x2", focus: .multiView) {
+                        launchMultiView()
+                    }
+                    .accessibilityLabel("Multi-View")
+                }
                 if PlayerFavorites.supportsFavorites(media.contentRef) {
                     favoriteButton
                 }
@@ -478,6 +488,22 @@
             }
         }
 
+        // MARK: - Multi-View
+        var canLaunchMultiView: Bool { media.isLive && multiViewRouter != nil }
+
+        private func launchMultiView() {
+            guard canLaunchMultiView, let router = multiViewRouter else { return }
+            onResetHideTimer()
+            guard PremiumManager.shared.isPremium else {
+                showingMultiViewPaywall = true
+                return
+            }
+            // The root owns Multi-View. Dismiss the full-screen player instead
+            // of presenting a second player over an active full-screen session.
+            router.multiViewLaunch = MultiViewLaunch(seed: [media])
+            dismissPlayer()
+        }
+
         // MARK: - Info panel
 
         private var infoPanel: some View {
@@ -489,7 +515,7 @@
                 badges: infoBadges,
                 posterURL: media.posterURL,
                 primaryAction: infoPrimaryAction,
-                secondaryAction: nil,
+                secondaryAction: canLaunchMultiView ? TVPlayerInfoAction(title: "Multi-View", systemImage: "rectangle.split.2x2", perform: launchMultiView) : nil,
                 focus: $focus,
                 onClose: closePanel
             )

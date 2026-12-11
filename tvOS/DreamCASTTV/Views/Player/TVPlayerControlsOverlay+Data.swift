@@ -250,7 +250,7 @@
                 focus = .channel(liveStream?.id ?? recentChannels.first?.id ?? "")
             case .info:
                 onPanelOpenChange(true)
-                focus = infoPrimaryAction != nil ? .infoPrimary : .panelClose
+                focus = infoPrimaryAction != nil ? .infoPrimary : (canLaunchMultiView ? .infoSecondary : .panelClose)
             case nil:
                 onPanelOpenChange(false)
                 focus = .tab(tabKinds.firstIndex(of: kind) ?? 0)
