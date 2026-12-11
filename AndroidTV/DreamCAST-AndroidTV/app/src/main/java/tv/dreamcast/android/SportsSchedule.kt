@@ -42,7 +42,8 @@ internal data class SportsEvent(
     val phase: SportsPhase
         get() = when (status.trim().uppercase(Locale.ROOT)) {
             in finalStatuses -> SportsPhase.Finished
-            in scheduledStatuses, "", "AWAITING_CONFIRMATION" -> if (completionOverdue) SportsPhase.Finished else if (kickoffPassed || status.trim().equals("AWAITING_CONFIRMATION", true)) SportsPhase.AwaitingUpdate else SportsPhase.Upcoming
+            "" -> if (completionOverdue) SportsPhase.Finished else SportsPhase.Other
+            in scheduledStatuses, "AWAITING_CONFIRMATION" -> if (completionOverdue) SportsPhase.Finished else if (kickoffPassed || status.trim().equals("AWAITING_CONFIRMATION", true)) SportsPhase.AwaitingUpdate else SportsPhase.Upcoming
             in liveStatuses -> SportsPhase.Live
             else -> SportsPhase.Other
         }
