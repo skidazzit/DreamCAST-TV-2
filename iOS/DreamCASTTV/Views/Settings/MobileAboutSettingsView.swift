@@ -41,7 +41,6 @@ struct MobileAboutSettingsView: View {
         VStack(alignment: .leading, spacing: 16) {
             sectionTitle("DreamCAST TV")
             detail("DreamCAST TV is an IPTV player for Apple TV. Add a playlist from your provider to browse the live TV guide, save favorite channels, follow fixtures and scores in SportsZone, and watch multiple channels at once with Multi-View.")
-            detail("Created by SKiDazzit.")
             sectionTitle("Contact us on Discord")
             VStack(alignment: .leading, spacing: 12) {
                 if let discordURL = SupportInfo.discordURL {
