@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalMovies
@@ -75,6 +76,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -997,6 +1000,23 @@ private fun DreamcastApp(
                             player, lastVideoFrame, Modifier.align(Alignment.TopEnd).padding(24.dp),
                             vlc = vlc.takeIf { engine.usesVlc }
                         )
+                        // Use the same channel picker as Live TV. Opening the
+                        // picker never retunes the primary stream.
+                        primary?.takeIf { it.kind == MediaKind.Live }?.let { current ->
+                            val canAdd = channels.any { it.url != current.url }
+                            FullScreenLiveInfoActions(
+                                channel = current,
+                                multiViewAvailable = canAdd,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                onMultiView = {
+                                    pendingMinimize?.cancel()
+                                    pendingMinimize = null
+                                    lastBackAt = null
+                                    showPlaybackDiagnostics = false
+                                    multiViewSeed = current
+                                }
+                            )
+                        }
                     }
                     if (showMiniGuide) {
                         FullScreenMiniGuide(
@@ -1193,6 +1213,43 @@ private fun DreamcastApp(
             }
         }
     }
+    }
+}
+
+/** Full-screen live info controls, shared by Media3 and VLC playback. */
+@Composable
+private fun FullScreenLiveInfoActions(
+    channel: Channel,
+    multiViewAvailable: Boolean,
+    modifier: Modifier = Modifier,
+    onMultiView: () -> Unit
+) {
+    val focus = remember(channel.url) { FocusRequester() }
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
+            .background(Color.Black.copy(alpha = .85f), shape)
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.player_live_info), color = TextGrey, fontSize = 12.sp)
+            Text(channel.name, color = Color.White, fontSize = 20.sp,
+                fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+        TvActionButton(
+            onClick = onMultiView,
+            enabled = multiViewAvailable,
+            modifier = Modifier.focusRequester(focus)
+        ) {
+            Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.multiview_title))
+        }
+    }
+    LaunchedEffect(channel.url, multiViewAvailable) {
+        if (multiViewAvailable) focus.requestFocus()
     }
 }
 
