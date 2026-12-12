@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
     private val centerShortcut = RemoteCenterShortcut { super.dispatchKeyEvent(it) }
     private var moveMultiViewInset: (KeyEvent) -> Boolean = { false }
     private var openMiniGuide: () -> Boolean = { false }
+    private var channelInfoShortcut: (Boolean) -> Boolean = { false }
     private var playbackDiagnosticsShortcut: (Boolean) -> Boolean = { false }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -132,6 +133,7 @@ class MainActivity : ComponentActivity() {
             DreamcastApp(
                 lifecycle, window, centerShortcut, onExit = ::finishAndRemoveTask,
                 setMiniGuideShortcut = { openMiniGuide = it },
+                setChannelInfoShortcut = { channelInfoShortcut = it },
                 setDiagnosticsShortcut = { playbackDiagnosticsShortcut = it },
                 setMultiViewInsetShortcut = { moveMultiViewInset = it },
                 remoteActivity = { remoteActivity },
@@ -146,6 +148,10 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) centerShortcut.reset()
             return true
         }
+        if ((event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || event.keyCode == KeyEvent.KEYCODE_BUTTON_A) &&
+            channelInfoShortcut(event.action == KeyEvent.ACTION_UP && !event.isCanceled)
+        ) return true
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.action == KeyEvent.ACTION_UP &&
             !event.isCanceled && openMiniGuide()
         ) return true
@@ -173,6 +179,7 @@ private fun DreamcastApp(
     centerShortcut: RemoteCenterShortcut,
     onExit: () -> Unit,
     setMiniGuideShortcut: (() -> Boolean) -> Unit,
+    setChannelInfoShortcut: ((Boolean) -> Boolean) -> Unit,
     setDiagnosticsShortcut: ((Boolean) -> Boolean) -> Unit,
     setMultiViewInsetShortcut: ((KeyEvent) -> Boolean) -> Unit,
     remoteActivity: () -> Int,
@@ -272,37 +279,43 @@ private fun DreamcastApp(
     var channelActions by remember { mutableStateOf<Channel?>(null) }
     var focusedGuideChannel by remember { mutableStateOf<Channel?>(null) }
     var multiViewSeed by remember { mutableStateOf<Channel?>(null) }
-    var multiViewSecond by remember { mutableStateOf<Channel?>(null) }
-    var secondHasAudio by remember { mutableStateOf(false) }
-    var multiViewLayout by rememberSaveable { mutableStateOf(TwoChannelLayout.Equal) }
+    var multiViewExtras by remember { mutableStateOf(emptyList<Channel>()) }
+    var multiViewAudioPane by remember { mutableIntStateOf(0) }
+    var multiViewLayout by rememberSaveable { mutableStateOf(MultiViewLayout.Two) }
     var multiViewCorner by rememberSaveable { mutableStateOf(MultiViewCorner.TopRight) }
-    var multiViewSwapped by remember { mutableStateOf(false) }
+    var multiViewOrder by remember { mutableStateOf((0..3).toList()) }
+    val multiViewCount = minOf(multiViewExtras.size + 1, multiViewLayout.slots)
+    val multiViewFirstPane = multiViewOrder.first { it < multiViewCount }
     var multiViewExpanded by remember { mutableStateOf(false) }
     var showMiniGuide by remember { mutableStateOf(false) }
     var showPlaybackDiagnostics by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
     val swapMultiView = {
-        multiViewSwapped = !multiViewSwapped
-        secondHasAudio = multiViewSwapped
+        val count = minOf(multiViewExtras.size + 1, multiViewLayout.slots)
+        val visible = multiViewOrder.filter { it < count }
+        val rotated = visible.drop(1) + visible.first()
+        multiViewOrder = rotated + multiViewOrder.filter { it >= count }
+        multiViewAudioPane = rotated.first()
     }
     DisposableEffect(centerShortcut) {
         centerShortcut.available = {
-            playing != null && !fullScreen
+            playing != null && (!fullScreen || multiViewExtras.isNotEmpty()) && multiViewSeed == null
         }
         centerShortcut.holdAction = {
             val channel = focusedGuideChannel
             if (channel != null && tab == "Live TV" && !fullScreen && !playlistSetupOpen &&
-                !showExitConfirmation && channelActions == null && multiViewSeed == null && multiViewSecond == null
+                !showExitConfirmation && channelActions == null && multiViewSeed == null && multiViewExtras.isEmpty()
             ) {
                 { if (focusedGuideChannel?.url == channel.url) channelActions = channel }
             } else null
         }
         centerShortcut.openFullScreen = open@{
-            if (multiViewSecond != null) {
+            if (multiViewExtras.isNotEmpty()) {
                 if (multiViewExpanded) {
                     swapMultiView()
                 } else {
-                    secondHasAudio = multiViewSwapped
+                    val count = minOf(multiViewExtras.size + 1, multiViewLayout.slots)
+                    multiViewAudioPane = multiViewOrder.first { it < count }
                     multiViewExpanded = true
                 }
                 return@open
@@ -325,7 +338,7 @@ private fun DreamcastApp(
     var pendingMinimize by remember { mutableStateOf<Job?>(null) }
     DisposableEffect(Unit) {
         setMultiViewInsetShortcut { event ->
-            if (multiViewExpanded && multiViewSecond != null && multiViewLayout == TwoChannelLayout.PictureInPicture) {
+            if (multiViewExpanded && multiViewExtras.isNotEmpty() && multiViewLayout == MultiViewLayout.PictureInPicture) {
                 val nextCorner = multiViewCorner.move(event.keyCode)
                 if (nextCorner != null && event.action == KeyEvent.ACTION_DOWN) multiViewCorner = nextCorner
                 nextCorner != null
@@ -334,7 +347,7 @@ private fun DreamcastApp(
             }
         }
         setMiniGuideShortcut {
-            if (!fullScreen || showMiniGuide || showExitConfirmation) {
+            if (!fullScreen || multiViewExtras.isNotEmpty() || showMiniGuide || showExitConfirmation) {
                 false
             } else {
                 pendingMinimize?.cancel()
@@ -345,8 +358,23 @@ private fun DreamcastApp(
                 true
             }
         }
+        setChannelInfoShortcut { open ->
+            if (!fullScreen || multiViewExtras.isNotEmpty() || playing?.kind != MediaKind.Live || showPlaybackDiagnostics ||
+                showMiniGuide || showExitConfirmation || multiViewSeed != null
+            ) {
+                false
+            } else {
+                if (open) {
+                    pendingMinimize?.cancel()
+                    pendingMinimize = null
+                    lastBackAt = null
+                    showPlaybackDiagnostics = true
+                }
+                true
+            }
+        }
         setDiagnosticsShortcut { toggle ->
-            if (!fullScreen || playing == null || showMiniGuide || showExitConfirmation) {
+            if (!fullScreen || multiViewExtras.isNotEmpty() || playing == null || showMiniGuide || showExitConfirmation) {
                 false
             } else {
                 if (toggle) {
@@ -361,6 +389,7 @@ private fun DreamcastApp(
         onDispose {
             setMultiViewInsetShortcut { false }
             setMiniGuideShortcut { false }
+            setChannelInfoShortcut { false }
             setDiagnosticsShortcut { false }
         }
     }
@@ -379,15 +408,14 @@ private fun DreamcastApp(
     }
     BackHandler {
         if (showExitConfirmation) showExitConfirmation = false
-        else handleBack {
+        else if (multiViewExtras.isNotEmpty()) {
+            lastBackAt = null
+            multiViewExpanded = !multiViewExpanded
+        } else handleBack {
             if (showMiniGuide) {
                 showMiniGuide = false
             } else if (showPlaybackDiagnostics) {
                 showPlaybackDiagnostics = false
-            } else if (multiViewExpanded) {
-                multiViewExpanded = false
-            } else if (multiViewSecond != null) {
-                multiViewSecond = null
             } else if (fullScreen) {
                 // Keep the video surface in place while a second Back press can still arrive.
                 pendingMinimize?.cancel()
@@ -481,7 +509,7 @@ private fun DreamcastApp(
                 Lifecycle.Event.ON_STOP -> {
                     // Leaving for Home stops the stream while the Activity stays in its task.
                     foreground = false
-                    multiViewSecond = null
+                    multiViewExtras = emptyList()
                     multiViewExpanded = false
                     channelActions = null
                     multiViewSeed = null
@@ -778,7 +806,8 @@ private fun DreamcastApp(
     val movableVideo = remember(player) {
         movableContentOf<Modifier, String?, Int> { modifier, stream, generation ->
             // Recreate the player view for a new stream or an explicit restart.
-            val useTexture = multiViewSecond != null
+            val useTexture = multiViewExtras.isNotEmpty() &&
+                multiViewLayout == MultiViewLayout.PictureInPicture && multiViewOrder.first { it < 2 } != 0
             key(stream, generation, useTexture) { PlayerArea(player, videoFit, modifier, useTexture) }
         }
     }
@@ -830,16 +859,21 @@ private fun DreamcastApp(
         multiViewSeed?.let { first ->
             MultiViewChannelPicker(
                 first = first,
-                channels = channels,
-                onChannel = { second ->
+                channels = channels.filterNot { candidate -> multiViewExtras.any { it.url == candidate.url } },
+                onChannel = { channel ->
                     multiViewSeed = null
                     if (foreground) {
-                        highlighted = first.url
-                        tune(first)
-                        secondHasAudio = false
-                        multiViewSwapped = false
-                        multiViewExpanded = false
-                        multiViewSecond = second
+                        if (multiViewExtras.isEmpty()) {
+                            highlighted = first.url
+                            tune(first)
+                            multiViewAudioPane = 0
+                            multiViewOrder = (0..3).toList()
+                            multiViewExpanded = false
+                        }
+                        multiViewExtras = multiViewExtras + channel
+                        if (multiViewExtras.size + 1 > multiViewLayout.slots) {
+                            multiViewLayout = if (multiViewExtras.size == 2) MultiViewLayout.Three else MultiViewLayout.Four
+                        }
                     }
                 },
                 onDismiss = { multiViewSeed = null }
@@ -850,7 +884,7 @@ private fun DreamcastApp(
                 fun idleSession(): Pair<String, Int>? {
                     val channel = playing ?: return null
                     return if (foreground && windowFocused() && !fullScreen && !playlistSetupOpen &&
-                        !showExitConfirmation && channelActions == null && multiViewSeed == null && multiViewSecond == null
+                        !showExitConfirmation && channelActions == null && multiViewSeed == null && multiViewExtras.isEmpty()
                     ) {
                         channel.url to remoteActivity()
                     } else null
@@ -926,17 +960,17 @@ private fun DreamcastApp(
             return@DreamcastTvTheme
         }
         val primary = playing
-        val second = multiViewSecond.takeIf { foreground && primary != null }
-        val primaryIsInset = second != null && multiViewLayout == TwoChannelLayout.PictureInPicture && multiViewSwapped
+        val multiViewActive = foreground && primary != null && multiViewExtras.isNotEmpty()
+        val primaryIsInset = multiViewActive && multiViewLayout == MultiViewLayout.PictureInPicture && multiViewFirstPane != 0
         Box(
             modifier = Modifier.fillMaxSize()
-                .then(if (fullScreen || second != null) Modifier.background(Color.Black) else Modifier.tvWallpaper(palette))
+                .then(if (fullScreen || multiViewActive) Modifier.background(Color.Black) else Modifier.tvWallpaper(palette))
         ) {
             if (engine.usesVlc) {
                 val bounds = vlcAnchor?.second
                 val density = LocalDensity.current
                 // Keep the TextureView attached while tab content is laid out or scrolled away.
-                val placement = if (fullScreen) {
+                val placement = if (fullScreen && !multiViewActive) {
                     Modifier.fillMaxSize()
                 } else if (bounds != null && bounds.width > 0 && bounds.height > 0) {
                     val inset = with(density) { 1.dp.toPx() }
@@ -957,7 +991,7 @@ private fun DreamcastApp(
                         .alpha(if (playing != null) 1f else 0f)
                 )
             }
-            if (second != null && primary != null) {
+            if (multiViewActive && primary != null) {
                 DisposableEffect(player, vlc) {
                     onDispose {
                         player.volume = 1f
@@ -965,31 +999,50 @@ private fun DreamcastApp(
                     }
                 }
                 androidx.compose.runtime.SideEffect {
-                    player.volume = if (secondHasAudio) 0f else 1f
-                    vlc.setMuted(secondHasAudio)
+                    player.volume = if (multiViewAudioPane == 0) 1f else 0f
+                    vlc.setMuted(multiViewAudioPane != 0)
                 }
+                val activeChannels = listOf(primary) + multiViewExtras
                 MultiViewPanel(
-                    first = primary,
-                    second = second,
-                    secondHasAudio = secondHasAudio,
+                    channels = activeChannels,
                     layout = multiViewLayout,
-                    swapped = multiViewSwapped,
+                    order = multiViewOrder.filter { it < multiViewCount },
+                    audioPane = multiViewAudioPane,
                     expanded = multiViewExpanded,
                     corner = multiViewCorner,
+                    canAdd = activeChannels.size < 4 && channels.any { candidate ->
+                        activeChannels.none { it.url == candidate.url }
+                    },
                     onCornerChanged = { multiViewCorner = it },
                     onLayoutChanged = { layout ->
                         if (layout != multiViewLayout) {
-                            secondHasAudio = multiViewSwapped
+                            val count = minOf(activeChannels.size, layout.slots)
+                            multiViewAudioPane = multiViewOrder.first { it < count }
+                            multiViewLayout = layout
                         }
-                        multiViewLayout = layout
                     },
-                    onSwap = swapMultiView,
+                    onSwapAndExpand = {
+                        swapMultiView()
+                        multiViewExpanded = true
+                    },
                     modifier = Modifier.zIndex(if (primaryIsInset) 1f else 2f),
-                    onAudioChanged = { secondHasAudio = it },
-                    onClose = { multiViewSecond = null },
-                    primaryVideo = videoSurface,
-                    secondaryVideo = { modifier ->
-                        MultiViewSecondaryVideo(second, tvSettings, renderers, secondHasAudio, modifier)
+                    onAudioChanged = { multiViewAudioPane = it },
+                    onPromote = { index ->
+                        val main = multiViewFirstPane
+                        multiViewOrder = multiViewOrder.map {
+                            when (it) {
+                                main -> index
+                                index -> main
+                                else -> it
+                            }
+                        }
+                        multiViewAudioPane = index
+                    },
+                    onAdd = { multiViewSeed = primary },
+                    onClose = { multiViewExtras = emptyList() },
+                    video = { index, placement ->
+                        if (index == 0) videoSurface(placement)
+                        else MultiViewSecondaryVideo(activeChannels[index], tvSettings, renderers, multiViewAudioPane == index, placement)
                     }
                 )
             } else if (fullScreen) {
@@ -1006,6 +1059,28 @@ private fun DreamcastApp(
                             val canAdd = channels.any { it.url != current.url }
                             FullScreenLiveInfoActions(
                                 channel = current,
+                                programme = programmes[current.guideId].orEmpty().firstOrNull {
+                                    val now = java.time.Instant.now()
+                                    now >= it.start && now < it.end
+                                }?.title,
+                                favorite = playbackId(current.url) in favoriteIds,
+                                onFavorite = loadedPlaylist?.let { source ->
+                                    {
+                                        scope.launch {
+                                            try {
+                                                playlistPreferences.toggleFavorite(source.address, playbackId(current.url))
+                                            } catch (_: IOException) {
+                                                android.widget.Toast.makeText(context, R.string.settings_file_error, android.widget.Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                        Unit
+                                    }
+                                },
+                                onGuide = {
+                                    showPlaybackDiagnostics = false
+                                    showMiniGuide = true
+                                },
+                                onRestart = ::restartPlayback,
                                 multiViewAvailable = canAdd,
                                 modifier = Modifier.align(Alignment.BottomCenter),
                                 onMultiView = {
@@ -1220,6 +1295,11 @@ private fun DreamcastApp(
 @Composable
 private fun FullScreenLiveInfoActions(
     channel: Channel,
+    programme: String?,
+    favorite: Boolean,
+    onFavorite: (() -> Unit)?,
+    onGuide: () -> Unit,
+    onRestart: () -> Unit,
     multiViewAvailable: Boolean,
     modifier: Modifier = Modifier,
     onMultiView: () -> Unit
@@ -1233,24 +1313,32 @@ private fun FullScreenLiveInfoActions(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        ChannelLogo(channel.logoUrl, Modifier.size(40.dp))
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.player_live_info), color = TextGrey, fontSize = 12.sp)
             Text(channel.name, color = Color.White, fontSize = 20.sp,
                 fontWeight = FontWeight.Bold, maxLines = 1)
+            programme?.let { Text(it, color = TextGrey, fontSize = 13.sp, maxLines = 1) }
+        }
+        TvActionButton(onClick = onGuide, modifier = Modifier.focusRequester(focus)) {
+            Text(stringResource(R.string.mini_guide_schedule))
+        }
+        TvActionButton(onClick = onRestart) { Text(stringResource(R.string.player_restart)) }
+        if (onFavorite != null) {
+            TvActionButton(onClick = onFavorite) {
+                Text(stringResource(if (favorite) R.string.guide_remove_favorite_action else R.string.guide_add_favorite_action))
+            }
         }
         TvActionButton(
             onClick = onMultiView,
-            enabled = multiViewAvailable,
-            modifier = Modifier.focusRequester(focus)
+            enabled = multiViewAvailable
         ) {
             Icon(Icons.Default.Dashboard, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.multiview_title))
         }
     }
-    LaunchedEffect(channel.url, multiViewAvailable) {
-        if (multiViewAvailable) focus.requestFocus()
-    }
+    LaunchedEffect(channel.url) { focus.requestFocus() }
 }
 
 @Composable
