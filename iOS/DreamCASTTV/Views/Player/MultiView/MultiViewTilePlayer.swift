@@ -105,7 +105,7 @@ struct MultiViewTilePlayer: View {
         // Live previews follow the Live TV engine preference. A movie or
         // episode in the SAME embedded host must use its VOD engine priority,
         // or full screen cannot adopt the coordinator and reloads the stream.
-        let configuredPriority = media.isLive && role.isGuidePreview
+        let basePriority = media.isLive && role.isGuidePreview
             ? LiveTVEngineSelection.priority(defaults: defaults)
             : PlayerEnginePriority.playable(
                 PlayerEnginePriority.resolve(
@@ -115,6 +115,11 @@ struct MultiViewTilePlayer: View {
                 ),
                 for: media
             )
+        #if os(iOS)
+        let configuredPriority = CellularPlaybackPolicy.shared.priority(basePriority, for: media, defaults: defaults)
+        #else
+        let configuredPriority = basePriority
+        #endif
         #if os(iOS)
         if role.isGuidePreview, role.previewHandle != nil {
             // A persistent iPhone player must never open a second decoder on

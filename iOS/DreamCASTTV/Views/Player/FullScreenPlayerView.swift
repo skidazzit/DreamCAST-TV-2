@@ -152,7 +152,7 @@ struct FullScreenPlayerView: View {
         _activeMedia = State(initialValue: media)
         (_clock, _castSession) = Self.playbackStates(adopting: media)
         let defaults = UserDefaults.standard
-        enginePriority = PlayerEnginePriority.playable(
+        let playableEngines = PlayerEnginePriority.playable(
             media.isLive ? LiveTVEngineSelection.priority(defaults: defaults)
                 : PlayerEnginePriority.resolve(
                     priorityRaw: defaults.string(forKey: PlayerSettings.enginePriorityKey) ?? "",
@@ -161,6 +161,11 @@ struct FullScreenPlayerView: View {
                 ),
             for: media
         )
+        #if os(iOS)
+            enginePriority = CellularPlaybackPolicy.shared.priority(playableEngines, for: media, defaults: defaults)
+        #else
+            enginePriority = playableEngines
+        #endif
         let adoption = handle == nil ? nil : Self.previewAdoption(
             of: handle, for: media, enginePriority: enginePriority, airPlayActive: CastService.shared.isAirPlayActive
         )

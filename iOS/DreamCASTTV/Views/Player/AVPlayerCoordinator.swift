@@ -258,6 +258,9 @@ final class AVPlayerCoordinator: NSObject, ObservableObject {
         }
         let newItem = AVPlayerItem(asset: asset)
         newItem.preferredForwardBufferDuration = media.isLive ? 4 : 8
+        #if os(iOS)
+            CellularPlaybackPolicy.configure(newItem)
+        #endif
         newItem.textStyleRules = SubtitleStyle.current().avTextStyleRules
         item = newItem
 

@@ -30,6 +30,9 @@
         @AppStorage(PlayerSettings.externalPlayerKey) private var externalPlayerRaw: String = ""
         @AppStorage(PlayerSettings.externalPlayerScopeKey)
         private var externalPlayerScopeRaw: String = ExternalPlayerScope.default.rawValue
+        #if os(iOS)
+            @AppStorage(CellularPlaybackPolicy.enabledKey) private var automaticCellularQuality = true
+        #endif
         @State private var premium = PremiumManager.shared
         @State private var showPaywall = false
         @State private var openSubtitles = OpenSubtitlesService.shared
@@ -134,6 +137,16 @@
                 } footer: {
                     Text(streamInfoDetailLevel.footer)
                 }
+
+                #if os(iOS)
+                Section {
+                    Toggle("Automatic Cellular Quality", isOn: $automaticCellularQuality)
+                } header: {
+                    Text("Mobile Data")
+                } footer: {
+                    Text("On cellular, use adaptive playback for HLS streams, targeting up to 720p and 3 Mbps. Quality can drop further as the connection slows when your provider offers multiple qualities. Fixed-quality streams cannot be reduced. Applies when starting playback; an explicitly selected Live TV engine is kept.")
+                }
+                #endif
 
                 advancedSection
             }

@@ -35,6 +35,9 @@ struct LumeApp: App {
     init() {
         // First, so the launch marker precedes anything the setup below logs.
         DiagnosticSession.start()
+        #if os(iOS)
+            _ = CellularPlaybackPolicy.shared
+        #endif
         // Apply the new six-hour cadence once to existing installs still using
         // the old three-day default. Keep other user-selected intervals intact.
         let defaults = UserDefaults.standard
