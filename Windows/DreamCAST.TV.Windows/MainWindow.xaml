@@ -4,7 +4,8 @@
         xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
         Title="DreamCAST TV" Width="1280" Height="800" MinWidth="880" MinHeight="540"
         Background="#101925" Foreground="White" WindowStartupLocation="CenterScreen">
-  <Grid Margin="16">
+  <Grid>
+  <Grid x:Name="LibraryView" Margin="16" Visibility="Collapsed">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
@@ -12,7 +13,7 @@
     </Grid.RowDefinitions>
     <DockPanel Margin="4,0,4,12">
       <TextBlock Text="DreamCAST TV" FontWeight="Bold" FontSize="26" Foreground="#38BDF8" DockPanel.Dock="Left"/>
-      <TextBlock x:Name="StatusText" Text="Add a provider to get started." VerticalAlignment="Center"
+      <TextBlock x:Name="LibraryStatus" Text="Live TV" VerticalAlignment="Center"
                  HorizontalAlignment="Right" Foreground="#ACC1D5"/>
     </DockPanel>
     <Grid Grid.Row="1">
@@ -24,11 +25,7 @@
       <Border Background="{StaticResource Panel}" CornerRadius="10" Padding="12" Margin="0,0,10,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top">
-            <TextBlock Text="PROVIDER" FontWeight="Bold" Margin="5,4,0,10"/>
-            <TextBox x:Name="ServerInput" ToolTip="Server URL, e.g. https://example.com:443"/>
-            <TextBox x:Name="UsernameInput" ToolTip="Xtream username"/>
-            <PasswordBox x:Name="PasswordInput" ToolTip="Xtream password"/>
-            <Button Content="Connect Xtream Codes" Click="ConnectClicked" Margin="3,9"/>
+            <Button Content="Change playlist" Click="ChangePlaylistClicked" Margin="3,9"/>
             <TextBlock Text="GROUPS" FontWeight="Bold" Margin="5,20,0,10"/>
           </StackPanel>
           <ListBox x:Name="GroupsList" SelectionChanged="GroupChanged" Background="Transparent"
@@ -76,5 +73,36 @@
     </Grid>
     <TextBlock Grid.Row="2" Margin="5,10,0,0" Foreground="#7D91A5"
                Text="DreamCAST TV for Windows • Use only playlists and streams you are authorized to access."/>
+  </Grid>
+  <Grid x:Name="SetupView">
+    <Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#0A1B34" Offset="0"/><GradientStop Color="#06355A" Offset=".5"/><GradientStop Color="#06172F" Offset="1"/></LinearGradientBrush></Grid.Background>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Width="446" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,32">
+        <DockPanel Margin="0,0,0,16">
+          <TextBlock Text="DreamCAST TV" FontSize="20" FontWeight="Bold" Foreground="#38BDF8" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+          <StackPanel><TextBlock Text="Add Playlist" FontSize="28" FontWeight="Bold"/><TextBlock Text="Connect your playlist to get started." Foreground="#B6C9DC" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+        </DockPanel>
+        <Border Background="#253B55" CornerRadius="20" Padding="6" Margin="0,0,0,12"><TextBlock Text="Xtream Codes" TextAlignment="Center" FontWeight="SemiBold" Padding="8"/></Border>
+        <TextBlock Text="Playlist name" Margin="4,6,4,2"/>
+        <TextBox x:Name="PlaylistNameInput" ToolTip="Example: My TV" AutomationProperties.Name="Playlist name"/>
+        <TextBlock Text="Provider" Margin="4,10,4,2"/>
+        <ComboBox x:Name="ProviderInput" DisplayMemberPath="Name" SelectionChanged="ProviderChanged" Margin="4" Padding="10,8" AutomationProperties.Name="Provider"/>
+        <TextBlock x:Name="ProviderNotice" Foreground="#B6C9DC" Margin="4,2" TextWrapping="Wrap"/>
+        <Button Content="Refresh providers" Click="ReloadProvidersClicked" HorizontalAlignment="Left"/>
+        <StackPanel x:Name="CustomServerPanel">
+          <TextBlock Text="Server URL" Margin="4,8,4,2"/>
+          <TextBox x:Name="ServerInput" ToolTip="https://example.com:443" AutomationProperties.Name="Server URL"/>
+          <TextBlock Text="Example: https://example.com:443" Foreground="#B6C9DC" FontSize="12" Margin="4,0"/>
+        </StackPanel>
+        <TextBlock Text="Username" Margin="4,10,4,2"/>
+        <TextBox x:Name="UsernameInput" AutomationProperties.Name="Username"/>
+        <TextBlock Text="Password" Margin="4,10,4,2"/>
+        <PasswordBox x:Name="PasswordInput" AutomationProperties.Name="Password"/>
+        <TextBlock Text="Your credentials stay in this app session." Foreground="#B6C9DC" FontSize="12" Margin="4,10" TextWrapping="Wrap"/>
+        <TextBlock x:Name="StatusText" Foreground="#FCD58A" TextWrapping="Wrap" Margin="4,6"/>
+        <Button x:Name="ConnectButton" Content="Add Playlist" Click="ConnectClicked" IsDefault="True" Background="#0879BA" FontWeight="SemiBold" Padding="12" Margin="4,8"/>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
   </Grid>
 </Window>
