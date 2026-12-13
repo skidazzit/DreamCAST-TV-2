@@ -1,0 +1,80 @@
+<Window x:Class="DreamCAST.TV.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="DreamCAST TV" Width="1280" Height="800" MinWidth="880" MinHeight="540"
+        Background="#101925" Foreground="White" WindowStartupLocation="CenterScreen">
+  <Grid Margin="16">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <DockPanel Margin="4,0,4,12">
+      <TextBlock Text="DreamCAST TV" FontWeight="Bold" FontSize="26" Foreground="#38BDF8" DockPanel.Dock="Left"/>
+      <TextBlock x:Name="StatusText" Text="Add a provider to get started." VerticalAlignment="Center"
+                 HorizontalAlignment="Right" Foreground="#ACC1D5"/>
+    </DockPanel>
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="235"/>
+        <ColumnDefinition Width="320"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <Border Background="{StaticResource Panel}" CornerRadius="10" Padding="12" Margin="0,0,10,0">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="PROVIDER" FontWeight="Bold" Margin="5,4,0,10"/>
+            <TextBox x:Name="ServerInput" ToolTip="Server URL, e.g. https://example.com:443"/>
+            <TextBox x:Name="UsernameInput" ToolTip="Xtream username"/>
+            <PasswordBox x:Name="PasswordInput" ToolTip="Xtream password"/>
+            <Button Content="Connect Xtream Codes" Click="ConnectClicked" Margin="3,9"/>
+            <TextBlock Text="GROUPS" FontWeight="Bold" Margin="5,20,0,10"/>
+          </StackPanel>
+          <ListBox x:Name="GroupsList" SelectionChanged="GroupChanged" Background="Transparent"
+                   BorderThickness="0" Foreground="White" DisplayMemberPath="Name"/>
+        </DockPanel>
+      </Border>
+      <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="10" Padding="12" Margin="0,0,10,0">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="LIVE TV" FontSize="18" FontWeight="Bold" Margin="4,3,0,8"/>
+            <TextBox x:Name="SearchInput" TextChanged="SearchChanged" ToolTip="Search channels"/>
+          </StackPanel>
+          <ListBox x:Name="ChannelsList" Background="Transparent" BorderThickness="0"
+                   Foreground="White" MouseDoubleClick="ChannelDoubleClicked">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="2,6">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding EpgChannelId}" Foreground="#8FA7BB" FontSize="11"/>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+      <Grid Grid.Column="2">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Background="Black" CornerRadius="10" ClipToBounds="True">
+          <vlc:VideoView x:Name="PlayerView"/>
+        </Border>
+        <StackPanel Grid.Row="1" Margin="4,12,4,0">
+          <TextBlock x:Name="NowPlaying" Text="Select a channel, then double-click to play."
+                     FontSize="18" FontWeight="Bold" TextWrapping="Wrap"/>
+          <WrapPanel Margin="0,8,0,0">
+            <Button Content="Play selected" Click="PlayClicked"/>
+            <Button Content="Stop" Click="StopClicked"/>
+            <Button Content="Full screen" Click="FullscreenClicked"/>
+            <Button Content="Refresh" Click="RefreshClicked"/>
+          </WrapPanel>
+        </StackPanel>
+      </Grid>
+    </Grid>
+    <TextBlock Grid.Row="2" Margin="5,10,0,0" Foreground="#7D91A5"
+               Text="DreamCAST TV for Windows • Use only playlists and streams you are authorized to access."/>
+  </Grid>
+</Window>
