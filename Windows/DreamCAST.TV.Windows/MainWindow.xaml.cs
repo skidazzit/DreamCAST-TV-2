@@ -40,6 +40,58 @@ public partial class MainWindow : Window
         PlayerView.MediaPlayer = _player;
         GroupsList.ItemsSource = _categories;
         ChannelsList.ItemsSource = _visibleChannels;
+        Loaded += async (_, _) => await LoadProvidersAsync();
+    }
+
+    private sealed record ProviderChoice(string Name, string? Server);
+    private bool _loadingProviders;
+    private async Task LoadProvidersAsync()
+    {
+        if (_loadingProviders || _busy) return;
+        _loadingProviders = true;
+        ProviderNotice.Text = "Loading providers...";
+        var choices = new List<ProviderChoice> { new("Custom server", null) };
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var response = await Http.GetAsync("https://dreamcast-server-manager.inquisitivemagpie.chatgpt.site/api/providers?version=2", timeout.Token);
+            response.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
+            foreach (var item in doc.RootElement.GetProperty("providers").EnumerateArray())
+            {
+                if (!item.GetProperty("enabled").GetBoolean()) continue;
+                var name = item.GetProperty("name").GetString();
+                var address = item.GetProperty("serverURL").GetString();
+                if (!string.IsNullOrWhiteSpace(name) && Uri.TryCreate(address, UriKind.Absolute, out var uri)
+                    && (uri.Scheme == "https" || uri.Scheme == "http") && string.IsNullOrEmpty(uri.UserInfo)
+                    && string.IsNullOrEmpty(uri.Query) && string.IsNullOrEmpty(uri.Fragment))
+                    choices.Insert(choices.Count - 1, new(name, address));
+            }
+            ProviderNotice.Text = choices.Count > 1 ? "Choose your provider or use a custom server." : "No providers available. Use a custom server.";
+        }
+        catch { ProviderNotice.Text = "Provider list unavailable. Use Custom server or refresh."; }
+        finally
+        {
+            ProviderInput.ItemsSource = choices;
+            ProviderInput.SelectedIndex = choices.Count - 1;
+            _loadingProviders = false;
+        }
+    }
+
+    private async void ReloadProvidersClicked(object sender, RoutedEventArgs e) => await LoadProvidersAsync();
+    private void ProviderChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (CustomServerPanel is null) return;
+        CustomServerPanel.Visibility = (ProviderInput.SelectedItem as ProviderChoice)?.Server is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ChangePlaylistClicked(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        _player.Stop();
+        LibraryView.Visibility = Visibility.Collapsed;
+        SetupView.Visibility = Visibility.Visible;
+        StatusText.Text = "";
     }
 
     private static Uri ApiUri(ProviderSession provider, string action)
@@ -60,7 +112,7 @@ public partial class MainWindow : Window
     private async void ConnectClicked(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
-        var server = ServerInput.Text.Trim().TrimEnd('/');
+        var server = ((ProviderInput.SelectedItem as ProviderChoice)?.Server ?? ServerInput.Text).Trim().TrimEnd('/');
         if (!server.Contains("://")) server = "http://" + server;
         if (!Uri.TryCreate(server, UriKind.Absolute, out var url)
             || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)
@@ -80,6 +132,7 @@ public partial class MainWindow : Window
             url = new Uri(url.GetLeftPart(UriPartial.Path)[..^"player_api.php".Length]);
         var candidate = new ProviderSession(url, UsernameInput.Text.Trim(), PasswordInput.Password);
         _busy = true;
+        ConnectButton.IsEnabled = false;
         StatusText.Text = "Connecting...";
         try
         {
@@ -101,7 +154,7 @@ public partial class MainWindow : Window
             StatusText.Text = "Connection failed.";
             MessageBox.Show(this, SafeError(ex), "DreamCAST TV login", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-        finally { _busy = false; }
+        finally { _busy = false; ConnectButton.IsEnabled = true; }
     }
 
     private static string SafeError(Exception ex) => ex switch
@@ -118,6 +171,7 @@ public partial class MainWindow : Window
     {
         if (_session is null) return;
         StatusText.Text = "Loading channels...";
+        LibraryStatus.Text = StatusText.Text;
         try
         {
             var categories = await FetchAsync<List<XtreamCategory>>(ApiUri(_session, "get_live_categories"));
@@ -132,10 +186,14 @@ public partial class MainWindow : Window
             GroupsList.SelectedIndex = 0;
             ApplyFilter();
             StatusText.Text = $"{_allChannels.Count:N0} channels loaded";
+            LibraryStatus.Text = StatusText.Text;
+            SetupView.Visibility = Visibility.Collapsed;
+            LibraryView.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
             StatusText.Text = "Signed in, but could not load channels.";
+            LibraryStatus.Text = StatusText.Text;
             MessageBox.Show(this, SafeError(ex), "DreamCAST TV channel import", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -145,7 +203,7 @@ public partial class MainWindow : Window
 
     private void ApplyFilter()
     {
-        if (_visibleChannels is null || _allChannels is null) return;
+        if (_visibleChannels is null || _allChannels is null || GroupsList is null) return;
         var group = (GroupsList.SelectedItem as XtreamCategory)?.Id ?? "*";
         var term = SearchInput?.Text.Trim() ?? "";
         _visibleChannels.Clear();
@@ -167,7 +225,7 @@ public partial class MainWindow : Window
         using var media = new Media(_libVlc, new Uri(url));
         _player.Play(media);
         NowPlaying.Text = channel.Name;
-        StatusText.Text = "Playing live TV";
+        LibraryStatus.Text = "Playing live TV";
     }
 
     private void StopClicked(object sender, RoutedEventArgs e)
