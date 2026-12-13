@@ -347,7 +347,7 @@ private fun DreamcastApp(
             }
         }
         setMiniGuideShortcut {
-            if (!fullScreen || multiViewExtras.isNotEmpty() || showMiniGuide || showExitConfirmation) {
+            if (!fullScreen || multiViewExtras.isNotEmpty() || showMiniGuide || showExitConfirmation || multiViewSeed != null) {
                 false
             } else {
                 pendingMinimize?.cancel()
@@ -374,7 +374,7 @@ private fun DreamcastApp(
             }
         }
         setDiagnosticsShortcut { toggle ->
-            if (!fullScreen || multiViewExtras.isNotEmpty() || playing == null || showMiniGuide || showExitConfirmation) {
+            if (!fullScreen || multiViewExtras.isNotEmpty() || playing == null || showMiniGuide || showExitConfirmation || multiViewSeed != null) {
                 false
             } else {
                 if (toggle) {
@@ -1039,7 +1039,13 @@ private fun DreamcastApp(
                         multiViewAudioPane = index
                     },
                     onAdd = { multiViewSeed = primary },
-                    onClose = { multiViewExtras = emptyList() },
+                    onClose = {
+                        multiViewExpanded = false
+                        multiViewExtras = emptyList()
+                        showPlaybackDiagnostics = false
+                        showMiniGuide = false
+                        lastBackAt = null
+                    },
                     video = { index, placement ->
                         if (index == 0) videoSurface(placement)
                         else MultiViewSecondaryVideo(activeChannels[index], tvSettings, renderers, multiViewAudioPane == index, placement)
