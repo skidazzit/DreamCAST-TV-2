@@ -186,7 +186,7 @@ public partial class MainWindow : Window
             GroupsList.SelectedIndex = 0;
             ApplyFilter();
             StatusText.Text = $"{_allChannels.Count:N0} channels loaded";
-            LibraryStatus.Text = StatusText.Text;
+            LibraryStatus.Text = $"{(string.IsNullOrWhiteSpace(PlaylistNameInput.Text) ? (ProviderInput.SelectedItem as ProviderChoice)?.Name ?? "Live TV" : PlaylistNameInput.Text.Trim())} • {StatusText.Text}";
             SetupView.Visibility = Visibility.Collapsed;
             LibraryView.Visibility = Visibility.Visible;
         }
