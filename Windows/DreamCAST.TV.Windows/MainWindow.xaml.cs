@@ -10,7 +10,16 @@ namespace DreamCAST.TV.Windows;
 
 public partial class MainWindow : Window
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
+    private static readonly HttpClient Http = CreateHttpClient();
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient(new HttpClientHandler { MaxConnectionsPerServer = 1,
+            AutomaticDecompression = System.Net.DecompressionMethods.All }) { Timeout = TimeSpan.FromMinutes(2) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("VLC/3.0.21 LibVLC/3.0.21");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+        return client;
+    }
+    private bool _busy;
     private readonly ObservableCollection<XtreamCategory> _categories = new();
     private readonly ObservableCollection<XtreamChannel> _visibleChannels = new();
     private readonly List<XtreamChannel> _allChannels = new();
@@ -36,7 +45,7 @@ public partial class MainWindow : Window
     private static Uri ApiUri(ProviderSession provider, string action)
     {
         var baseUrl = provider.BaseUri.ToString().TrimEnd('/');
-        return new Uri($"{baseUrl}/player_api.php?username={Uri.EscapeDataString(provider.Username)}&password={Uri.EscapeDataString(provider.Password)}&action={Uri.EscapeDataString(action)}");
+        return new Uri($"{baseUrl}/player_api.php?username={Uri.EscapeDataString(provider.Username)}&password={Uri.EscapeDataString(provider.Password)}{(string.IsNullOrEmpty(action) ? "" : "&action=" + Uri.EscapeDataString(action))}");
     }
 
     private static async Task<T> FetchAsync<T>(Uri uri)
@@ -44,13 +53,16 @@ public partial class MainWindow : Window
         using var response = await Http.GetAsync(uri);
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync();
-        return await JsonSerializer.DeserializeAsync<T>(stream)
+        return await JsonSerializer.DeserializeAsync<T>(stream, XtreamJson.Options)
             ?? throw new InvalidOperationException("The provider returned no data.");
     }
 
     private async void ConnectClicked(object sender, RoutedEventArgs e)
     {
-        if (!Uri.TryCreate(ServerInput.Text.Trim().TrimEnd('/'), UriKind.Absolute, out var url)
+        if (_busy) return;
+        var server = ServerInput.Text.Trim().TrimEnd('/');
+        if (!server.Contains("://")) server = "http://" + server;
+        if (!Uri.TryCreate(server, UriKind.Absolute, out var url)
             || (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps)
             || string.IsNullOrWhiteSpace(UsernameInput.Text)
             || string.IsNullOrWhiteSpace(PasswordInput.Password))
@@ -59,7 +71,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!string.IsNullOrEmpty(url.Query) || !string.IsNullOrEmpty(url.Fragment) || !string.IsNullOrEmpty(url.UserInfo))
+        {
+            StatusText.Text = "Enter the server base URL only, without a playlist query.";
+            return;
+        }
+        if (url.AbsolutePath.EndsWith("/player_api.php", StringComparison.OrdinalIgnoreCase))
+            url = new Uri(url.GetLeftPart(UriPartial.Path)[..^"player_api.php".Length]);
         var candidate = new ProviderSession(url, UsernameInput.Text.Trim(), PasswordInput.Password);
+        _busy = true;
         StatusText.Text = "Connecting...";
         try
         {
@@ -68,21 +88,31 @@ public partial class MainWindow : Window
             using var authDoc = await FetchAsync<JsonDocument>(authUri);
             if (!authDoc.RootElement.TryGetProperty("user_info", out var userInfo)
                 || !userInfo.TryGetProperty("auth", out var authorized)
-                || (authorized.ValueKind != JsonValueKind.Number && authorized.ValueKind != JsonValueKind.String)
-                || authorized.ToString() != "1")
+                || !(authorized.ValueKind == JsonValueKind.True || authorized.ToString() == "1" || string.Equals(authorized.ToString(), "true", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("The provider rejected these credentials.");
 
             _session = candidate;
-            PasswordInput.Clear(); // Credentials remain in memory only for the active session.
+            // Keep entered password available for retry; never persist it.
             await RefreshChannelsAsync();
         }
         catch (Exception ex)
         {
             _session = null;
             StatusText.Text = "Connection failed.";
-            MessageBox.Show(this, ex.Message, "DreamCAST TV", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, SafeError(ex), "DreamCAST TV login", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+        finally { _busy = false; }
     }
+
+    private static string SafeError(Exception ex) => ex switch
+    {
+        HttpRequestException h when h.StatusCode.HasValue => $"Provider returned HTTP {(int)h.StatusCode.Value}. Check the server and account access.",
+        HttpRequestException => "Could not reach the server. Check its address, port and network connection.",
+        TaskCanceledException => "The provider timed out. Try again.",
+        JsonException => "The provider returned unexpected data instead of the expected Xtream JSON.",
+        InvalidOperationException => "The provider did not confirm login or returned no data. Check your account.",
+        _ => "The request failed. Check the server and try again."
+    };
 
     private async Task RefreshChannelsAsync()
     {
@@ -90,24 +120,23 @@ public partial class MainWindow : Window
         StatusText.Text = "Loading channels...";
         try
         {
-            var categoriesTask = FetchAsync<List<XtreamCategory>>(ApiUri(_session, "get_live_categories"));
-            var channelsTask = FetchAsync<List<XtreamChannel>>(ApiUri(_session, "get_live_streams"));
-            await Task.WhenAll(categoriesTask, channelsTask);
+            var categories = await FetchAsync<List<XtreamCategory>>(ApiUri(_session, "get_live_categories"));
+            var channels = await FetchAsync<List<XtreamChannel>>(ApiUri(_session, "get_live_streams"));
 
             _categories.Clear();
             _categories.Add(new XtreamCategory { Id = "*", Name = "All Channels" });
-            foreach (var category in await categoriesTask)
+            foreach (var category in categories)
                 _categories.Add(category);
             _allChannels.Clear();
-            _allChannels.AddRange(await channelsTask);
+            _allChannels.AddRange(channels);
             GroupsList.SelectedIndex = 0;
             ApplyFilter();
             StatusText.Text = $"{_allChannels.Count:N0} channels loaded";
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Could not load channels.";
-            MessageBox.Show(this, ex.Message, "DreamCAST TV", MessageBoxButton.OK, MessageBoxImage.Warning);
+            StatusText.Text = "Signed in, but could not load channels.";
+            MessageBox.Show(this, SafeError(ex), "DreamCAST TV channel import", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -118,7 +147,7 @@ public partial class MainWindow : Window
     {
         if (_visibleChannels is null || _allChannels is null) return;
         var group = (GroupsList.SelectedItem as XtreamCategory)?.Id ?? "*";
-        var term = SearchInput.Text.Trim();
+        var term = SearchInput?.Text.Trim() ?? "";
         _visibleChannels.Clear();
         foreach (var channel in _allChannels.Where(c =>
             (group == "*" || c.CategoryId == group)
@@ -169,7 +198,13 @@ public partial class MainWindow : Window
         _fullscreen = !_fullscreen;
     }
 
-    private void RefreshClicked(object sender, RoutedEventArgs e) => _ = RefreshChannelsAsync();
+    private async void RefreshClicked(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await RefreshChannelsAsync(); }
+        finally { _busy = false; }
+    }
 
     protected override void OnClosed(EventArgs e)
     {
