@@ -59,6 +59,7 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 8) {
                     TVSettingsSectionLabel("Playback")
                     TVQuickVideoDecodingRow()
+                    TVAutoFrameRateRow()
                     tvPremiumToggleRow("Autoplay Next Episode", isOn: $autoPlayNext, feature: .playbackControls)
                     tvPremiumToggleRow("Show Next Episode Button", isOn: $showNextEpisodeButton, feature: .playbackControls)
                     tvPremiumToggleRow("Show Skip Intro Button", isOn: $showSkipIntroButton, feature: .playbackControls)
@@ -487,6 +488,28 @@ import SwiftUI
 
 
     /// Quick decoding preference using the same keys as the advanced engine pages.
+    private struct TVAutoFrameRateRow: View {
+        @AppStorage(PlayerSettings.autoFrameRateKey) private var enabled = true
+        @AppStorage(PlayerSettings.Aether.matchContentKey)
+        private var aetherEnabled = PlayerSettings.Aether.matchContentDefault
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                TVOptionToggleRow(
+                    title: "Auto Frame Rate",
+                    isOn: Binding(
+                        get: { enabled && aetherEnabled },
+                        set: { enabled = $0; aetherEnabled = $0 }
+                    )
+                )
+                Text("Match the TV to the video's frame rate and dynamic range with KSPlayer or AetherEngine. Enable Match Frame Rate in Apple TV Settings → Video and Audio → Match Content. Applies when playback opens; previews and Multi-View do not change the display mode.")
+                    .font(.system(size: 20))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+            }
+        }
+    }
+
     private struct TVQuickVideoDecodingRow: View {
         @AppStorage(PlayerSettings.VLC.hardwareDecodeKey) private var vlc = PlayerSettings.VLC.hardwareDecodeDefault
         @AppStorage(PlayerSettings.KSPlayer.hardwareDecodeKey) private var ks = PlayerSettings.KSPlayer.hardwareDecodeDefault

@@ -264,6 +264,9 @@ nonisolated enum PreferredLanguageList {
 enum PlayerSettings {
     static let engineKey = "player.engine"
 
+    /// Allow KSPlayer to match the display during full-screen playback.
+    static let autoFrameRateKey = "player.autoFrameRate"
+
     /// Ordered engine fallback list — see `PlayerEnginePriority`. Stored as a
     /// comma-separated list of `PlayerEngineKind` raw values.
     static let enginePriorityKey = "player.enginePriority"

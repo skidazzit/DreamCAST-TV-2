@@ -74,6 +74,9 @@ final nonisolated class LumeKSOptions: KSOptions {
     override func updateVideo(refreshRate: Float, isDovi: Bool, formatDescription: CMFormatDescription?) {
         pendingDisplayCriteria = (refreshRate, isDovi, formatDescription)
         guard matchesDisplayCriteria.withLock({ $0 }) else { return }
+        #if os(tvOS)
+            guard UserDefaults.standard.bool(PlayerSettings.autoFrameRateKey, default: true) else { return }
+        #endif
         super.updateVideo(refreshRate: refreshRate, isDovi: isDovi, formatDescription: formatDescription)
     }
 

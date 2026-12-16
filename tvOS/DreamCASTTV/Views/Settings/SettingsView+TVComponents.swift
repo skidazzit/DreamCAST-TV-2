@@ -111,7 +111,6 @@ import SwiftUI
                     .modifier(TVAboutReadOnlyFocus())
                 }
 
-                tvCreditsSection
             }
         }
 
