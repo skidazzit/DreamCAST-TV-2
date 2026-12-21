@@ -150,6 +150,41 @@ private enum PropfindFixtures {
 }
 
 struct WebDAVPropfindParserTests {
+    @Test func `listing preserves a first response that is a child file`() throws {
+        let body = """
+        <D:multistatus xmlns:D="DAV:">
+          <D:response><D:href>/Movies/first.mkv</D:href></D:response>
+          <D:response><D:href>/Movies/</D:href></D:response>
+        </D:multistatus>
+        """
+        let resources = try #require(parse(body))
+        #expect(resources.map(\.name) == ["first.mkv"])
+    }
+
+    @Test(arguments: [
+        "https://other.example/Movies/clip.mkv",
+        "http://nas.local:30035/Movies/clip.mkv",
+        "https://nas.local:444/Movies/clip.mkv",
+        "https://user:secret@nas.local/Movies/clip.mkv",
+        "file:///Movies/clip.mkv"
+    ])
+    func `listing rejects URLs outside credential origin`(href: String) throws {
+        let collection = try #require(URL(string: "https://nas.local/Movies/"))
+        let body = """
+        <D:multistatus xmlns:D="DAV:">
+          <D:response><D:href>/Movies/</D:href></D:response>
+          <D:response><D:href>\(href)</D:href></D:response>
+        </D:multistatus>
+        """
+        #expect(try #require(parse(body, collection: collection)).isEmpty)
+    }
+
+    @Test func `credential origin normalizes host case and default port`() throws {
+        let root = try #require(URL(string: "https://NAS.local/Movies/"))
+        let destination = try #require(URL(string: "https://nas.local:443/Movies/clip.mkv"))
+        #expect(WebDAVOrigin.permits(destination, from: root))
+    }
+
     private func parse(_ body: String, collection: URL = PropfindFixtures.collection) -> [WebDAVResource]? {
         WebDAVPropfindParser.parse(Data(body.utf8), collection: collection)
     }

@@ -169,6 +169,13 @@ nonisolated extension PlayableMedia {
         return PlexClient.playbackHeaders(token: playlist.plexAccessToken)
     }
 
+    /// Validate existing catalog rows as well as newly imported listings.
+    static func isAllowedMediaURL(_ url: URL, for playlist: Playlist) -> Bool {
+        guard playlist.sourceType == .webdav else { return true }
+        guard let root = URL(string: playlist.serverURL) else { return false }
+        return WebDAVOrigin.permits(url, from: root)
+    }
+
     /// The auth headers for the playlist's source, if it authenticates per
     /// request rather than per URL. `nil` for the URL-credential sources.
     /// Shared with `DownloadManager`, whose requests need the same credential.
@@ -192,6 +199,7 @@ nonisolated extension PlayableMedia {
         }
         guard let url = vodURL(directURL: movie.directURL, playlist: playlist,
                                build: { client.buildMovieURL(for: movie, playlist: playlist) }) else { return nil }
+        guard isAllowedMediaURL(url, for: playlist) else { return nil }
         return PlayableMedia(
             id: "movie-\(movie.id)",
             url: url,
@@ -249,6 +257,7 @@ nonisolated extension PlayableMedia {
             guard let built = client.buildEpisodeURL(for: episode, playlist: playlist) else { return nil }
             url = built
         }
+        guard isAllowedMediaURL(url, for: playlist) else { return nil }
         let seriesName = episode.series?.name
         let subtitle = "S\(episode.seasonNum) E\(episode.episodeNum) · \(episode.title)"
         return PlayableMedia(

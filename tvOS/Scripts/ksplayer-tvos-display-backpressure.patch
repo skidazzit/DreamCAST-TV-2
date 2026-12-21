@@ -1,0 +1,14 @@
+--- a/Sources/KSPlayer/MEPlayer/MetalPlayView.swift
++++ b/Sources/KSPlayer/MEPlayer/MetalPlayView.swift
+@@ -342,8 +342,11 @@
+             if displayLayer.isReadyForMoreMediaData {
+                 displayLayer.enqueue(sampleBuffer)
+             } else {
++                // Do not queue decoded images against renderer backpressure.
++                #if !os(tvOS)
+                 KSLog("[video] AVSampleBufferDisplayLayer not readyForMoreMediaData. video time \(time), controlTime \(displayLayer.timebase.time) ")
+                 displayLayer.enqueue(sampleBuffer)
++                #endif
+             }
+             if #available(macOS 11.0, iOS 14, tvOS 14, *) {
+                 if displayLayer.requiresFlushToResumeDecoding {

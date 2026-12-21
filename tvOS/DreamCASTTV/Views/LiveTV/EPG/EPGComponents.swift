@@ -113,7 +113,7 @@ enum TVGuideDesign: String, CaseIterable {
 
 /// Platform-tuned sizing for the guide. The 10-foot UI needs far larger
 /// targets and type than a phone or a pointer-driven window.
-struct EPGMetrics {
+struct EPGMetrics: Equatable {
     var pointsPerMinute: CGFloat
     var rowHeight: CGFloat
     var rowSpacing: CGFloat

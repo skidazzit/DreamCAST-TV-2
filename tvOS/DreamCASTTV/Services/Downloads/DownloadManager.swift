@@ -169,6 +169,8 @@ final class DownloadManager: NSObject {
             xtream: { XtreamClient().buildMovieURL(for: movie, playlist: playlist) }
         ) else { return }
 
+        guard PlayableMedia.isAllowedMediaURL(url, for: playlist) else { return }
+
         let ext = DownloadSource.fileExtension(container: movie.containerExtension)
         let filename = "\(Self.sanitize(id)).\(ext)"
         idToFilename[id] = filename
@@ -192,6 +194,8 @@ final class DownloadManager: NSObject {
             sourceType: playlist.sourceType,
             xtream: { XtreamClient().buildEpisodeURL(for: episode, playlist: playlist) }
         ) else { return }
+
+        guard PlayableMedia.isAllowedMediaURL(url, for: playlist) else { return }
 
         let ext = DownloadSource.fileExtension(container: episode.containerExtension)
         let filename = "\(Self.sanitize(id)).\(ext)"

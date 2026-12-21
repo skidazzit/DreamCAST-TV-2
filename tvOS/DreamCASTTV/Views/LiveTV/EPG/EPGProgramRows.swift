@@ -36,6 +36,9 @@ struct EPGRows: View, Equatable {
             && lhs.rows.count == rhs.rows.count
             && lhs.virtualFocus == rhs.virtualFocus
             && lhs.timeline == rhs.timeline
+            && lhs.metrics == rhs.metrics
+            && lhs.now == rhs.now
+            && lhs.sync === rhs.sync
     }
 
     private struct IndexedRow: Identifiable {
@@ -139,6 +142,9 @@ struct EPGProgramStrip: View, Equatable {
         lhs.row.id == rhs.row.id
             && lhs.row.cells.count == rhs.row.cells.count
             && lhs.timeline == rhs.timeline
+            && lhs.metrics == rhs.metrics
+            && lhs.now == rhs.now
+            && lhs.sync === rhs.sync
     }
 
     private var realizedCells: [EPGProgramCell] {

@@ -418,6 +418,7 @@ struct TVPersistentMiniPlayer: View {
 
     @Environment(TVBackFocusCoordinator.self) private var backFocus: TVBackFocusCoordinator?
     @FocusState private var focusedAction: MiniPlayerAction?
+    @State private var indexingOwner = "persistent-mini-\(UUID().uuidString)"
 
     private enum MiniPlayerAction: Hashable {
         case fullScreen, restart, stop
@@ -517,6 +518,12 @@ struct TVPersistentMiniPlayer: View {
                 .shadow(color: theme.selectionAccent.opacity(0.26), radius: 10)
             }
             .focusSection()
+            .onAppear {
+                ContentIndexingService.shared.suspend(for: indexingOwner)
+            }
+            .onDisappear {
+                ContentIndexingService.shared.resume(for: indexingOwner)
+            }
             .onChange(of: session.handle.hasStarted, initial: true) { _, started in
                 if started { session.previewDidStart() }
             }

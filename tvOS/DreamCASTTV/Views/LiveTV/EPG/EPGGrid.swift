@@ -35,6 +35,9 @@ struct EPGGrid: View, Equatable {
             && lhs.scrollRequest == rhs.scrollRequest
             && lhs.virtualFocus == rhs.virtualFocus
             && lhs.timeline == rhs.timeline
+            && lhs.metrics == rhs.metrics
+            && lhs.now == rhs.now
+            && lhs.sync === rhs.sync
     }
 
     @State private var parkedOffset = CGPoint.zero
@@ -66,14 +69,16 @@ struct EPGGrid: View, Equatable {
             )
             .clipped()
             .allowsHitTesting(false)
-            .onAppear {
+            .task(id: geometry.size) {
+                // Viewport publication changes the realized rows and can cause
+                // another layout pass. Leave the geometry callback's render
+                // transaction before publishing, and discard superseded sizes.
+                await Task.yield()
+                guard !Task.isCancelled else { return }
                 updateViewport(geometry.size)
                 guard !didMount else { return }
                 didMount = true
                 park(x: currentTimeOffset(), y: initialRowOffset, animated: false)
-            }
-            .onChange(of: geometry.size) { _, size in
-                updateViewport(size)
             }
         }
         // The programme grid has no native ScrollView. Measure label frames

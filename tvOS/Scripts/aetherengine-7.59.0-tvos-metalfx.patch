@@ -1,0 +1,31 @@
+--- a/Sources/AetherEngine/Video/FrameUpscaler.swift
++++ b/Sources/AetherEngine/Video/FrameUpscaler.swift
+@@ -633,7 +633,7 @@
+             scaler = nil; rgba = nil; scaled = nil
+             return
+         }
+-        guard #available(tvOS 27.1, *), MTLFXSpatialScalerDescriptor.supportsDevice(gpu.device) else {
++        guard #available(tvOS 27.2, *), MTLFXSpatialScalerDescriptor.supportsDevice(gpu.device) else {
+             throw UpscaleError("MetalFX spatial scaling unsupported")
+         }
+         let d = MTLFXSpatialScalerDescriptor()
+@@ -721,7 +721,7 @@
+         let mlOut = try ml?.process(input, frameIndex: frameIndex, timeout: mlTimeout, submit: submit, times: &times)
+         let output: CVPixelBuffer
+ 
+-        if #available(tvOS 27.1, *), let scaler = scaler as? any MTLFXSpatialScaler, let rgba, let scaled {
++        if #available(tvOS 27.2, *), let scaler = scaler as? any MTLFXSpatialScaler, let rgba, let scaled {
+             let t0 = DispatchTime.now().uptimeNanoseconds
+             output = try makeOutput(format: format, width: plan.targetWidth, height: plan.targetHeight)
+             let source = mlOut ?? input
+--- a/Sources/AetherEngine/AetherEngine+Upscale.swift
++++ b/Sources/AetherEngine/AetherEngine+Upscale.swift
+@@ -40,7 +40,7 @@
+             osSupportsStage = true
+             // The stage is not built for the simulator, which therefore counts as a device without it.
+             #if !targetEnvironment(simulator)
+-            if #available(tvOS 27.1, *) {
++            if #available(tvOS 27.2, *) {
+                 metalFXSupported = MTLCreateSystemDefaultDevice().map { MTLFXSpatialScalerDescriptor.supportsDevice($0) }
+                     ?? false
+             }

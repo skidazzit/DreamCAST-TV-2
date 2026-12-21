@@ -27,6 +27,11 @@ import SwiftUI
 /// are not available on this engine. The hook also lives on the FFmpeg engine
 /// alone — `KSAVPlayer` never reads it.
 final nonisolated class LumeKSOptions: KSOptions {
+    /// KSPlayer's default callback only logs SEI payloads. Some live feeds
+    /// invoke it on every frame, flooding the attached debugger with binary
+    /// metadata. Suppress that logging without changing frame decoding.
+    override func sei(string: String) {}
+
     private let preferredAudioLanguages: [String]
 
     /// A manual pick wins for the rest of the stream. `rebuildStream(on:)` and
