@@ -1,0 +1,103 @@
+<Window x:Class="DreamCAST.TV.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="DreamCAST TV" Width="1280" Height="800" MinWidth="880" MinHeight="540"
+        Background="#0A1B34" Foreground="White" PreviewKeyDown="WindowKeyDown" WindowStartupLocation="CenterScreen">
+  <Grid>
+  <Grid x:Name="LibraryView" Margin="16" Visibility="Collapsed">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Grid x:Name="TopNavigation" Margin="4,0,4,12">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <DockPanel><TextBlock Text="DreamCAST TV" FontSize="24" FontWeight="Bold" Foreground="#38BDF8" DockPanel.Dock="Left"/>
+        <TextBlock x:Name="ClockText" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="16"/>
+        <TextBlock x:Name="LibraryStatus" Foreground="#ACC1D5" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+      </DockPanel>
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
+        <Button x:Name="LiveTab" Content="Live TV" Tag="Live TV" Click="NavigateClicked" Background="#0879BA"/>
+        <Button Content="SportsZone" Tag="SportsZone" Click="NavigateClicked"/>
+        <Button Content="Movies" Tag="Movies" Click="NavigateClicked"/>
+        <Button Content="Series" Tag="Series" Click="NavigateClicked"/>
+        <Button Content="Search" Tag="Search" Click="NavigateClicked"/>
+        <Button Content="Settings" Tag="Settings" Click="NavigateClicked"/>
+      </StackPanel>
+    </Grid>
+    <Grid Grid.Row="1" x:Name="ContentGrid">
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="RailColumn" Width="210"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition x:Name="HeroRow" Height="240"/><RowDefinition x:Name="GuideRow" Height="*"/></Grid.RowDefinitions>
+      <Border x:Name="GroupRail" Grid.RowSpan="2" Background="{StaticResource Panel}" CornerRadius="12" Padding="8" Margin="0,0,12,0">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Text="CHANNEL GROUPS" FontWeight="Bold" Margin="8,8,0,12"/>
+          <ListBox x:Name="GroupsList" SelectionChanged="GroupChanged" Background="Transparent" BorderThickness="0" Foreground="White" DisplayMemberPath="Name"/>
+        </DockPanel>
+      </Border>
+      <Grid x:Name="HeroPanel" Grid.Column="1" Margin="0,0,0,10">
+        <Grid.ColumnDefinitions><ColumnDefinition x:Name="DetailsColumn" Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <StackPanel x:Name="ProgrammeDetails" VerticalAlignment="Center" Margin="12">
+          <TextBlock x:Name="NowPlaying" Text="Choose a channel" FontSize="18" Foreground="#ACC1D5" TextWrapping="Wrap"/>
+          <TextBlock x:Name="ProgrammeTitle" Text="No programme information" FontSize="25" FontWeight="Bold" Margin="0,8" TextWrapping="Wrap"/>
+          <TextBlock x:Name="ProgrammeTime" Foreground="#ACC1D5" TextWrapping="Wrap"/>
+          <TextBlock x:Name="NextProgramme" Foreground="#ACC1D5" Margin="0,8" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Grid Grid.Column="1" x:Name="PlayerPanel">
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Border Background="Black"><vlc:VideoView x:Name="PlayerView"/></Border>
+          <WrapPanel Grid.Row="1" HorizontalAlignment="Right">
+            <Button Content="Play" Click="PlayClicked"/><Button Content="Restart" Click="RestartClicked"/><Button Content="Stop" Click="StopClicked"/><Button x:Name="FullButton" Content="Full screen" Click="FullscreenClicked"/>
+          </WrapPanel>
+        </Grid>
+      </Grid>
+      <Grid Grid.Row="1" Grid.Column="1" x:Name="GuidePanel">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,6"><Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshClicked"/><TextBlock x:Name="GuideTitle" Text="Live TV guide" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/><TextBox x:Name="SearchInput" TextChanged="SearchChanged" Width="200" HorizontalAlignment="Right" ToolTip="Search channels"/></DockPanel>
+        <Grid Grid.Row="1" Margin="8,0,8,4"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions><TextBlock Text="CHANNEL" Foreground="#ACC1D5"/><TextBlock Grid.Column="1" Text="ON NOW" Foreground="#ACC1D5"/><TextBlock Grid.Column="2" Text="UP NEXT" Foreground="#ACC1D5"/></Grid>
+        <ListBox Grid.Row="2" x:Name="ChannelsList" SelectionChanged="ChannelSelected" Background="Transparent" BorderThickness="0" Foreground="White" MouseDoubleClick="ChannelDoubleClicked" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+          <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,2"/><Setter Property="Foreground" Value="White"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Outline" BorderThickness="1" BorderBrush="Transparent" Background="Transparent" CornerRadius="5"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#38BDF8"/><Setter TargetName="Outline" Property="Background" Value="#24445D"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+          <ListBox.ItemTemplate><DataTemplate><Grid Height="48"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions><Border Background="#192C40" Margin="2" Padding="8"><TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/></Border><Border Grid.Column="1" Background="#243D54" Margin="2" Padding="8"><StackPanel><TextBlock Text="{Binding CurrentTitle}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding CurrentTime}" FontSize="11" Foreground="#ACC1D5"/></StackPanel></Border><Border Grid.Column="2" Background="#192C40" Margin="2" Padding="8"><StackPanel><TextBlock Text="{Binding NextTitle}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding NextTime}" FontSize="11" Foreground="#ACC1D5"/></StackPanel></Border></Grid></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+      <StackPanel x:Name="OtherPanel" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" Margin="12">
+        <TextBlock x:Name="OtherTitle" FontSize="26" FontWeight="Bold"/>
+        <TextBlock x:Name="OtherMessage" Foreground="#ACC1D5" Margin="0,12" TextWrapping="Wrap"/>
+        <Button x:Name="ChangePlaylistButton" Content="Change playlist" Click="ChangePlaylistClicked" HorizontalAlignment="Left" Visibility="Collapsed"/>
+      </StackPanel>
+    </Grid>
+    <TextBlock x:Name="FooterText" Grid.Row="2" Margin="5,10,0,0" Foreground="#7D91A5"
+               Text="DreamCAST TV for Windows • Use only playlists and streams you are authorized to access."/>
+  </Grid>
+  <Grid x:Name="SetupView">
+    <Grid.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#0A1B34" Offset="0"/><GradientStop Color="#06355A" Offset=".5"/><GradientStop Color="#06172F" Offset="1"/></LinearGradientBrush></Grid.Background>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Width="446" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24,32">
+        <DockPanel Margin="0,0,0,16">
+          <TextBlock Text="DreamCAST TV" FontSize="20" FontWeight="Bold" Foreground="#38BDF8" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+          <StackPanel><TextBlock Text="Add Playlist" FontSize="28" FontWeight="Bold"/><TextBlock Text="Connect your playlist to get started." Foreground="#B6C9DC" FontSize="13" TextWrapping="Wrap"/></StackPanel>
+        </DockPanel>
+        <Border Background="#253B55" CornerRadius="20" Padding="6" Margin="0,0,0,12"><TextBlock Text="Xtream Codes" TextAlignment="Center" FontWeight="SemiBold" Padding="8"/></Border>
+        <TextBlock Text="Playlist name" Margin="4,6,4,2"/>
+        <TextBox x:Name="PlaylistNameInput" ToolTip="Example: My TV" AutomationProperties.Name="Playlist name"/>
+        <TextBlock Text="Provider" Margin="4,10,4,2"/>
+        <ComboBox x:Name="ProviderInput" DisplayMemberPath="Name" SelectionChanged="ProviderChanged" Margin="4" Padding="10,8" AutomationProperties.Name="Provider"/>
+        <TextBlock x:Name="ProviderNotice" Foreground="#B6C9DC" Margin="4,2" TextWrapping="Wrap"/>
+        <Button Content="Refresh providers" Click="ReloadProvidersClicked" HorizontalAlignment="Left"/>
+        <StackPanel x:Name="CustomServerPanel">
+          <TextBlock Text="Server URL" Margin="4,8,4,2"/>
+          <TextBox x:Name="ServerInput" ToolTip="https://example.com:443" AutomationProperties.Name="Server URL"/>
+          <TextBlock Text="Example: https://example.com:443" Foreground="#B6C9DC" FontSize="12" Margin="4,0"/>
+        </StackPanel>
+        <TextBlock Text="Username" Margin="4,10,4,2"/>
+        <TextBox x:Name="UsernameInput" AutomationProperties.Name="Username"/>
+        <TextBlock Text="Password" Margin="4,10,4,2"/>
+        <PasswordBox x:Name="PasswordInput" AutomationProperties.Name="Password"/>
+        <TextBlock Text="Your credentials stay in this app session." Foreground="#B6C9DC" FontSize="12" Margin="4,10" TextWrapping="Wrap"/>
+        <TextBlock x:Name="StatusText" Foreground="#FCD58A" TextWrapping="Wrap" Margin="4,6"/>
+        <Button x:Name="ConnectButton" Content="Add Playlist" Click="ConnectClicked" IsDefault="True" Background="#0879BA" FontWeight="SemiBold" Padding="12" Margin="4,8"/>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+  </Grid>
+</Window>

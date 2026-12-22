@@ -1,0 +1,49 @@
+name: DreamCAST TV Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/dreamcast-windows]
+    paths:
+      - "Windows/**"
+      - ".github/workflows/dreamcast-windows.yml"
+  pull_request:
+    paths:
+      - "Windows/**"
+      - ".github/workflows/dreamcast-windows.yml"
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Windows
+          sparse-checkout-cone-mode: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-source
+          path: Windows/
+          retention-days: 1
+  windows:
+    needs: source
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-source
+          path: Windows
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore Windows/DreamCAST.TV.Windows/DreamCAST.TV.Windows.csproj
+      - name: Build
+        run: dotnet build Windows/DreamCAST.TV.Windows/DreamCAST.TV.Windows.csproj --configuration Release --no-restore
+      - name: Publish self-contained Windows x64
+        run: dotnet publish Windows/DreamCAST.TV.Windows/DreamCAST.TV.Windows.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -o dist/DreamCAST-TV-Windows
+      - name: Upload Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: DreamCAST-TV-Windows-x64
+          path: dist/DreamCAST-TV-Windows/**
